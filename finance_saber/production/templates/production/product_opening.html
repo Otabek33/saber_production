@@ -1,0 +1,74 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{% comment %}
+  Finished goods' opening balance (views.product_opening): what was in stock before shipments and
+  production were recorded, dated before the first of them. Type it directly, or type what is on
+  the shelf today and it is worked out (today's count minus what the books say now).
+{% endcomment %}
+
+{% block title %}{% translate "Opening balance of finished goods" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Opening balance of finished goods" as page_title %}
+  {% translate "Finished goods" as section %}
+  {% include "partials/_page_header.html" with title=page_title section=section %}
+{% endblock %}
+
+{% block content %}
+  <form method="post" novalidate class="form-compact">
+    {% csrf_token %}
+    <div class="card mb-3">
+      <div class="card-body px-4 py-3">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-3">{% include "forms/_field.html" with field=form.date %}</div>
+          <div class="col-md-9 fs-2 text-muted mb-3">
+            <ol class="mb-0 ps-3">
+              <li>{% translate "The date is the day before finished goods first moved, so the opening comes before every shipment and production." %}</li>
+              <li>{% translate "Easiest: count what is on the shelf today and type it in «On the shelf today»: the opening is worked out (today's count minus what the books say now)." %}</li>
+              <li>{% translate "Or, if you know what was in stock on that day, type it in «Opening balance» directly." %}</li>
+            </ol>
+          </div>
+        </div>
+        {% if negative %}
+          <div class="alert alert-warning py-2 mb-0 fs-2">{% blocktranslate count counter=negative %}{{ counter }} product is below zero: shipments took out more than was recorded. Its opening balance fixes that.{% plural %}{{ counter }} products are below zero: shipments took out more than was recorded. Their opening balance fixes that.{% endblocktranslate %}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 ledger-table">
+          <thead>
+            <tr>
+              <th>{% translate "Product" %}</th>
+              <th class="num" title="{% translate "Production minus shipments recorded so far, without the opening balance" %}">{% translate "Books now" %}</th>
+              <th class="num" style="width: 170px">{% translate "On the shelf today" %}</th>
+              <th class="num" style="width: 170px">{% translate "Opening balance" %}</th>
+              <th class="num">{% translate "Stock after" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for product, books, counted, opening in form.rows %}
+              <tr data-opening-row data-books="{{ books|stringformat:'s' }}">
+                <td class="fw-semibold">{{ product.name }}</td>
+                <td class="num {% if books < 0 %}text-danger fw-semibold{% endif %}">{{ books|floatformat:"0g" }}</td>
+                <td>{{ counted }}{% for error in counted.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</td>
+                <td>{{ opening }}{% for error in opening.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</td>
+                <td class="num fw-semibold" data-stock-after>—</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="d-flex flex-wrap gap-2 px-4 py-3 border-top">
+        {% if can_edit %}<button type="submit" class="btn btn-primary">{% translate "Save the opening balance" %}</button>{% endif %}
+        <a href="{% url 'production:products' %}" class="btn bg-primary-subtle text-primary">{% translate "Back" %}</a>
+        <span class="text-muted fs-2 align-self-center ms-md-2">{% translate "Saving again replaces it; 0 removes a product's opening balance. Each change is in the action log." %}</span>
+      </div>
+    </div>
+  </form>
+{% endblock %}
+
+{% block scripts %}
+  {% include "production/_select2_scripts.html" %}
+{% endblock %}

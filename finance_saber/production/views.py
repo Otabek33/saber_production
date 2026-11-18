@@ -40,6 +40,7 @@ from .forms import (
     MaterialUploadForm,
     MaterialWriteOffForm,
     ProductForm,
+    ProductOpeningForm,
     ReceiptLineFormSet,
     RecipeFormSet,
     RecipeUploadForm,
@@ -1080,6 +1081,43 @@ def stock_count(request, kind):
         return redirect(back)
     return render(
         request, "production/move_form.html", {"form": form, "title": _("Stock count"), "back_url": reverse(back)}
+    )
+
+
+OPENING_EDIT = ("production.add_productmove", "production.change_productmove")
+
+
+@permission(view="production.view_product", change=OPENING_EDIT)
+def product_opening(request):
+    """Finished goods' opening balance: what was in stock before shipments and production were recorded.
+
+    Dated before the first movement, so the history is right too (no stock below zero in the
+    past). Typically nobody knows that day's figures, but everyone can count the shelf today:
+    then the opening is today's count minus what the books say now (without the opening).
+    """
+    openings = services.product_openings()
+    stock = product_stock()
+    # What the books say without the opening: today's count minus this is the opening.
+    books = {
+        pk: stock.get(pk, 0) - (openings[pk].quantity if pk in openings else 0) for pk in set(stock) | set(openings)
+    }
+    products = Product.objects.filter(Q(is_active=True) | Q(pk__in=list(stock)))
+    first = next(iter(openings.values()), None)
+    initial = {"date": first.date if first else services.default_opening_date()}
+    initial |= {f"opening_{pk}": int(move.quantity) for pk, move in openings.items()}
+    form = ProductOpeningForm(request.POST or None, products=products, books=books, initial=initial)
+    can_edit = request.user.has_perms(OPENING_EDIT)
+    if not can_edit:
+        for field in form.fields.values():
+            field.disabled = True
+    if request.method == "POST" and form.is_valid():
+        changed = services.set_product_openings(form.cleaned_data["date"], form.quantities(), user=request.user)
+        messages.success(request, _("Opening balance saved: %(count)s products changed.") % {"count": changed})
+        return redirect("production:products")
+    return render(
+        request,
+        "production/product_opening.html",
+        {"form": form, "can_edit": can_edit, "negative": sum(1 for value in books.values() if value < 0)},
     )
 
 

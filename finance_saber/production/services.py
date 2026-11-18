@@ -1,10 +1,12 @@
 """Production operations: record a day's output, check materials, count stock."""
 
+import datetime
 import math
 from dataclasses import dataclass
 from decimal import Decimal
 
 from django.db import transaction
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from .models import (
@@ -235,3 +237,55 @@ def count_stock(item, counted: Decimal, date, note="", user=None):
         note=note,
         created_by=user,
     )
+
+
+# --- Finished goods' opening balance --------------------------------------------------------------------
+
+OPENING_SOURCE = "opening:product:"  # + the product id: one opening per product
+
+
+def product_openings() -> dict[int, ProductMove]:
+    """{product id: its opening-balance movement} (one per product, entered on the opening page)."""
+    return {
+        move.product_id: move
+        for move in ProductMove.objects.filter(
+            kind=ProductMove.Kind.OPENING, source__startswith=OPENING_SOURCE, is_cancelled=False
+        )
+    }
+
+
+def default_opening_date():
+    """The day before finished goods first moved (a shipment or production): the opening comes before them."""
+    first = ProductMove.objects.posted().exclude(source__startswith=OPENING_SOURCE)
+    first = first.order_by("date").values_list("date", flat=True)
+    first = first.first()
+    return first - datetime.timedelta(days=1) if first else timezone.localdate()
+
+
+@transaction.atomic
+def set_product_openings(date, quantities: dict, user=None) -> int:
+    """Each product's opening balance on ``date``: what was in stock before anything was recorded.
+
+    One movement per product, dated ``date`` (all products on the same day). Saving again
+    replaces it; 0 or empty removes it. Returns how many changed.
+    """
+    existing = product_openings()
+    changed = 0
+    for product, quantity in quantities.items():
+        move = existing.get(product.pk)
+        if not quantity:
+            if move is not None:
+                move.delete()
+                changed += 1
+            continue
+        if move is None:
+            ProductMove.objects.create(
+                product=product, date=date, kind=ProductMove.Kind.OPENING, quantity=quantity,
+                source=f"{OPENING_SOURCE}{product.pk}", note=str(_("Opening balance")), created_by=user,
+            )  # fmt: skip
+            changed += 1
+        elif move.quantity != quantity or move.date != date:
+            move.quantity, move.date = quantity, date
+            move.save(update_fields=["quantity", "date"])
+            changed += 1
+    return changed

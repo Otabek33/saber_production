@@ -7202,3 +7202,62 @@ msgstr "Выпуск, на который оно ушло в этом месяц
 #: finance_saber/production
 msgid "Every movement that makes up the stock"
 msgstr "Все движения, из которых складывается остаток"
+
+#: finance_saber/production
+msgid "Opening balance on"
+msgstr "Начальный остаток на"
+
+#: finance_saber/production
+msgid "Opening balance of finished goods"
+msgstr "Начальный остаток готовой продукции"
+
+#: finance_saber/production
+msgid "The date is the day before finished goods first moved, so the opening comes before every shipment and production."
+msgstr "Дата — день до первого движения готовой продукции, чтобы начальный остаток был раньше всех отгрузок и выпуска."
+
+#: finance_saber/production
+msgid "Easiest: count what is on the shelf today and type it in «On the shelf today»: the opening is worked out (today's count minus what the books say now)."
+msgstr "Проще всего: посчитайте, что лежит на складе сегодня, и введите в «Фактически сегодня» — начальный остаток посчитается сам (сегодняшний пересчёт минус то, что сейчас по учёту)."
+
+#: finance_saber/production
+msgid "Or, if you know what was in stock on that day, type it in «Opening balance» directly."
+msgstr "Или, если знаете остаток на ту дату, введите его сразу в «Начальный остаток»."
+
+#: finance_saber/production
+msgid "Production minus shipments recorded so far, without the opening balance"
+msgstr "Выпуск минус отгрузки, учтённые до сих пор, без начального остатка"
+
+#: finance_saber/production
+msgid "Books now"
+msgstr "Сейчас по учёту"
+
+#: finance_saber/production
+msgid "On the shelf today"
+msgstr "Фактически сегодня"
+
+#: finance_saber/production
+msgid "Save the opening balance"
+msgstr "Сохранить начальный остаток"
+
+#: finance_saber/production
+msgid "Saving again replaces it; 0 removes a product's opening balance. Each change is in the action log."
+msgstr "Повторное сохранение заменяет остаток; 0 удаляет начальный остаток продукта. Каждое изменение есть в журнале действий."
+
+#: finance_saber/production
+#, python-format
+msgid "Less than the books already say (%(books)s): check the shipments, or use a stock count."
+msgstr "Меньше, чем уже по учёту (%(books)s): проверьте отгрузки или проведите инвентаризацию."
+
+#: finance_saber/production
+#, python-format
+msgid "Opening balance saved: %(count)s products changed."
+msgstr "Начальный остаток сохранён: изменено продуктов — %(count)s."
+
+#: finance_saber/production/templates/production/product_opening.html
+#, python-format
+msgid "%(counter)s product is below zero: shipments took out more than was recorded. Its opening balance fixes that."
+msgid_plural "%(counter)s products are below zero: shipments took out more than was recorded. Their opening balance fixes that."
+msgstr[0] "%(counter)s продукт ниже нуля: отгружено больше, чем учтено. Начальный остаток это исправит."
+msgstr[1] "%(counter)s продукта ниже нуля: отгружено больше, чем учтено. Начальный остаток это исправит."
+msgstr[2] "%(counter)s продуктов ниже нуля: отгружено больше, чем учтено. Начальный остаток это исправит."
+msgstr[3] "%(counter)s продукта ниже нуля: отгружено больше, чем учтено. Начальный остаток это исправит."

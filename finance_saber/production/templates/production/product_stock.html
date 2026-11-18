@@ -31,6 +31,9 @@
           <a href="{% url 'production:shipment' %}" class="btn btn-sm bg-success-subtle text-success">
             <iconify-icon icon="solar:delivery-line-duotone"></iconify-icon> {% translate "Shipment" %}
           </a>
+          <a href="{% url 'production:product_opening' %}" class="btn btn-sm bg-primary-subtle text-primary">
+            <iconify-icon icon="solar:archive-minimalistic-line-duotone"></iconify-icon> {% translate "Opening balance" %}
+          </a>
           <a href="{% url 'production:stock_count' 'product' %}" class="btn btn-sm bg-warning-subtle text-warning">
             <iconify-icon icon="solar:checklist-minimalistic-line-duotone"></iconify-icon> {% translate "Stock count" %}
           </a>

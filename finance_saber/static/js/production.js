@@ -14,6 +14,29 @@
 
   makeSearchable(document);
 
+  // Finished goods' opening balance: today's count fills the opening (count - books now); the
+  // last column shows the stock after it.
+  document.querySelectorAll("[data-opening-row]").forEach(function (row) {
+    var books = Number(row.dataset.books) || 0;
+    var counted = row.querySelector("[data-counted]");
+    var opening = row.querySelector("[data-opening]");
+    var after = row.querySelector("[data-stock-after]");
+    function show() {
+      var value = opening.value === "" ? 0 : Number(opening.value);
+      after.textContent = (books + value).toLocaleString("ru-RU");
+      after.classList.toggle("text-danger", books + value < 0);
+    }
+    counted.addEventListener("input", function () {
+      if (counted.value === "") return;
+      var worked = Number(counted.value) - books;
+      opening.value = worked >= 0 ? worked : "";
+      opening.classList.toggle("is-invalid", worked < 0);
+      show();
+    });
+    opening.addEventListener("input", show);
+    show();
+  });
+
   // A receipt's currency: the rate shows for anything but UZS, and the amounts say their currency.
   document.querySelectorAll("[data-receipt-currency]").forEach(function (select) {
     function show() {

@@ -832,3 +832,51 @@ class BatchCorrectionForm(BootstrapFormMixin, forms.Form):
         widget=forms.TextInput(attrs={"placeholder": _("e.g. produced with last month's recipe")}),
         help_text=_("Kept with the batch and in the action log."),
     )
+
+
+class ProductOpeningForm(BootstrapFormMixin, forms.Form):
+    """Finished goods' opening balance: the day, and per product what was in stock then.
+
+    Per product, ``opening_<id>`` is saved. ``counted_<id>`` (what is on the shelf today) only
+    helps: an empty opening is worked out from it, today's count minus what the books say now.
+    """
+
+    date = forms.DateField(label=_("Opening balance on"), widget=DATE_WIDGET)
+
+    def __init__(self, *args, products, books, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.products, self.books = list(products), books
+        for product in self.products:
+            self.fields[f"opening_{product.pk}"] = forms.IntegerField(
+                label=product.name, required=False, min_value=0,
+                widget=forms.NumberInput(attrs={"inputmode": "numeric", "placeholder": "0", "data-opening": ""}),
+            )  # fmt: skip
+            self.fields[f"counted_{product.pk}"] = forms.IntegerField(
+                label=product.name, required=False, min_value=0,
+                widget=forms.NumberInput(attrs={"inputmode": "numeric", "data-counted": product.pk}),
+            )  # fmt: skip
+
+    def rows(self):
+        return [
+            (product, self.books.get(product.pk, 0), self[f"counted_{product.pk}"], self[f"opening_{product.pk}"])
+            for product in self.products
+        ]
+
+    def clean(self):
+        cleaned = super().clean()
+        for product in self.products:
+            opening, counted = cleaned.get(f"opening_{product.pk}"), cleaned.get(f"counted_{product.pk}")
+            if opening is None and counted is not None:
+                opening = counted - int(self.books.get(product.pk, 0))
+                if opening < 0:
+                    self.add_error(
+                        f"counted_{product.pk}",
+                        _("Less than the books already say (%(books)s): check the shipments, or use a stock count.")
+                        % {"books": int(self.books.get(product.pk, 0))},
+                    )
+                    continue
+                cleaned[f"opening_{product.pk}"] = opening
+        return cleaned
+
+    def quantities(self) -> dict:
+        return {product: self.cleaned_data.get(f"opening_{product.pk}") or 0 for product in self.products}

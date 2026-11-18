@@ -53,6 +53,7 @@ urlpatterns = [
     path("products/shipments/<int:pk>/", views.shipment_detail, name="shipment_detail"),
     path("products/shipments/<int:pk>/cancel/", views.shipment_cancel, name="shipment_cancel"),
     path("count/<str:kind>/", views.stock_count, name="stock_count"),
+    path("products/opening/", views.product_opening, name="product_opening"),
     path("recipes/", views.RecipeListView.as_view(), name="recipes"),
     path("recipes/<int:pk>/", views.recipe_edit, name="recipe_edit"),
     path("recipes/<int:pk>/delete/", views.product_delete, name="product_delete"),
