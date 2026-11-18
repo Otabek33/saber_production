@@ -14,10 +14,20 @@
 {% endblock %}
 
 {% block content %}
-  <form method="post" novalidate class="form-compact" data-calculation data-volume="{{ product.volume|stringformat:'s' }}"
+  <form method="post" novalidate class="form-compact" data-calculation data-volume="{{ product.volume|stringformat:'s' }}" data-edited-note="{% translate "edited · by norm {norm}" %}"
         data-basis-raw="{% translate "per 1000 l" %}" data-basis-unit="{% translate "per unit" %}">
     {% csrf_token %}
     {{ materials|json_script:"calc-materials" }}
+
+    {% if posted %}
+      {# Produced: the figures are history here; a mistake is corrected on the batch, with a reason #}
+      <div class="alert alert-info d-flex flex-wrap align-items-center gap-2">
+        <iconify-icon icon="solar:lock-keyhole-minimalistic-line-duotone" class="fs-5"></iconify-icon>
+        <span class="me-auto">{% translate "Posted: this production is done and its materials left stock. It isn't changed here: a mistake is corrected on its batch, with a reason." %}</span>
+        {% if perms.production.correct_batch %}<a href="{% url 'production:batch_correct' run.pk %}" class="btn btn-sm bg-warning-subtle text-warning">{% translate "Correct the materials" %}</a>{% endif %}
+        <a href="{% url 'production:batch' run.pk %}" class="btn btn-sm bg-secondary-subtle text-secondary">{% translate "Open the batch" %}</a>
+      </div>
+    {% endif %}
 
     {# What and when; how much was brewed and produced #}
     <div class="card mb-3">
@@ -54,7 +64,7 @@
               <th style="min-width: 220px">{% translate "Material" %}</th>
               <th class="num" style="min-width: 130px">{% translate "Norm" %}</th>
               <th class="num">{% blocktranslate with volume=product.volume|floatformat:"-3" %}Norm per {{ volume }} l{% endblocktranslate %}</th>
-              <th class="num">{% translate "Use by norm" %}</th>
+              <th class="num" style="min-width: 105px; width: 115px" title="{% translate "Counted from the norm. Type the real use if it was different; clear it to go back to the norm." %}">{% translate "Use by norm" %}</th>
               <th class="num" style="min-width: 130px; width: 140px">{% translate "Production defect" %}</th>
               <th class="num">{% translate "Write off" %}</th>
               <th class="num">{% translate "Loss, %" %}</th>
@@ -77,7 +87,11 @@
                   {% for error in line.norm.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
                 </td>
                 <td class="num text-muted" data-calc-out="per-unit"></td>
-                <td class="num" data-calc-out="use"></td>
+                <td>
+                  {{ line.used }}
+                  <div class="fs-1 text-end" data-calc-out="use-note"></div>
+                  {% for error in line.used.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                </td>
                 <td>
                   {{ line.defect }}
                   {{ line.defect_reason }}
@@ -102,7 +116,7 @@
           <td>{{ formset.empty_form.material }}</td>
           <td>{{ formset.empty_form.norm }}<div class="fs-1 text-muted text-end" data-calc-out="basis"></div></td>
           <td class="num text-muted" data-calc-out="per-unit"></td>
-          <td class="num" data-calc-out="use"></td>
+          <td>{{ formset.empty_form.used }}<div class="fs-1 text-end" data-calc-out="use-note"></div></td>
           <td>{{ formset.empty_form.defect }}{{ formset.empty_form.defect_reason }}</td>
           <td class="num fw-semibold" data-calc-out="total"></td>
           <td class="num" data-calc-out="loss"></td>
@@ -139,7 +153,7 @@
     <div class="card bg-info-subtle shadow-none">
       <div class="card-body p-4">
         <p class="mb-2">{% translate "First set this production's recipe: raw materials per 1000 l of drink, packaging per unit (a fraction like 1/12 works). Then enter how much was brewed and how many units came out." %}</p>
-        <p class="mb-2">{% translate "Raw materials are written off for the drink brewed, packaging for the finished units; the production defect is written off on top. A loss above the allowed share is shown in red." %}</p>
+        <p class="mb-2">{% translate "Raw materials are written off for the drink brewed, packaging for the finished units; the production defect is written off on top. A loss above the allowed share is shown in red." %} {% translate "«Use by norm» counts itself; if more or less was really used, type it there: that is written off, and the difference shows on «Нормы и потери». Clear the field to go back to the norm." %}</p>
         <p class="mb-0">
           {% translate "This production keeps its own recipe: later recipe changes don't alter it." %}
           {% if can_change_recipe %}{% translate "If it is the product's latest production, saving also makes these norms the product's recipe for the next production." %}{% endif %}

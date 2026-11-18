@@ -146,12 +146,12 @@ def test_correcting_an_older_day_keeps_the_current_recipe(client, user, anor):
 
 def test_a_production_keeps_its_recipe_when_the_recipe_changes(user, anor):
     product, materials = anor
-    services.save_day(DAY, {product: 1000}, user=user)
+    services.save_day(DAY, {product: 1000}, user=user, post=False)
     run = ProductionRun.objects.get()
     assert run.lines.get(material=materials["sugar"]).quantity_per_unit == D("0.04635")
 
     RecipeLine.objects.filter(material=materials["sugar"]).update(quantity_per_unit=D("1"))
-    services.save_day(DAY, {product: 2000}, user=user)  # re-saved with another quantity
+    services.save_day(DAY, {product: 2000}, user=user)  # posted with another quantity
     sugar = run.lines.get(material=materials["sugar"])
     assert sugar.quantity_per_unit == D("0.04635")  # its own norm, not the changed recipe
     assert sugar.consumed == D("92.7000")
@@ -207,3 +207,20 @@ def test_viewers_cannot_save(client, finance, anor):
     product, materials = anor
     client.force_login(finance)  # finance views production, doesn't record it
     assert client.post(url(product), form_data(materials)).status_code == 403
+
+
+def test_a_posted_calculation_is_shown_not_re_saved(client, user, anor):
+    """Produced: the calculation shows it read-only; a mistake is corrected on the batch."""
+    product, materials = anor
+    client.force_login(user)
+    client.post(url(product), form_data(materials))
+    run = ProductionRun.objects.get()
+    page = client.get(url(product))
+    assert page.context["posted"] and not page.context["can_edit"]
+    assert 'name="post"' not in page.content.decode()
+    response = client.post(url(product), form_data(materials, quantity=5))
+    assert response["Location"] == reverse("production:batch", args=[run.pk])
+    run.refresh_from_db()
+    assert run.quantity != 5
+    with pytest.raises(services.PostedBatch):
+        services.save_calculation(DAY, product, 5, None, [])

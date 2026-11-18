@@ -39,6 +39,7 @@
           {{ run.created_by|default:"—" }}, {{ run.created_at|date:"d.m.Y H:i" }}
         </div>
       </div>
+      {% if run.note %}<div class="alert alert-secondary py-2 mt-3 mb-0 fs-2">{{ run.note }}</div>{% endif %}
       {% if run.is_cancelled %}<div class="alert alert-warning py-2 mt-3 mb-0">{% translate "This production was cancelled: it used no materials." %}</div>{% endif %}
       {% if run.is_draft %}<div class="alert alert-warning py-2 mt-3 mb-0">{% translate "A draft: not posted yet, so it has used no materials. Below is what it would use." %}</div>{% endif %}
       {% if not run.affects_stock %}<div class="alert alert-info py-2 mt-3 mb-0">{% translate "Imported history: recorded before stock was kept, so its materials can't be traced to deliveries." %}</div>{% endif %}
@@ -48,9 +49,13 @@
   <div class="card">
     <div class="px-4 py-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
       <h5 class="card-title mb-0">{% translate "Materials and their deliveries" %}</h5>
-      <a href="{% url 'production:calculation' date=run.date.isoformat product_pk=run.product_id %}" class="btn btn-sm bg-primary-subtle text-primary">
-        <iconify-icon icon="solar:calculator-minimalistic-line-duotone"></iconify-icon> {% translate "Calculation" %}
-      </a>
+      <span class="d-flex flex-wrap gap-2">
+        {% if run.is_posted and perms.production.correct_batch %}
+          <a href="{% url 'production:batch_correct' run.pk %}" class="btn btn-sm bg-warning-subtle text-warning">
+            <iconify-icon icon="solar:pen-2-line-duotone"></iconify-icon> {% translate "Correct the materials" %}
+          </a>
+        {% endif %}
+      </span>
     </div>
     <div class="table-responsive">
       <table class="table table-sm align-middle mb-0 ledger-table">

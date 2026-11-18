@@ -441,24 +441,30 @@
   }
   /* Main sections: compact pills centred in the 60px bar (not the theme's full-height blocks).
      The item itself stays 60px tall, so its dropdown still opens from the bar's edge. */
+  /* The top bar may be wider than the page (the theme caps it at 1200px): the brand, eight
+     sections and the controls need about 1240px, so the last sections no longer slip under the
+     controls. The page content keeps its width. */
+  html[data-layout="horizontal"] .app-header > .navbar.container-fluid {
+    max-width: min(1440px, calc(100vw - 32px));
+  }
   html[data-layout="horizontal"] .app-header .main-menu #sidebarnav > .sidebar-item {
     align-items: center;
-    padding: 0 2px;
+    padding: 0;
   }
   html[data-layout="horizontal"] .app-header .main-menu #sidebarnav > .sidebar-item > .sidebar-link {
     height: 36px;
-    padding: 0 12px;
+    padding: 0 10px;
     border-radius: 999px;
     font-weight: 500;
     color: var(--bs-body-color);
     transition: background-color .15s, color .15s, box-shadow .15s;
   }
   html[data-layout="horizontal"] .app-header .main-menu #sidebarnav > .sidebar-item > .sidebar-link.has-arrow {
-    padding-right: 26px !important; /* the theme sets 35px !important */
+    padding-right: 24px !important; /* the theme sets 35px !important */
   }
   /* The theme's arrow, smaller and closer to the text */
   html[data-layout="horizontal"] .app-header .main-menu #sidebarnav > .sidebar-item > .sidebar-link.has-arrow::after {
-    right: 11px;
+    right: 10px;
     width: 6px;
     height: 6px;
   }
@@ -641,3 +647,7 @@
 .load-more-status { min-width: 180px; text-align: center; }
 .load-more-progress { height: .25rem; background: var(--bs-tertiary-bg, rgba(0, 0, 0, .06)); }
 .load-more-button { min-width: 180px; }
+
+/* Production calculation: a long material name mustn't stretch the table past the card (the
+   dropdown sizes itself to the longest option); the full name shows in the open list. */
+[data-calc-lines] .select2-container { width: 100% !important; max-width: 360px; }

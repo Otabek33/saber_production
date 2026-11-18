@@ -54,21 +54,22 @@ def test_saving_a_day_adds_goods_and_writes_off_materials(drink, sugar, cans, us
     assert material_stock() == {sugar.pk: D("100") - D("21.3"), cans.pk: D("400")}
 
 
-def test_re_saving_a_day_replaces_its_movements(drink, sugar, cans):
-    services.save_day(DAY, {drink: 600})
+def test_a_draft_is_re_saved_until_it_is_posted(drink, sugar, cans):
+    services.save_day(DAY, {drink: 600}, post=False)
     services.save_day(DAY, {drink: 100})
     assert ProductionRun.objects.get().quantity == 100
     assert product_stock()[drink.pk] == D("100")
     assert material_stock()[cans.pk] == D("900")
 
 
-def test_zero_cancels_the_run_and_its_movements(drink, cans):
+def test_a_posted_day_is_not_changed_from_the_day_page(drink, cans):
+    """Produced: a posted batch changes only through its correction (with the right and a reason)."""
     services.save_day(DAY, {drink: 600})
-    services.save_day(DAY, {drink: 0})
+    assert services.save_day(DAY, {drink: 100}) == 0
+    assert services.save_day(DAY, {drink: 0}) == 0
     run = ProductionRun.objects.get()
-    assert run.is_cancelled
-    assert product_stock().get(drink.pk, 0) == 0
-    assert material_stock()[cans.pk] == D("1000")
+    assert (run.is_posted, run.quantity) == (True, 600)
+    assert material_stock()[cans.pk] == D("400")
 
 
 def test_unchanged_day_changes_nothing(drink):

@@ -67,7 +67,7 @@
                       {% if product.run.is_draft %}
                         <span class="badge bg-warning-subtle text-warning mt-1">{% translate "Draft" %}</span>
                       {% elif product.run.is_posted %}
-                        <span class="badge bg-success-subtle text-success mt-1">{% translate "Posted" %}</span>
+                        <span class="badge bg-success-subtle text-success mt-1" title="{% translate "Produced: corrected on its batch page, not here" %}"><iconify-icon icon="solar:lock-keyhole-minimalistic-line-duotone"></iconify-icon> {% translate "Posted" %}</span>
                       {% endif %}
                     </td>
                     <td class="text-end text-nowrap">

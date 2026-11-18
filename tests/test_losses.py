@@ -100,5 +100,40 @@ def test_the_excel_has_materials_and_reasons(client, finance, month):
     response = client.get(reverse("production:losses"), {"month": "2026-10", "export": "xlsx"})
     book = openpyxl.load_workbook(BytesIO(response.content))
     losses_sheet, reasons_sheet = book.worksheets
-    assert [cell.value for cell in losses_sheet[2]][:8] == ["Сахар", "кг", 100, 2, 3, 1, 4, 8]
+    assert [cell.value for cell in losses_sheet[2]][:9] == ["Сахар", "кг", 100, 2, 3, 0, 1, 4, 8]
     assert [cell.value for cell in reasons_sheet[2]] == ["Разлив, протечка", 2, 30_000]
+
+
+# --- The real use typed on the day ---------------------------------------------------------------
+
+
+def test_a_typed_use_is_written_off_and_shows_off_the_norm(db):
+    sugar = Material.objects.create(name="Сахар", unit="кг")
+    drink = Product.objects.create(name="Чай", volume=D("0.45"))
+    MaterialMove.objects.create(material=sugar, date=DAY[1], kind=MaterialMove.Kind.OPENING, quantity=500)
+    line = services.CalculationLine(sugar, D("0.1"), used=D("54.5"))  # the norm says 50
+    run = produce(drink, DAY[2], 500, [line])
+    saved = run.lines.get()
+    assert (saved.norm_use(run), saved.use(run), saved.consumed) == (50, D("54.5"), D("54.5"))
+    assert saved.loss_percent(run) == D("9.00")
+    assert MaterialMove.objects.get(run=run).quantity == D("-54.5")  # the real use left stock
+    [row] = losses.report(DAY[1], DAY[30]).materials
+    assert (row.norm, row.deviation, row.losses, row.actual) == (50, D("4.5"), D("4.5"), D("54.5"))
+
+
+def test_less_than_the_norm_is_not_a_loss(db):
+    sugar = Material.objects.create(name="Сахар", unit="кг")
+    drink = Product.objects.create(name="Чай", volume=D("0.45"))
+    MaterialMove.objects.create(material=sugar, date=DAY[1], kind=MaterialMove.Kind.OPENING, quantity=500)
+    produce(drink, DAY[2], 500, [services.CalculationLine(sugar, D("0.1"), used=D(48))])
+    [row] = losses.report(DAY[1], DAY[30]).materials
+    assert (row.deviation, row.losses, row.too_much) == (-2, 0, False)
+
+
+def test_the_form_keeps_an_empty_use_as_by_the_norm(db):
+    sugar = Material.objects.create(name="Сахар", unit="кг")
+    base = {"material": sugar.pk, "norm": "100", "defect": "", "allowed_loss": "2"}
+    form = CalculationLineForm(base | {"used": ""})
+    assert form.is_valid() and form.cleaned_data["used"] is None
+    form = CalculationLineForm(base | {"used": "54,5"})
+    assert form.is_valid() and form.cleaned_data["used"] == D("54.5")

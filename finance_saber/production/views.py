@@ -23,10 +23,12 @@ from finance_saber.cashbook.models import Company
 from finance_saber.core import dashboard
 from finance_saber.core.permissions import PermissionMixin, permission
 
-from . import capacity, costing, expiry, importer, recipe_excel, services, shipment_import, traceability
+from . import capacity, costing, expiry, importer, periods, recipe_excel, services, shipment_import, traceability
 from . import overview as production_overview
 from .forms import (
     MAX_WORKBOOK_SIZE,
+    BatchCorrectionForm,
+    BatchCorrectionFormSet,
     CalculationForm,
     CalculationLineFormSet,
     DailyProductionForm,
@@ -117,6 +119,8 @@ def daily(request):
         run = saved.get(product.pk)
         product.run = run
         product.batch = (run, traceability.batch_code(run)) if run and run.is_posted else None
+        if run is not None and run.is_posted:  # produced: corrected on its batch page, not here
+            form.fields[form.field_name(product)].disabled = True
     return render(
         request,
         "production/daily.html",
@@ -168,13 +172,20 @@ def calculation(request, date, product_pk):
         product=product,
         initial=CalculationLineFormSet.initial_for(product, lines),
     )
-    can_edit = request.user.has_perms(("production.add_productionrun", "production.change_productionrun"))
+    # A posted run is produced: it is shown here, and corrected on its batch page (batch_correct).
+    posted = saved and run.is_posted
+    can_edit = not posted and request.user.has_perms(
+        ("production.add_productionrun", "production.change_productionrun")
+    )
     can_change_recipe = request.user.has_perms(RECIPE_EDIT_PERMISSIONS)
     if not can_edit:  # read-only: the calculation is shown, not offered for editing
         for each in (form, *formset):
             for field in each.fields.values():
                 field.disabled = True
 
+    if request.method == "POST" and posted:
+        messages.error(request, _("This production is posted: correct it on its batch page («Исправить расход»)."))
+        return redirect("production:batch", pk=run.pk)
     if request.method == "POST" and form.is_valid() and formset.is_valid():
         post = "draft" not in request.POST
         run, recipe_updated = services.save_calculation(
@@ -213,6 +224,7 @@ def calculation(request, date, product_pk):
             "product": product,
             "date": day,
             "run": run if saved else None,
+            "posted": posted,
             "form": form,
             "formset": formset,
             "can_edit": can_edit,
@@ -314,6 +326,7 @@ class MaterialStockView(StockListView):
         context = super().get_context_data(**kwargs)
         stock = material_stock()
         month = self.month_totals(MaterialMove.objects, "material_id")
+        context["month_start"] = timezone.localdate().replace(day=1)
         transit = materials_in_transit()  # ordered, not received yet (Goods in transit)
         # What the stock is worth, in USD: for those who may see costs only.
         value = costing.stock_value_usd() if self.request.user.has_perm("production.view_costs") else None
@@ -643,6 +656,87 @@ def batch(request, pk):
             "cost": cost,
         },
     )
+
+
+CORRECT_BATCH = ("production.view_productionrun", "production.correct_batch")
+
+
+@permission(view=CORRECT_BATCH)
+def batch_correct(request, pk):
+    """Correct what a produced batch used: each material's written-off quantity, a missing one, a wrong one.
+
+    Only this batch changes, and its stock movements with it: not the product's recipe, nor other
+    batches. Its norms stay as recorded; the typed figures become its actual use. Who changed what
+    is in the action log; the reason is also kept with the batch. A closed period can't change.
+    """
+    run = get_object_or_404(ProductionRun.objects.select_related("product"), pk=pk)
+    if run.is_cancelled or run.is_draft:
+        messages.error(request, _("Only a posted batch is corrected here; a draft is changed on its calculation."))
+        return redirect("production:batch", pk=run.pk)
+    form = BatchCorrectionForm(
+        request.POST or None, initial={"quantity": run.quantity, "batch_quantity": run.batch_quantity}
+    )
+    closed = periods.is_closed(run.date)
+    lines = BatchCorrectionFormSet(
+        request.POST or None, instance=run, prefix="lines", queryset=run.lines.select_related("material")
+    )
+    cancelling = request.method == "POST" and request.POST.get("cancel") == "on"
+    if request.method == "POST" and closed:
+        messages.error(request, periods.message(periods.closed_until()))
+        return redirect("production:batch", pk=run.pk)
+    if request.method == "POST" and form.is_valid() and cancelling:
+        with transaction.atomic():
+            run.status = ProductionRun.Status.CANCELLED
+            run.note = _stamped(run.note, _("Cancelled"), request.user, form.cleaned_data["reason"])
+            run.save(update_fields=["status", "note", "updated_at"])
+            run.rebuild_moves()
+        messages.success(request, _("The batch is cancelled; its materials are back in stock."))
+        return redirect("production:batch", pk=run.pk)
+    if request.method == "POST" and form.is_valid() and lines.is_valid():
+        with transaction.atomic():
+            quantity, brewed = form.cleaned_data["quantity"], form.cleaned_data["batch_quantity"]
+            run.quantity = quantity
+            run.batch_quantity = brewed if brewed and brewed != quantity else None
+            position = max((line.position for line in run.lines.all()), default=0)
+            for line_form in lines.forms:
+                if lines._should_delete_form(line_form):
+                    if line_form.instance.pk:
+                        line_form.instance.delete()
+                    continue
+                written_off = line_form.cleaned_data.get("written_off")
+                if written_off is None or not line_form.cleaned_data.get("material"):
+                    continue
+                line = line_form.instance
+                if not line.pk:  # a material the recipe didn't have: no norm, only what was used
+                    position += 1
+                    line.run, line.material = run, line_form.cleaned_data["material"]
+                    line.quantity_per_unit, line.position = Decimal(0), position
+                used = written_off - line.defect
+                # Only a figure that differs from the norm is kept as typed: the rest stay "by the norm".
+                line.used = None if line.pk and used == line.norm_use(run) else used
+                line.save()
+            run.note = _stamped(run.note, _("Corrected"), request.user, form.cleaned_data["reason"])
+            run.save(update_fields=["quantity", "batch_quantity", "note", "updated_at"])
+            run.rebuild_moves()
+        messages.success(request, _("The batch's materials are corrected; stock and cost follow."))
+        return redirect("production:batch", pk=run.pk)
+    units = {material.pk: material.unit for material in Material.objects.all()}
+    return render(
+        request,
+        "production/batch_correct.html",
+        {
+            "run": run, "code": traceability.batch_code(run), "form": form, "lines": lines, "units": units,
+            "closed": closed, "closed_until": periods.closed_until() if closed else None,
+        },
+    )  # fmt: skip
+
+
+def _stamped(note: str, what: str, user, reason: str) -> str:
+    """The batch's note with this correction added: what, when, who and why (newest last, 255 at most)."""
+    stamp = _("%(what)s %(date)s by %(user)s: %(reason)s") % {
+        "what": what, "date": timezone.localdate().strftime("%d.%m.%Y"), "user": user.get_username(), "reason": reason,
+    }  # fmt: skip
+    return f"{note} · {stamp}"[-255:] if note else stamp[:255]
 
 
 @permission(view="production.view_productionrun")

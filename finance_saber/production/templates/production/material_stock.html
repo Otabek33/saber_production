@@ -126,9 +126,10 @@
                 {% elif row.material.shelf_life %}<a href="{% url 'production:expiry' %}?show=all#materials" class="d-block fs-1 text-muted">{% translate "Shelf life" %}: {{ row.material.shelf_life }}</a>{% endif %}
               </td>
               <td class="text-muted">{{ row.material.unit }}</td>
-              <td class="num">{% if row.received %}{{ row.received|floatformat:"-3g" }}{% endif %}</td>
-              <td class="num">{% if row.used %}{{ row.used|floatformat:"-3g" }}{% endif %}</td>
-              <td class="num fw-semibold{% if row.low %} text-danger{% endif %}">{{ row.stock|floatformat:"-3g" }}</td>
+              {# Each figure opens the movements it is made of #}
+              <td class="num">{% if row.received %}<a href="{% url 'production:moves' %}?target=materials&item={{ row.material.pk }}&kind=receipt&from={{ month_start|date:'Y-m-d' }}" class="text-body" title="{% translate "The receipts this month" %}">{{ row.received|floatformat:"-3g" }}</a>{% endif %}</td>
+              <td class="num">{% if row.used %}<a href="{% url 'production:moves' %}?target=materials&item={{ row.material.pk }}&kind=consumption&from={{ month_start|date:'Y-m-d' }}" class="text-body" title="{% translate "The production that used it this month" %}">{{ row.used|floatformat:"-3g" }}</a>{% endif %}</td>
+              <td class="num fw-semibold"><a href="{% url 'production:moves' %}?target=materials&item={{ row.material.pk }}" class="{% if row.low %}text-danger{% else %}text-body{% endif %}" title="{% translate "Every movement that makes up the stock" %}">{{ row.stock|floatformat:"-3g" }}</a></td>
               {% if stock_value %}
                 <td class="num text-nowrap">{% if row.value %}{{ row.value|floatformat:"2g" }}
                   {# How it comes about: quantity x price, and where the price is from #}

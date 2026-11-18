@@ -58,7 +58,7 @@ def refused(action):
 
 def test_nothing_in_a_closed_period_can_change(records):
     close(OCT[31])
-    refused(lambda: services.save_calculation(OCT[10], records["tea"], 2000, None, []))
+    refused(lambda: services.save_calculation(OCT[12], records["tea"], 2000, None, []))  # a new one
     refused(lambda: records["receipt"].lines.first().delete())
     refused(
         lambda: MaterialMove.objects.create(

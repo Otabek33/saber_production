@@ -20,6 +20,7 @@ from .models import (
     MaterialReceipt,
     MaterialReceiptLine,
     Product,
+    ProductionRun,
     ProductShipment,
     ProductShipmentLine,
     RecipeLine,
@@ -549,6 +550,15 @@ class CalculationLineForm(BootstrapFormMixin, forms.Form):
         required=False,
         widget=forms.TextInput(attrs={"data-calc": "defect", "placeholder": "0"}),
     )
+    # The norm's use is its placeholder (production.js), counted as norms and units are typed;
+    # a figure typed here is what was really used and is written off instead. Empty: the norm.
+    used = NormField(
+        label=_("Use by norm"),
+        max_digits=18,
+        decimal_places=4,
+        required=False,
+        widget=forms.TextInput(attrs={"data-calc": "use", "class": "text-end", "autocomplete": "off"}),
+    )
     # Shown under the defect once one is typed (production.js); needed with a defect.
     defect_reason = forms.ChoiceField(
         label=_("Defect reason"),
@@ -611,6 +621,7 @@ class BaseCalculationLineFormSet(forms.BaseFormSet):
                 quantity_per_unit=self.per_unit(form.cleaned_data["material"], form.cleaned_data["norm"]),
                 defect=form.cleaned_data.get("defect") or Decimal(0),
                 defect_reason=form.cleaned_data.get("defect_reason") or "",
+                used=form.cleaned_data.get("used"),
                 allowed_loss=(
                     form.cleaned_data["allowed_loss"]
                     if form.cleaned_data.get("allowed_loss") is not None
@@ -635,6 +646,7 @@ class BaseCalculationLineFormSet(forms.BaseFormSet):
                     "norm": plain(norm),
                     "defect": plain(line.defect) if line.defect else "",
                     "defect_reason": getattr(line, "defect_reason", ""),
+                    "used": plain(line.used) if getattr(line, "used", None) is not None else "",
                     "allowed_loss": plain(line.allowed_loss),
                 }
             )
@@ -721,3 +733,102 @@ class MaterialUploadForm(BootstrapFormMixin, forms.Form):
         if data.get("opening") and not data.get("opening_date"):
             self.add_error("opening_date", _("Give the date of the stock count."))
         return data
+
+
+# --- Correcting a produced batch --------------------------------------------------------------------
+
+
+class BatchCorrectionLineForm(BootstrapFormMixin, forms.ModelForm):
+    """One material of a produced batch: what was really written off (its defect included).
+
+    The batch's norms stay as recorded; the figure typed is kept as the line's actual use
+    (RunLine.used = written off - defect), so the difference to the norm still shows.
+    """
+
+    written_off = QuantityField(
+        label=_("Written off"), min_value=Decimal(0), widget=forms.TextInput(attrs={"data-number": "4"})
+    )
+
+    class Meta:
+        model = RunLine
+        fields = ["material"]
+        widgets = {"material": forms.Select(attrs=SEARCHABLE)}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["material"].queryset = Material.objects.all()
+        if self.instance.pk:
+            self.fields["material"].disabled = True  # a recorded material stays; remove it and add another
+            self.initial["written_off"] = plain(self.instance.consumed)
+        else:
+            self.fields["written_off"].required = False  # an untouched extra line is skipped
+
+    def clean(self):
+        cleaned = super().clean()
+        written_off = cleaned.get("written_off")
+        if written_off is not None and self.instance.pk and written_off < self.instance.defect:
+            self.add_error(
+                "written_off",
+                _("At least the defect, %(defect)s: change the defect on the calculation.")
+                % {"defect": plain(self.instance.defect)},
+            )
+        if not self.instance.pk and cleaned.get("material") and written_off is None:
+            self.add_error("written_off", _("How much was written off?"))
+        return cleaned
+
+
+class BaseBatchCorrectionFormSet(BaseDocumentLineFormSet):
+    item_field = "material"
+    duplicate_message = _("%(item)s is already in this batch: change its quantity on its own line.")
+
+    def clean(self):
+        # Recorded lines count even when unchanged: a material added again must be caught here.
+        seen, kept = set(), 0
+        for form in self.forms:
+            if self._should_delete_form(form) or not hasattr(form, "cleaned_data"):
+                continue
+            material = form.instance.material if form.instance.pk else form.cleaned_data.get("material")
+            if material is None:
+                continue
+            kept += 1
+            if material in seen:
+                form.add_error("material", self.duplicate_message % {"item": material})
+            seen.add(material)
+        if not kept:
+            raise forms.ValidationError(_("A batch uses at least one material."))
+
+
+BatchCorrectionFormSet = inlineformset_factory(
+    ProductionRun,
+    RunLine,
+    form=BatchCorrectionLineForm,
+    formset=BaseBatchCorrectionFormSet,
+    extra=0,
+    can_delete=True,
+)
+
+
+class BatchCorrectionForm(BootstrapFormMixin, forms.Form):
+    """The batch itself: its units, the drink brewed, or that it wasn't produced at all; and why."""
+
+    quantity = forms.IntegerField(
+        label=_("Finished product, units"), min_value=1, widget=forms.NumberInput(attrs={"inputmode": "numeric"})
+    )
+    batch_quantity = forms.IntegerField(
+        label=_("Brewed, units"),
+        min_value=1,
+        required=False,
+        help_text=_("Empty: the same as finished."),
+        widget=forms.NumberInput(attrs={"inputmode": "numeric"}),
+    )
+    cancel = forms.BooleanField(
+        label=_("This batch wasn't produced: cancel it"),
+        required=False,
+        help_text=_("Its materials go back to stock; the batch stays in the history as cancelled."),
+    )
+    reason = forms.CharField(
+        label=_("Why it is corrected"),
+        max_length=200,
+        widget=forms.TextInput(attrs={"placeholder": _("e.g. produced with last month's recipe")}),
+        help_text=_("Kept with the batch and in the action log."),
+    )

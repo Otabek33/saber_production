@@ -116,7 +116,8 @@ def losses(request):
 
 def _losses_xlsx(data, show_money):
     headers = [
-        _("Material"), _("Unit"), _("Use by norm"), _("Allowed, %"), _("Production defect"), _("Write-off"),
+        _("Material"), _("Unit"), _("Use by norm"), _("Allowed, %"), _("Production defect"), _("Off the norm"),
+        _("Write-off"),
         _("Stock-count shortage"), _("Losses"), _("Losses to the norm, %"), _("Over the allowed"),
     ]  # fmt: skip
     if show_money:
@@ -124,13 +125,14 @@ def _losses_xlsx(data, show_money):
     lines = []
     for row in data.materials:
         values = [
-            row.material.name, row.material.unit, row.norm, row.allowed_percent, row.defect, row.write_off,
+            row.material.name, row.material.unit, row.norm, row.allowed_percent, row.defect, row.deviation,
+            row.write_off,
             row.shortage, row.losses, row.percent, row.over_allowed,
         ]  # fmt: skip
         if show_money:
             values += [row.price.value, costing.money(row.losses_value), costing.money(row.over_allowed_value)]
         lines.append(values)
-    sheets = [exports.Sheet(_("Losses"), headers, lines, money_columns={10, 11, 12} if show_money else ())]
+    sheets = [exports.Sheet(_("Losses"), headers, lines, money_columns={11, 12, 13} if show_money else ())]
     reason_headers = [_("Defect reason"), _("Entries")] + ([_("Losses, UZS")] if show_money else [])
     reason_lines = [
         [group.label or _("No reason given"), group.entries] + ([costing.money(group.value)] if show_money else [])

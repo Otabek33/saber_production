@@ -6,6 +6,7 @@ For a period, per material, from the records (nothing stored):
 * Allowed: the loss the runs' norms allow on top (each line's allowed loss, % of its norm use).
 * Losses, each kept apart because each has its own cause:
   - production defects (RunLine.defect), with their reasons;
+  - more used than the norm says, where the real use was typed on the day (RunLine.used);
   - write-offs (spoiled, damaged in the warehouse: their note says why);
   - stock-count differences: a shortage found by a count is material used or lost without a
     record; a surplus counts against it (net shortage, never below zero overall).
@@ -35,6 +36,7 @@ class MaterialLoss:
     norm: Decimal = ZERO  # use by the norm
     allowed: Decimal = ZERO  # loss the norms allow
     defect: Decimal = ZERO
+    deviation: Decimal = ZERO  # typed real use minus the norm's (more used: positive)
     write_off: Decimal = ZERO
     shortage: Decimal = ZERO  # net stock-count shortage (surplus negative)
     reasons: dict[str, Decimal] = field(default_factory=lambda: defaultdict(lambda: ZERO))
@@ -42,11 +44,11 @@ class MaterialLoss:
 
     @property
     def losses(self) -> Decimal:
-        return self.defect + self.write_off + max(self.shortage, ZERO)
+        return self.defect + max(self.deviation, ZERO) + self.write_off + max(self.shortage, ZERO)
 
     @property
     def actual(self) -> Decimal:
-        return self.norm + self.defect + self.write_off + self.shortage
+        return self.norm + self.deviation + self.defect + self.write_off + self.shortage
 
     @property
     def percent(self) -> Decimal | None:
@@ -138,6 +140,7 @@ def report(start: datetime.date, end: datetime.date, book: costing.PriceBook | N
         item = row(line.material_id)
         norm = line.norm_use(run)
         item.norm += norm
+        item.deviation += line.use(run) - norm
         item.allowed += norm * line.allowed_loss / HUNDRED
         if line.defect:
             item.defect += line.defect

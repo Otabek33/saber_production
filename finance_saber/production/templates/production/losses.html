@@ -68,6 +68,7 @@
                 <th>{% translate "Material" %}</th>
                 <th class="num">{% translate "Use by norm" %}</th>
                 <th class="num" title="{% translate "Production defects, with their reasons" %}">{% translate "Defect" %}</th>
+                <th class="num" title="{% translate "Real use typed on the day's calculation, against the norm (less used: negative)" %}">{% translate "Off the norm" %}</th>
                 <th class="num">{% translate "Write-off" %}</th>
                 <th class="num" title="{% translate "Stock-count shortage (a surplus is negative)" %}">{% translate "Count" %}</th>
                 <th class="num">{% translate "Losses" %}</th>
@@ -81,6 +82,7 @@
                   <td class="text-truncate" style="max-width: 1px; width: 100%" title="{{ row.material.name }}">{{ row.material.name }}</td>
                   <td class="num text-nowrap">{{ row.norm|floatformat:"-3g" }} <span class="text-muted fs-1">{{ row.material.unit }}</span></td>
                   <td class="num">{% if row.defect %}{{ row.defect|floatformat:"-3g" }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                  <td class="num">{% if row.deviation %}<span class="{% if row.deviation < 0 %}text-success{% endif %}">{% if row.deviation > 0 %}+{% endif %}{{ row.deviation|floatformat:"-3g" }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
                   <td class="num">{% if row.write_off %}{{ row.write_off|floatformat:"-3g" }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
                   <td class="num">{% if row.shortage %}<span class="{% if row.shortage < 0 %}text-success{% endif %}">{{ row.shortage|floatformat:"-3g" }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
                   <td class="num fw-semibold">{% if row.losses %}{{ row.losses|floatformat:"-3g" }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
@@ -93,12 +95,12 @@
                   {% endif %}
                 </tr>
               {% empty %}
-                <tr><td colspan="8" class="text-center text-muted py-6">{% translate "Nothing was produced, written off or counted this month." %}</td></tr>
+                <tr><td colspan="9" class="text-center text-muted py-6">{% translate "Nothing was produced, written off or counted this month." %}</td></tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
-        <div class="px-4 py-2 border-top text-muted fs-2">{% translate "Losses = production defects + write-offs + stock-count shortage. Red: more than the norms allow (each recipe line's allowed loss)." %}</div>
+        <div class="px-4 py-2 border-top text-muted fs-2">{% translate "Losses = production defects + more used than the norm + write-offs + stock-count shortage. Red: more than the norms allow (each recipe line's allowed loss)." %}</div>
       </div>
     </div>
 

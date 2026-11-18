@@ -1,0 +1,121 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{% comment %}
+  Correcting a produced batch's materials (views.batch_correct): what each material really took,
+  a material that was missing, or one that wasn't used. Only this batch and its stock movements
+  change, not the recipe. For those with «Correcting a produced batch's materials».
+{% endcomment %}
+
+{% block title %}{% translate "Correct the materials" %} · {{ code }}{% endblock %}
+
+{% block page_header %}
+  {% translate "Production batches" as section %}
+  {% blocktranslate asvar page_title %}Batch {{ code }}: correct the materials{% endblocktranslate %}
+  {% include "partials/_page_header.html" with title=page_title section=section %}
+{% endblock %}
+
+{% block content %}
+  <form method="post" novalidate class="form-compact receipt-form">
+    {% csrf_token %}
+    {% if closed %}
+      <div class="alert alert-danger">
+        {% blocktranslate with date=closed_until|date:"d.m.Y" %}The period up to {{ date }} is closed: this batch can't be changed. The superuser can reopen the month on «Закрытие периода».{% endblocktranslate %}
+      </div>
+    {% endif %}
+    <div class="alert alert-warning">
+      <strong>{{ run.product.name }} · {{ run.date|date:"d.m.Y" }} · {{ run.quantity|floatformat:"0g" }} {% translate "units" %}</strong>
+      <div class="fs-2 mt-1">{% translate "Change what each material really took. Only this batch changes, and the stock with it: the product's recipe and other batches stay as they are. The batch's norms stay as recorded, so the difference shows on «Нормы и потери»." %}</div>
+    </div>
+
+    {# The batch itself: units, brewed, or that it wasn't produced #}
+    <div class="card mb-3">
+      <div class="card-body px-4 py-3">
+        <div class="row g-3">
+          <div class="col-6 col-md-3">{% include "forms/_field.html" with field=form.quantity %}</div>
+          <div class="col-6 col-md-3">{% include "forms/_field.html" with field=form.batch_quantity %}</div>
+          <div class="col-12 col-md-6 d-flex align-items-center">
+            <div class="form-check mb-3">
+              {{ form.cancel }}
+              <label class="form-check-label text-danger" for="{{ form.cancel.id_for_label }}">{{ form.cancel.label }}</label>
+              <div class="form-text">{{ form.cancel.help_text }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      {{ lines.management_form }}
+      {% for error in lines.non_form_errors %}<div class="alert alert-danger m-3 mb-0">{{ error }}</div>{% endfor %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 ledger-table receipt-lines">
+          <thead>
+            <tr>
+              <th>{% translate "Material" %}</th>
+              <th class="num">{% translate "By the batch's norm" %}</th>
+              <th class="num receipt-col-quantity">{% translate "Written off" %}</th>
+              <th class="receipt-col-unit">{% translate "Unit" %}</th>
+              <th class="receipt-col-remove"><span class="visually-hidden">{% translate "Remove" %}</span></th>
+            </tr>
+          </thead>
+          <tbody data-lines="lines">
+            {% for line in lines %}
+              <tr{% if line in lines.deleted_forms %} hidden{% endif %}>
+                <td>
+                  {% for hidden in line.hidden_fields %}{{ hidden }}{% endfor %}
+                  {# A recorded material stays (remove it and add another): its name, not a locked list #}
+                  {% if line.instance.pk %}<span class="fw-semibold">{{ line.instance.material.name }}</span>{% else %}{{ line.material }}{% endif %}
+                  {% for error in line.material.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                  {% for error in line.non_field_errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                </td>
+                <td class="num text-muted text-nowrap">{% if line.instance.pk %}{{ line.instance.norm_use_of_run|floatformat:"-3g" }} {{ line.instance.material.unit }}{% if line.instance.defect %}<span class="d-block fs-1">+ {% translate "defect" %} {{ line.instance.defect|floatformat:"-3g" }}</span>{% endif %}{% else %}—{% endif %}</td>
+                <td>
+                  {{ line.written_off }}
+                  {% for error in line.written_off.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                </td>
+                <td class="text-muted" data-unit>{% if line.instance.pk %}{{ line.instance.material.unit }}{% endif %}</td>
+                <td class="text-end">
+                  <button type="button" class="btn btn-sm bg-danger-subtle text-danger ledger-action" data-remove-line title="{% translate "Remove the line" %}" aria-label="{% translate "Remove the line" %}">
+                    <iconify-icon icon="solar:trash-bin-minimalistic-line-duotone"></iconify-icon>
+                  </button>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <template id="lines-empty-line">
+        <tr>
+          <td>{% for hidden in lines.empty_form.hidden_fields %}{{ hidden }}{% endfor %}{{ lines.empty_form.material }}</td>
+          <td class="num text-muted">—</td>
+          <td>{{ lines.empty_form.written_off }}</td>
+          <td class="text-muted" data-unit></td>
+          <td class="text-end">
+            <button type="button" class="btn btn-sm bg-danger-subtle text-danger ledger-action" data-remove-line title="{% translate "Remove the line" %}" aria-label="{% translate "Remove the line" %}">
+              <iconify-icon icon="solar:trash-bin-minimalistic-line-duotone"></iconify-icon>
+            </button>
+          </td>
+        </tr>
+      </template>
+      <div class="px-4 py-3 border-top">
+        <button type="button" class="btn btn-sm bg-success-subtle text-success" data-add-line="lines">
+          <iconify-icon icon="solar:add-circle-line-duotone"></iconify-icon> {% translate "Add a material" %}
+        </button>
+      </div>
+      <div class="px-4 py-3 border-top">
+        <div class="row g-2 align-items-end">
+          <div class="col-md-8">{% include "forms/_field.html" with field=form.reason %}</div>
+          <div class="col-md-4 d-flex gap-2 mb-3">
+            {% if not closed %}<button type="submit" class="btn btn-warning">{% translate "Save the correction" %}</button>{% endif %}
+            <a href="{% url 'production:batch' run.pk %}" class="btn bg-primary-subtle text-primary">{% translate "Cancel" %}</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+  {{ units|json_script:"material-units" }}
+{% endblock %}
+
+{% block scripts %}
+  {% include "production/_select2_scripts.html" %}
+{% endblock %}

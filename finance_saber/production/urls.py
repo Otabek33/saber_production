@@ -17,6 +17,7 @@ urlpatterns = [
     path("runs/<int:pk>/delete/", views.run_delete, name="run_delete"),
     path("batches/export/", views.batches_export, name="batches_export"),
     path("batches/<int:pk>/", views.batch, name="batch"),
+    path("batches/<int:pk>/correct/", views.batch_correct, name="batch_correct"),
     path("costs/", cost_views.costs, name="costs"),
     path("margin/", cost_views.margin, name="margin"),
     path("losses/", cost_views.losses, name="losses"),

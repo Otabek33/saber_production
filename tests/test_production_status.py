@@ -80,15 +80,15 @@ def test_a_draft_needs_no_stock_but_posting_warns_about_a_shortage(client, techn
     assert material_stock()[sugar.pk] == D(-400)
 
 
-def test_saving_a_draft_over_posted_production_unposts_it(client, technologist, tea):
+def test_posted_production_is_locked_on_the_day_page(client, technologist, tea):
     product, sugar = tea
     client.force_login(technologist)
     post_day(client, product, 1000)
-    page = client.get(f"{DAILY}?date={DAY.isoformat()}").content.decode()
-    assert "data-confirm" in page  # the draft button asks first: it returns materials to stock
-    post_day(client, product, 1000, button="draft")
-    assert run_of(product).status == Status.DRAFT
-    assert material_stock()[sugar.pk] == D(100)
+    form = client.get(f"{DAILY}?date={DAY.isoformat()}").context["form"]
+    assert form.fields[form.field_name(product)].disabled  # shown, not editable
+    post_day(client, product, 500, button="draft")  # neither unposted nor changed
+    assert (run_of(product).status, run_of(product).quantity) == (Status.POSTED, 1000)
+    assert material_stock()[sugar.pk] < D(100)
 
 
 # --- Deleting and cancelling ---------------------------------------------------------------------
@@ -111,16 +111,15 @@ def test_posted_production_is_not_deleted(client, technologist, tea):
     assert run_of(product).status == Status.POSTED  # still there: posted production is cancelled instead
 
 
-def test_zero_deletes_a_draft_and_cancels_posted_production(client, technologist, tea):
+def test_zero_deletes_a_draft_but_not_posted_production(client, technologist, tea):
     product, sugar = tea
     other = Product.objects.create(name="Сок", volume=D("1"))
     client.force_login(technologist)
     services.save_day(DAY, {product: 1000}, post=True)
     services.save_day(DAY, {other: 50}, post=False)
     services.save_day(DAY, {product: 0, other: 0})
-    assert run_of(product).status == Status.CANCELLED  # kept: it was posted
+    assert run_of(product).status == Status.POSTED  # produced: cancelled only on its batch page
     assert run_of(other) is None  # gone: it was only a draft
-    assert material_stock()[sugar.pk] == D(100)
 
 
 def test_only_those_who_record_production_delete_drafts(client, finance, tea):

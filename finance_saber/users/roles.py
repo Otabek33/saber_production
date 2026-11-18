@@ -224,6 +224,8 @@ AREAS = [
     ),
     Area("production_import", _("Production import from Excel"), edit=_perms("production", "import_excel")),
     Area("costs", _("Production cost and margin"), _perms("production", "view_costs")),
+    # No role has it as standard: the superuser gives it under Roles and permissions.
+    Area("batch_correction", _("Correcting a produced batch's materials"), edit=_perms("production", "correct_batch")),
     Area(
         "period_close",
         _("Closing a period (production records)"),

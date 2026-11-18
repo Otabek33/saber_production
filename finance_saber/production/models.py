@@ -251,6 +251,8 @@ class ProductionRun(models.Model):
         verbose_name = _("production run")
         verbose_name_plural = _("production runs")
         constraints = [models.UniqueConstraint(fields=["date", "product"], name="one_run_per_product_and_day")]
+        # Changing what an already produced batch used (batch_correct): given to a role on purpose.
+        permissions = [("correct_batch", _("Can correct the materials a produced batch used"))]
 
     def __str__(self):
         return f"{self.date} {self.product} {self.quantity}"
@@ -352,6 +354,16 @@ class RunLine(models.Model):
     defect_reason = models.CharField(
         _("defect reason"), max_length=12, choices=DefectReason.choices, blank=True, db_index=True
     )
+    # What was really used, when it isn't the norm x units: typed on the day's calculation.
+    # Empty: the norm's use. The difference shows on the losses page as off the norm.
+    used = models.DecimalField(
+        _("actual use"),
+        **QUANTITY,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
+        help_text=_("Empty: by the norm. Typed: what was really used, written off instead."),
+    )
     allowed_loss = models.DecimalField(
         _("allowed loss, %"), **PERCENT, default=DEFAULT_ALLOWED_LOSS, validators=[MinValueValidator(0)]
     )
@@ -376,12 +388,22 @@ class RunLine(models.Model):
         """Use by the norm alone (Excel «Общий расход» / «Готовый продукт, расход»)."""
         return round_quantity(self.quantity_per_unit * self.base_for(self.material, run))
 
+    @property
+    def norm_use_of_run(self) -> Decimal:
+        """The norm's use, with its own run (for templates), its defect not included."""
+        return self.norm_use(self.run)
+
+    def use(self, run: ProductionRun) -> Decimal:
+        """What was used: the figure typed on the calculation, else the norm's use."""
+        return round_quantity(self.used) if self.used is not None else self.norm_use(run)
+
     def consumption(self, run: ProductionRun) -> Decimal:
-        return self.norm_use(run) + round_quantity(self.defect)
+        return self.use(run) + round_quantity(self.defect)
 
     def loss_percent(self, run: ProductionRun) -> Decimal | None:
-        use = self.norm_use(run)
-        return round(self.defect / use * 100, 2) if use else None
+        """Everything over the norm (more used than it says, and the defect), as % of the norm's use."""
+        norm = self.norm_use(run)
+        return round((self.consumption(run) - norm) / norm * 100, 2) if norm else None
 
 
 class MoveQuerySet(models.QuerySet):

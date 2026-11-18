@@ -91,10 +91,9 @@ def material_needs(quantities: dict[Product, int], date=None) -> list[MaterialNe
 def save_day(date, quantities: dict[Product, int], user=None, post: bool = True) -> int:
     """Record each product's output for ``date``: posted (stock moves) or as a draft (it doesn't).
 
-    0 removes a product from the day: a draft is deleted (it never moved stock), a
-    posted run is cancelled (kept, so the history stays). Saving a draft over a
-    posted run unposts it: its stock movements are removed until it is posted
-    again. Returns how many runs changed.
+    0 removes a draft (it never moved stock). A posted run is left as it is: once
+    produced, a batch changes only through its correction (views.batch_correct), with
+    the right to, a reason and the action log. Returns how many runs changed.
     """
     Status = ProductionRun.Status
     wanted = Status.POSTED if post else Status.DRAFT
@@ -102,6 +101,8 @@ def save_day(date, quantities: dict[Product, int], user=None, post: bool = True)
     runs = {run.product_id: run for run in ProductionRun.objects.filter(date=date, product__in=quantities)}
     for product, quantity in quantities.items():
         run = runs.get(product.pk)
+        if run is not None and run.is_posted:
+            continue  # produced: corrected on its batch page, not here
         if not quantity:
             if run is None or run.is_cancelled:
                 continue
@@ -129,6 +130,10 @@ def delete_draft(run: ProductionRun) -> None:
     run.delete()
 
 
+class PostedBatch(ValueError):
+    """A posted production run can't be re-saved: it is corrected on its batch page."""
+
+
 @dataclass
 class CalculationLine:
     """A line of the production calculation as entered: the norm is per unit (cans)."""
@@ -138,6 +143,7 @@ class CalculationLine:
     defect: Decimal = Decimal(0)
     allowed_loss: Decimal = Decimal(2)
     defect_reason: str = ""
+    used: Decimal | None = None  # typed by hand: the real use instead of the norm's
 
 
 @transaction.atomic
@@ -159,6 +165,9 @@ def save_calculation(
     run and whether the product's recipe was updated.
     """
     run = ProductionRun.objects.filter(date=date, product=product).first()
+    if run is not None and run.is_posted:
+        # Produced: its materials are corrected on its batch page (views.batch_correct), not re-saved.
+        raise PostedBatch(_("This production is posted: correct it on its batch page («Исправить расход»)."))
     if run is None:
         run = ProductionRun(date=date, product=product, created_by=user)
     run.quantity = quantity
@@ -173,6 +182,7 @@ def save_calculation(
             quantity_per_unit=line.quantity_per_unit,
             defect=line.defect,
             defect_reason=line.defect_reason if line.defect else "",
+            used=line.used,
             allowed_loss=line.allowed_loss,
             position=position,
         )

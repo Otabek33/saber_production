@@ -200,23 +200,42 @@
         out(row, "number", number);
         var material = materials[field(row, "material").value];
         var entered = parse(field(row, "norm").value);
+        var useField = field(row, "use");
         if (!material || isNaN(entered)) {
-          ["basis", "per-unit", "use", "total", "loss"].forEach(function (name) { out(row, name, ""); });
+          ["basis", "per-unit", "use-note", "total", "loss"].forEach(function (name) { out(row, name, ""); });
+          if (useField) useField.placeholder = "";
           return;
         }
         var raw = material.kind === "raw";
         out(row, "basis", raw ? calculation.dataset.basisRaw : calculation.dataset.basisUnit);
         var perUnit = raw ? (entered * volume) / 1000 : entered;
-        var use = perUnit * (raw ? brewed : quantity);
+        var normUse = perUnit * (raw ? brewed : quantity);
+        // The field shows the norm's use as its placeholder; a typed figure replaces it.
+        var typed = useField ? parse(useField.value) : NaN;
+        var edited = !isNaN(typed);
+        var use = edited ? typed : normUse;
+        if (useField) {
+          useField.placeholder = amount.format(normUse);
+          useField.classList.toggle("border-warning", edited);
+        }
+        var note = out(row, "use-note", edited
+          ? calculation.dataset.editedNote.replace("{norm}", amount.format(normUse) + " " + material.unit)
+          : material.unit);
+        if (note) {
+          note.classList.toggle("text-warning", edited);
+          note.classList.toggle("text-muted", !edited);
+        }
         var defect = parse(field(row, "defect").value) || 0;
         var allowed = parse(field(row, "allowed").value);
         if (isNaN(allowed)) allowed = 2;
         out(row, "per-unit", norm.format(perUnit));
-        out(row, "use", amount.format(use) + " " + material.unit);
         out(row, "total", amount.format(use + defect) + " " + material.unit);
-        var loss = use ? (defect / use) * 100 : 0;
-        var lossCell = out(row, "loss", defect ? formatter(2).format(loss) + "%" : "—");
+        // Everything over the norm (more used than it says, and the defect), as % of the norm's use.
+        var over = use + defect - normUse;
+        var loss = normUse ? (over / normUse) * 100 : 0;
+        var lossCell = out(row, "loss", Math.abs(over) > 1e-9 ? formatter(2).format(loss) + "%" : "—");
         lossCell.classList.toggle("text-danger", loss > allowed);
+        lossCell.classList.toggle("text-success", loss < 0); // less used than the norm says
         lossCell.classList.toggle("fw-semibold", loss > allowed);
       });
     };

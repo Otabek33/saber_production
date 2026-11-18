@@ -7028,3 +7028,177 @@ msgstr "Остатки без цены в поступлении — по цен
 #: finance_saber/production
 msgid "Set «Учётная цена» on the material, or record a receipt with a price."
 msgstr "Укажите «Учётную цену» в карточке материала или внесите поступление с ценой."
+
+#: finance_saber/production
+msgid "actual use"
+msgstr "фактический расход"
+
+#: finance_saber/production
+msgid "Empty: by the norm. Typed: what was really used, written off instead."
+msgstr "Пусто — по норме. Если указано — фактический расход, списывается он."
+
+#: finance_saber/production
+msgid "Counted from the norm. Type the real use if it was different; clear it to go back to the norm."
+msgstr "Считается по норме. Если фактически ушло иначе — введите; очистите поле, чтобы вернуть норму."
+
+#: finance_saber/production
+msgid "«Use by norm» counts itself; if more or less was really used, type it there: that is written off, and the difference shows on «Нормы и потери». Clear the field to go back to the norm."
+msgstr "«Расход по норме» считается сам; если фактически ушло больше или меньше — введите это число: спишется оно, а разница появится в «Нормы и потери». Очистите поле, чтобы вернуть норму."
+
+#: finance_saber/production
+msgid "Off the norm"
+msgstr "Отклонение от нормы"
+
+#: finance_saber/production
+msgid "Real use typed on the day's calculation, against the norm (less used: negative)"
+msgstr "Фактический расход из калькуляции дня против нормы (меньше нормы — с минусом)"
+
+#: finance_saber/production
+msgid "Losses = production defects + more used than the norm + write-offs + stock-count shortage. Red: more than the norms allow (each recipe line's allowed loss)."
+msgstr "Потери = брак производства + перерасход против нормы + списания + недостача по инвентаризации. Красным — больше, чем допускают нормы (допустимые потери строк рецептуры)."
+
+#: finance_saber/production/templates/production/calculation.html
+msgid "edited · by norm {norm}"
+msgstr "изменено · по норме {norm}"
+
+#: finance_saber/production
+msgid "Can correct the materials a produced batch used"
+msgstr "Может исправлять расход сырья в выпущенной партии"
+
+#: finance_saber/production
+msgid "Correcting a produced batch's materials"
+msgstr "Исправление расхода сырья в выпущенной партии"
+
+#: finance_saber/production
+msgid "Written off"
+msgstr "Списано"
+
+#: finance_saber/production
+msgid "How much was written off?"
+msgstr "Сколько списано?"
+
+#: finance_saber/production
+msgid "Why it is corrected"
+msgstr "Причина исправления"
+
+#: finance_saber/production
+msgid "e.g. produced with last month's recipe"
+msgstr "напр. выпущено по старой рецептуре"
+
+#: finance_saber/production
+msgid "Kept with the batch and in the action log."
+msgstr "Сохраняется в партии и в журнале действий."
+
+#: finance_saber/production
+msgid "Only a posted batch is corrected here; a draft is changed on its calculation."
+msgstr "Здесь исправляется только проведённая партия; черновик меняется в калькуляции."
+
+#: finance_saber/production
+msgid "The batch's materials are corrected; stock and cost follow."
+msgstr "Расход партии исправлен; остатки и себестоимость пересчитаны."
+
+#: finance_saber/production
+msgid "Correct the materials"
+msgstr "Исправить расход"
+
+#: finance_saber/production
+msgid "Change what each material really took. Only this batch changes, and the stock with it: the product's recipe and other batches stay as they are. The batch's norms stay as recorded, so the difference shows on «Нормы и потери»."
+msgstr "Укажите, сколько каждого сырья ушло на самом деле. Меняется только эта партия и остатки на складе: рецептура продукта и другие партии не меняются. Нормы партии остаются как были, поэтому разница видна в «Нормы и потери»."
+
+#: finance_saber/production
+msgid "By the batch's norm"
+msgstr "По норме партии"
+
+#: finance_saber/production
+msgid "defect"
+msgstr "брак"
+
+#: finance_saber/production
+msgid "Add a material"
+msgstr "Добавить сырьё"
+
+#: finance_saber/production
+msgid "Save the correction"
+msgstr "Сохранить исправление"
+
+#: finance_saber/production
+#, python-format
+msgid "At least the defect, %(defect)s: change the defect on the calculation."
+msgstr "Не меньше брака, %(defect)s: брак меняется в калькуляции."
+
+#: finance_saber/production
+#, python-format
+msgid "%(item)s is already in this batch: change its quantity on its own line."
+msgstr "%(item)s уже есть в партии: измените количество в его строке."
+
+#: finance_saber/production
+#, python-format
+msgid "Materials corrected %(date)s by %(user)s: %(reason)s"
+msgstr "Расход исправлен %(date)s, %(user)s: %(reason)s"
+
+#: finance_saber/production
+#, python-format
+msgid "Batch %(code)s: correct the materials"
+msgstr "Партия %(code)s: исправление расхода"
+
+#: finance_saber/production
+msgid "A batch uses at least one material."
+msgstr "В партии должно остаться хотя бы одно сырьё."
+
+#: finance_saber/production
+msgid "This production is posted: correct it on its batch page («Исправить расход»)."
+msgstr "Этот выпуск проведён: исправьте его на странице партии («Исправить расход»)."
+
+#: finance_saber/production
+msgid "Posted: this production is done and its materials left stock. It isn't changed here: a mistake is corrected on its batch, with a reason."
+msgstr "Проведено: выпуск состоялся, сырьё списано со склада. Здесь он не меняется: ошибка исправляется в партии, с указанием причины."
+
+#: finance_saber/production
+msgid "Open the batch"
+msgstr "Открыть партию"
+
+#: finance_saber/production
+msgid "Produced: corrected on its batch page, not here"
+msgstr "Выпущено: исправляется на странице партии, не здесь"
+
+#: finance_saber/production
+msgid "Empty: the same as finished."
+msgstr "Пусто — столько же, сколько готовой продукции."
+
+#: finance_saber/production
+msgid "This batch wasn't produced: cancel it"
+msgstr "Эта партия не выпускалась: отменить её"
+
+#: finance_saber/production
+msgid "Its materials go back to stock; the batch stays in the history as cancelled."
+msgstr "Сырьё вернётся на склад; партия останется в истории как отменённая."
+
+#: finance_saber/production
+msgid "The batch is cancelled; its materials are back in stock."
+msgstr "Партия отменена; сырьё возвращено на склад."
+
+#: finance_saber/production
+msgid "Corrected"
+msgstr "Исправлено"
+
+#: finance_saber/production
+#, python-format
+msgid "%(what)s %(date)s by %(user)s: %(reason)s"
+msgstr "%(what)s %(date)s, %(user)s: %(reason)s"
+
+#: finance_saber/production
+#, python-format
+msgid "The period up to %(date)s is closed: this batch can't be changed. The superuser can reopen the month on «Закрытие периода»."
+msgstr "Период по %(date)s закрыт: эту партию изменить нельзя. Суперпользователь может открыть месяц в «Закрытие периода»."
+
+#: finance_saber/production
+msgid "The receipts this month"
+msgstr "Поступления за этот месяц"
+
+#: finance_saber/production
+msgid "The production that used it this month"
+msgstr "Выпуск, на который оно ушло в этом месяце"
+
+#: finance_saber/production
+msgid "Every movement that makes up the stock"
+msgstr "Все движения, из которых складывается остаток"
