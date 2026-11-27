@@ -1,0 +1,78 @@
+{% extends "layouts/app.html" %}
+{% load i18n static %}
+{% comment %}
+  Linking cash-book categories to report lines (views.mapping): every category with its report
+  line, a suggested one pre-selected where there is none yet (marked «предложено»), the month's
+  money of each category to see what matters. Saving links them all at once.
+{% endcomment %}
+
+{% block title %}{% translate "Link categories" %}{% endblock %}
+
+{% block vendor_css %}
+  <link rel="stylesheet" href="{% static 'matdash/libs/select2/dist/css/select2.min.css' %}">
+{% endblock %}
+
+{% block page_header %}
+  {% translate "Link categories" as page_title %}
+  {% translate "Report lines" as section %}
+  {% include "partials/_page_header.html" with title=page_title section=section %}
+{% endblock %}
+
+{% block content %}
+  <form method="post" class="form-compact">
+    {% csrf_token %}
+    <input type="hidden" name="month" value="{{ month|date:'Y-m' }}">
+    <div class="card mb-3">
+      <div class="card-body py-3 px-4 d-flex flex-wrap align-items-center gap-3">
+        <span class="badge bg-success-subtle text-success fs-2">{% translate "linked" %}: {{ linked }} / {{ rows|length }}</span>
+        {% if suggested %}<span class="badge bg-info-subtle text-info fs-2">{% translate "suggested, to confirm" %}: {{ suggested }}</span>{% endif %}
+        <span class="text-muted fs-2 me-auto">{% blocktranslate with month=month|date:"F Y" %}Check each line (the suggestions are pre-selected), then save. The USD column is each category's money in {{ month }}: expense minus income.{% endblocktranslate %}</span>
+        <button type="submit" class="btn btn-primary">{% translate "Save the links" %}</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 ledger-table">
+          <thead>
+            <tr>
+              <th>{% translate "Cash-book category" %}</th>
+              <th class="num">{% translate "Operations" %}</th>
+              <th class="num">USD</th>
+              <th style="width: 38%">{% translate "Report line" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              {% with category=row.category %}
+                {% ifchanged category.article_id %}<tr class="ledger-opening"><td colspan="4" class="fw-semibold">{{ category.article.name }} <span class="text-muted fw-normal fs-2">· {{ category.article.get_kind_display }}</span></td></tr>{% endifchanged %}
+                <tr{% if not category.is_active %} class="text-muted"{% endif %}>
+                  <td>{{ category.name }}</td>
+                  <td class="num text-muted">{{ category.operation_count }}</td>
+                  <td class="num">{% if row.usd %}{{ row.usd|floatformat:"0g" }}{% endif %}</td>
+                  <td>
+                    <div class="d-flex align-items-center gap-2">
+                      <select name="category_{{ category.pk }}" style="width: 100%" class="form-select form-select-sm{% if row.suggested %} border-info{% elif not category.report_line %} border-warning{% endif %}" data-searchable aria-label="{% translate "Report line" %}: {{ category.name }}">
+                        <option value="">{% translate "Not linked yet" %}</option>
+                        {% for section, label, section_lines in groups %}
+                          <optgroup label="{{ label }}">
+                            {% for line in section_lines %}<option value="{{ line.pk }}"{% if row.selected == line %} selected{% endif %}>{% if line.code %}{{ line.code }} · {% endif %}{{ line.name }}</option>{% endfor %}
+                          </optgroup>
+                        {% endfor %}
+                      </select>
+                      {% if row.suggested %}<span class="badge bg-info-subtle text-info text-nowrap">{% translate "suggested" %}</span>{% endif %}
+                    </div>
+                  </td>
+                </tr>
+              {% endwith %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="px-4 py-3 border-top"><button type="submit" class="btn btn-primary">{% translate "Save the links" %}</button></div>
+    </div>
+  </form>
+{% endblock %}
+
+{% block scripts %}
+  {% include "production/_select2_scripts.html" %}
+{% endblock %}

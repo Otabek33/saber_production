@@ -1,0 +1,109 @@
+{% load i18n cashbook %}
+{% comment %}
+  One block of «Зона сборки»: finished goods or materials (include with block=… title=…). Built to be read without
+  scrolling sideways, as finance screens are: each column is one movement — its value in USD on top, its quantity
+  under it — so the table has 7 columns, not 14. The header and the names stay in view while scrolling down; a
+  name too long for its column shows whole on hover. Click a figure to see what is behind it.
+{% endcomment %}
+<div class="card mb-3 sz-card" id="sz-{{ block.target }}">
+  <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-3 border-bottom">
+    <h5 class="card-title mb-0">{{ title }}</h5>
+    <span class="text-muted fs-2">{% blocktranslate count counter=block.lines|length %}{{ counter }} item{% plural %}{{ counter }} items{% endblocktranslate %}</span>
+    {% if block.target == "products" and perms.production.add_productmove and perms.production.change_productmove %}
+      {% if editing %}
+        <button type="submit" form="sz-others" class="btn btn-sm btn-primary">{% translate "Save" %}</button>
+        <a href="?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-secondary-subtle text-secondary">{% translate "Cancel" %}</a>
+      {% else %}
+        <a href="?month={{ month|date:'Y-m' }}&edit=others" class="btn btn-sm bg-primary-subtle text-primary" title="{% translate "Type the month's other receipts and other issues" %}"><iconify-icon icon="solar:pen-2-line-duotone"></iconify-icon> {% translate "Type other receipt / issue" %}</a>
+      {% endif %}
+    {% endif %}
+    <span class="ms-auto sz-summary">
+      {% if block.units %}<span class="text-muted">{% translate "Sold" %}</span> <a href="{% url 'reporting:sales' %}?month={{ month|date:'Y-m' }}" class="fw-bold me-2" title="{% translate "Sold, less returns: by organisation and product" %}">{{ block.units.outgo|floatformat:"0g" }} {% translate "units" %}</a>{% endif %}
+      <span class="text-muted">{% translate "Opening" context "stock zone" %}</span> <b>$ {{ block.totals.opening|floatformat:"0g" }}</b>
+      <span class="text-muted ms-2">{% translate "Closing" %}</span> <b class="text-primary">$ {{ block.totals.closing|floatformat:"0g" }}</b>
+    </span>
+  </div>
+  {% if editing and block.target == "products" %}<form method="post" action="{% url 'reporting:stock_others' %}" id="sz-others">{% csrf_token %}<input type="hidden" name="month" value="{{ month|date:'Y-m' }}">{% endif %}
+  <div class="sz-scroll">
+    <table class="table table-sm align-middle mb-0 ledger-table stock-zone">
+      <colgroup><col class="sz-col-name">{% for _ in "123456" %}<col>{% endfor %}</colgroup>
+      <thead>
+        <tr>
+          <th class="sz-name">{% translate "Name" %}</th>
+          <th class="num">{% translate "Opening" context "stock zone" %}</th>
+          <th class="num sz-in">{% translate "Receipt" %}</th>
+          <th class="num sz-in">{% translate "Other receipt" %}</th>
+          <th class="num sz-out">{% translate "Issue" %}</th>
+          <th class="num sz-out">{% translate "Other issue" %}</th>
+          <th class="num sz-closing">{% translate "Closing" %}</th>
+        </tr>
+        <tr class="sz-units">
+          <th class="sz-name"></th>
+          {% for _ in "123456" %}<th class="num{% if forloop.last %} sz-closing{% endif %}">USD · {% translate "qty" %}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for line in block.lines %}
+          {% if block.target == "materials" %}{% ifchanged line.item.kind %}<tr class="sz-group"><td class="sz-name" colspan="7">{{ line.item.get_kind_display }}</td></tr>{% endifchanged %}{% endif %}
+          <tr>
+            <td class="sz-name" title="{{ line.item }}">
+              <a href="{% url 'reporting:stock_card' block.target line.item.pk %}?month={{ month|date:'Y-m' }}" class="sz-label" title="{% translate "Its stock card: the month's movements and what is in stock" %}">{{ line.item }}</a>{% if line.estimated %} <span class="text-warning" title="{% translate "valued at a stand-in price: no opening value, or a delivery or batch without a price." %}">≈</span>{% endif %}
+            </td>
+            <td class="num">
+              {% if line.opening.quantity or line.opening.usd %}<div class="sz-usd">{{ line.opening.usd|floatformat:"2g" }}</div><div class="sz-qty">{{ line.opening.quantity|floatformat:"-3g" }} {{ line.unit }}</div>{% else %}<span class="sz-none">—</span>{% endif %}
+            </td>
+            {% for name, cell in line.cells %}
+              {% if name != "opening" and name != "closing" %}
+                <td class="num{% if name == 'outgo' or name == 'other_out' %} sz-out{% endif %}">
+                  {% if editing and block.target == "products" and name == "other_in" %}
+                    <input type="text" inputmode="decimal" name="in-{{ line.item.pk }}" value="{% if line.typed_in %}{{ line.typed_in|floatformat:'-3' }}{% endif %}" class="form-control form-control-sm text-end sz-input" aria-label="{% translate "Other receipt" %}: {{ line.item }}" data-number="3">
+                  {% elif editing and block.target == "products" and name == "other_out" %}
+                    <input type="text" inputmode="decimal" name="out-{{ line.item.pk }}" value="{% if line.typed_out %}{{ line.typed_out|floatformat:'-3' }}{% endif %}" class="form-control form-control-sm text-end sz-input" aria-label="{% translate "Other issue" %}: {{ line.item }}" data-number="3">
+                  {% elif cell.quantity %}
+                    <a href="{{ line.links|get:name }}" class="sz-link"><div class="sz-usd">{{ cell.usd|floatformat:"2g" }}</div><div class="sz-qty">{{ cell.quantity|floatformat:"-3g" }}</div></a>
+                  {% else %}<span class="sz-none">—</span>{% endif %}
+                </td>
+              {% endif %}
+            {% endfor %}
+            <td class="num sz-closing">
+              <div class="sz-usd">{{ line.closing.usd|floatformat:"2g" }}</div>
+              <div class="sz-qty{% if line.closing.quantity < 0 %} text-danger{% endif %}">{{ line.closing.quantity|floatformat:"-3g" }} {{ line.unit }}</div>
+              <div class="sz-qty sz-price" title="{% translate "price" %}, USD">@ {{ line.price|floatformat:"-4" }}</div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="text-muted text-center py-4">—</td></tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr class="fw-semibold">
+          <td class="sz-name">{% translate "Total" %}, USD</td>
+          <td class="num">{{ block.totals.opening|floatformat:"2g" }}</td>
+          <td class="num">{{ block.totals.income|floatformat:"2g" }}</td>
+          <td class="num">{{ block.totals.other_in|floatformat:"2g" }}</td>
+          <td class="num sz-out">{{ block.totals.outgo|floatformat:"2g" }}</td>
+          <td class="num sz-out">{{ block.totals.other_out|floatformat:"2g" }}</td>
+          <td class="num sz-closing">{{ block.totals.closing|floatformat:"2g" }}</td>
+        </tr>
+        {% if block.units %}
+          {# Finished goods are all in units: how many came in, were sold and are left #}
+          <tr class="fw-semibold">
+            <td class="sz-name">{% translate "Total" %}, {% translate "units" %}</td>
+            <td class="num">{{ block.units.opening|floatformat:"0g" }}</td>
+            <td class="num">{{ block.units.income|floatformat:"0g" }}</td>
+            <td class="num">{{ block.units.other_in|floatformat:"0g" }}</td>
+            <td class="num sz-out">
+              <a href="{% url 'reporting:sales' %}?month={{ month|date:'Y-m' }}" class="sz-link" title="{% translate "Sold, less returns: by organisation and product" %}">{{ block.units.outgo|floatformat:"0g" }}</a>
+            </td>
+            <td class="num sz-out">{{ block.units.other_out|floatformat:"0g" }}</td>
+            <td class="num sz-closing">{{ block.units.closing|floatformat:"0g" }}</td>
+          </tr>
+        {% endif %}
+      </tfoot>
+    </table>
+  </div>
+  {% if editing and block.target == "products" %}
+    <div class="px-3 py-2 border-top text-muted fs-2">{% translate "Quantities, without a sign. Приход прочие comes in, Расход прочие goes out, on the month's last day, at the month's average price. Stock counts and write-offs entered elsewhere count besides." %}</div>
+    </form>
+  {% endif %}
+</div>

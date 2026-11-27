@@ -57,8 +57,11 @@
               <th>{% translate "Material" %}</th>
               <th class="num receipt-col-quantity">{% translate "Quantity" %}</th>
               <th class="receipt-col-unit">{% translate "Unit" %}</th>
-              <th class="num receipt-col-quantity">{% translate "Price per unit" %}, <span data-currency-code>{{ form.currency.value|default:"UZS" }}</span></th>
-              <th class="num receipt-col-quantity">{% translate "Amount" %}, <span data-currency-code>{{ form.currency.value|default:"UZS" }}</span></th>
+              <th class="num receipt-col-quantity">{% translate "Price without VAT" %}, <span data-currency-code>{{ form.currency.value|default:"UZS" }}</span></th>
+              <th class="num receipt-col-quantity">{% translate "Amount without VAT" %}</th>
+              <th class="receipt-col-vat">{% translate "VAT, %" %}</th>
+              <th class="num receipt-col-quantity">{% translate "VAT" %}</th>
+              <th class="num receipt-col-quantity">{% translate "Total with VAT" %}, <span data-currency-code>{{ form.currency.value|default:"UZS" }}</span></th>
               <th class="receipt-col-date" title="{% translate "From the label; not required" %}">{% translate "Good until" %}</th>
               <th class="receipt-col-remove"><span class="visually-hidden">{% translate "Remove" %}</span></th>
             </tr>
@@ -84,6 +87,12 @@
                   {% for error in line.price.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
                 </td>
                 <td>
+                  {{ line.net }}
+                  {% for error in line.net.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                </td>
+                <td>{{ line.vat_rate }}</td>
+                <td>{{ line.vat }}</td>
+                <td>
                   {{ line.amount }}
                   {% for error in line.amount.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
                 </td>
@@ -103,6 +112,9 @@
           <tfoot>
             <tr class="fw-semibold">
               <td></td><td colspan="4">{% translate "Total" %}</td>
+              <td class="num text-nowrap" data-lines-net="lines">—</td>
+              <td></td>
+              <td class="num text-nowrap" data-lines-vat="lines">—</td>
               <td class="num text-nowrap"><span data-lines-total="lines">—</span> <span class="text-muted fs-2" data-currency-code>{{ form.currency.value|default:"UZS" }}</span></td>
               <td colspan="2"></td>
             </tr>
@@ -116,6 +128,9 @@
           <td>{{ lines.empty_form.quantity }}</td>
           <td class="text-muted" data-unit></td>
           <td>{{ lines.empty_form.price }}</td>
+          <td>{{ lines.empty_form.net }}</td>
+          <td>{{ lines.empty_form.vat_rate }}</td>
+          <td>{{ lines.empty_form.vat }}</td>
           <td>{{ lines.empty_form.amount }}</td>
           <td>{{ lines.empty_form.best_before }}</td>
           <td class="text-end">

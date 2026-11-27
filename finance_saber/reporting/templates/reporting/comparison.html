@@ -1,0 +1,137 @@
+{% extends "layouts/app.html" %}
+{% load i18n static %}
+{% comment %}
+  «Сравнительный отчёт» (views.comparison_page, comparison.py): the workbook's «Срав.таб», readable at a glance —
+  the last month's headline figures first; then one column per month, the figure on top and its second (per unit,
+  a share of revenue) under it; sections closed to their totals with a trend line, opened to their lines on a
+  click. A month the system has in full is worked out from it (each figure a link); the months before come from the
+  workbook's «Срав.таб».
+{% endcomment %}
+
+{% block title %}{% translate "Comparative report" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Finance" as section %}
+  {% translate "Comparative report" as title %}
+  {% include "partials/_page_header.html" with section=section title=title %}
+{% endblock %}
+
+{% block content %}
+  {# The range: presets, or any two months #}
+  <div class="card mb-3">
+    <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2">
+      <div class="btn-group btn-group-sm" role="group" aria-label="{% translate "Period" %}">
+        {% for count in presets %}
+          <a href="?months={{ count }}" class="btn {% if count == span %}btn-primary{% else %}bg-primary-subtle text-primary{% endif %}">{% blocktranslate count counter=count %}{{ counter }} month{% plural %}{{ counter }} months{% endblocktranslate %}</a>
+        {% endfor %}
+      </div>
+      <form method="get" class="d-flex flex-wrap align-items-center gap-1 ms-md-2">
+        <input type="month" name="from" value="{{ first|date:'Y-m' }}" class="form-control form-control-sm" style="width: 150px" aria-label="{% translate "From" %}">
+        <span class="text-muted">—</span>
+        <input type="month" name="to" value="{{ last|date:'Y-m' }}" class="form-control form-control-sm" style="width: 150px" aria-label="{% translate "To" %}">
+        <button type="submit" class="btn btn-sm bg-secondary-subtle text-secondary">{% translate "Show" %}</button>
+      </form>
+      <div class="ms-auto d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm bg-secondary-subtle text-secondary" data-cmp-toggle-all aria-expanded="false"><iconify-icon icon="solar:list-down-minimalistic-line-duotone"></iconify-icon> <span data-cmp-open-label>{% translate "Open every line" %}</span><span data-cmp-close-label class="d-none">{% translate "Totals only" %}</span></button>
+        <a href="?from={{ first|date:'Y-m' }}&to={{ last|date:'Y-m' }}&export=xlsx" class="btn btn-sm bg-success-subtle text-success"><iconify-icon icon="solar:file-download-line-duotone"></iconify-icon> Excel</a>
+      </div>
+    </div>
+  </div>
+
+  {% if not report.months %}
+    <div class="alert alert-info">{% translate "No figures for these months: neither the system nor the loaded «Срав.таб» has them." %}</div>
+  {% else %}
+    {# The last month at a glance #}
+    <div class="row g-3 mb-3">
+      {% for kpi in report.kpis %}
+        <div class="col-6 col-xl-3">
+          <div class="card h-100 mb-0"><div class="card-body p-3">
+            <div class="text-muted fs-2">{{ kpi.label }} · <span class="text-capitalize">{{ report.kpi_month|date:"F Y" }}</span></div>
+            <div class="fs-6 fw-semibold{% if not kpi.percent and kpi.value < 0 %} text-danger{% endif %}">
+              {% if kpi.value is None %}—{% elif kpi.percent %}{{ kpi.value_percent|floatformat:"1" }} %{% else %}$ {{ kpi.value|floatformat:"0g" }}{% endif %}
+            </div>
+            {% if kpi.change_display is not None %}
+              <div class="fs-2 {% if kpi.good %}text-success{% else %}text-danger{% endif %}">
+                <iconify-icon icon="{% if kpi.change >= 0 %}solar:arrow-right-up-line-duotone{% else %}solar:arrow-right-down-line-duotone{% endif %}"></iconify-icon>
+                {% if kpi.absolute %}{% if kpi.change_display > 0 %}+{% endif %}$ {{ kpi.change_display|floatformat:"0g" }}{% else %}{% if kpi.change_display > 0 %}+{% endif %}{{ kpi.change_display|floatformat:"1" }}{% if kpi.percent %} {% translate "pp" %}{% else %} %{% endif %}{% endif %}
+                <span class="text-muted">{% translate "to the month before" %}</span>
+              </div>
+            {% endif %}
+          </div></div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="card">
+      <div class="table-responsive cmp-scroll">
+        <table class="table table-sm table-hover align-middle mb-0 cmp-table">
+          <thead>
+            <tr>
+              <th class="cmp-name">{% translate "Name" %}</th>
+              <th class="cmp-trend text-center">{% translate "Trend" %}</th>
+              {% for month, source in report.source_list %}
+                <th class="num text-capitalize">
+                  {{ month|date:"M Y" }}
+                  <div class="fs-1 fw-normal">{% if source == "system" %}<span class="badge rounded-pill bg-success-subtle text-success">{% translate "system" %}</span>{% else %}<span class="badge rounded-pill bg-body-tertiary text-muted">{% translate "workbook" %}</span>{% endif %}{% if month.year == today.year and month.month == today.month %} <span class="badge rounded-pill bg-info-subtle text-info">{% translate "to date" %}</span>{% endif %}</div>
+                </th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in report.rows %}
+              {% if row.total %}
+                <tr class="cmp-section{% if row.section == 'net' %} cmp-net{% endif %}{% if row.section == 'revenue' or row.section == 'gross' %} cmp-key{% endif %}"{% if row.children %} role="button" data-bs-toggle="collapse" data-bs-target=".cmp-{{ row.section }}" aria-expanded="false"{% endif %}>
+                  <td class="cmp-name">
+                    {% if row.children %}<iconify-icon icon="solar:alt-arrow-right-line-duotone" class="cmp-chevron text-muted"></iconify-icon>{% else %}<span class="cmp-chevron-space"></span>{% endif %}
+                    {{ row.title }}
+                    {% if row.children %}<span class="badge rounded-pill bg-body-tertiary text-muted fw-normal ms-1">{{ row.children }}</span>{% endif %}
+                  </td>
+                  <td class="cmp-trend">
+                    {% if row.spark %}
+                      <svg viewBox="0 0 100 28" preserveAspectRatio="none" class="cmp-spark {% if row.rising %}cmp-up{% else %}cmp-down{% endif %}" aria-hidden="true"><polyline points="{{ row.spark }}" fill="none" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+                    {% endif %}
+                  </td>
+                  {% for cell in row.series %}
+                    {% include "reporting/_comparison_cell.html" %}
+                  {% endfor %}
+                </tr>
+              {% else %}
+                <tr class="collapse cmp-line cmp-{{ row.section }}">
+                  <td class="cmp-name text-muted" title="{{ row.label }}">{{ row.label }}</td>
+                  <td class="cmp-trend"></td>
+                  {% for cell in row.series %}
+                    {% include "reporting/_comparison_cell.html" %}
+                  {% endfor %}
+                </tr>
+              {% endif %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="px-3 py-2 border-top text-muted fs-2">
+        {% translate "USD. Click a section to open its lines. Under each figure: production — cost per unit; sales — average price with VAT; cost of sales — per unit; profit and expenses — a share of revenue; turnover — the liabilities' side. A month the system has in full is worked out from it (click a figure to open its page); the months before come from the workbook's «Срав.таб»." %}
+        {% if report.missing %}<div class="mt-1">{% translate "Without figures, left out:" %} {% for month in report.missing %}<span class="text-capitalize">{{ month|date:"M Y" }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+  {% if can_edit %}
+    <details class="card mt-3">
+      <summary class="card-body py-2 px-3 text-muted fs-3" role="button"><iconify-icon icon="solar:upload-minimalistic-line-duotone"></iconify-icon> {% translate "Load the months before the system from the workbook's «Срав.таб»" %}</summary>
+      <div class="card-body pt-0 px-3 pb-3">
+        <form method="post" enctype="multipart/form-data" class="row g-2 align-items-end form-compact">
+          {% csrf_token %}
+          <div class="col-md-6">
+            <label class="form-label mb-1" for="cmp-file">{% translate "The workbook «БАЛАНС» with its «Срав.таб»: the months before the system" %}</label>
+            <input type="file" id="cmp-file" name="file" accept=".xlsx" class="form-control" required>
+          </div>
+          <div class="col-md-auto"><button type="submit" class="btn bg-primary-subtle text-primary">{% translate "Load «Срав.таб»" %}</button></div>
+        </form>
+      </div>
+    </details>
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/comparison.js' %}"></script>
+{% endblock %}

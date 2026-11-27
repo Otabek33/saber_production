@@ -3,9 +3,15 @@
 Worked out from the records whenever it is shown, never stored, the same way as batch
 traceability (traceability.py), which it builds on:
 
-* A batch's materials are matched to the deliveries they came from, first in, first out,
-  and each part is valued at that delivery's price (receipt line amount / quantity, in UZS
-  with VAT: a USD order's receipt is already converted at its rate).
+* A batch's materials are valued at their average price in stock that month (stock_zone.material_averages:
+  (opening + receipts + other receipts) / their quantity), as the «Зона сборки» sheet works out a product's cost
+  (norms × average) and the stock report values materials used — so what leaves the materials comes into the
+  finished goods at the same value. Where a material has no average yet, the older rule stands in:
+* a batch's materials are matched to the deliveries they came from, first in, first out,
+  and each part is valued at that delivery's price ((receipt line amount without VAT + its landed costs) /
+  quantity, in UZS: the VAT is offset, not a cost — each line at its own VAT rate, as the «Местный» sheet
+  takes «Цена без НДС»; a USD order's receipt is already converted at its rate; landed.py shares transport,
+  customs and the like out among the lines of an import).
 * Where that price isn't known, an estimate stands in, in this order: the latest priced
   receipt of the material up to that day (else the first one after it), then the
   material's standard price. Stock that didn't come from a receipt (the opening balance, a
@@ -16,7 +22,8 @@ traceability (traceability.py), which it builds on:
   movements) and units from other stock take the product's cost per unit at the date: the
   latest batch up to that day, else the first one after.
 
-Margin = shipment amount − cost. Both are with VAT, as entered. A return counts negative.
+Margin = shipment amount without VAT − cost, both without VAT: a shipment's amount (SmartUp's, with VAT) less the
+VAT in it at VAT_RATE. A return counts negative.
 """
 
 import bisect
@@ -27,9 +34,11 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from . import traceability
 from .models import (
+    VAT_RATE,
     Material,
     MaterialMove,
     MaterialReceiptLine,
+    Product,
     ProductionRun,
     ProductMove,
     ProductShipment,
@@ -45,11 +54,12 @@ class Source:
     """Where a price came from."""
 
     RECEIPT = "receipt"  # the delivery actually used
+    AVERAGE = "average"  # the material's average price in stock that month, as the stock report has it
     ESTIMATE = "estimate"  # another receipt of the material, near that day
     STANDARD = "standard"  # the material's standard price
     NONE = "none"  # nothing known
 
-    EXACT = {RECEIPT}
+    EXACT = {RECEIPT, AVERAGE}
 
 
 @dataclass(frozen=True)
@@ -112,6 +122,11 @@ class Valued:
         return sum((part.quantity for part in self.parts if not part.price.known), ZERO)
 
 
+def without_vat(amount: Decimal) -> Decimal:
+    """An amount with VAT at VAT_RATE, without it."""
+    return amount - MaterialReceiptLine.vat_in(amount, VAT_RATE)
+
+
 def money(value: Decimal | None) -> Decimal | None:
     return None if value is None else value.quantize(CENT, rounding=ROUND_HALF_UP)
 
@@ -125,17 +140,28 @@ class PriceBook:
     def __init__(self):
         lines = (
             MaterialReceiptLine.objects.filter(receipt__is_cancelled=False, amount__gt=0, quantity__gt=0)
-            .values_list("pk", "material_id", "receipt__date", "amount", "quantity")
+            .values_list("pk", "material_id", "receipt__date", "amount", "quantity", "vat_rate")
             .order_by("receipt__date", "pk")
         )
+        from .landed import allocate
+
+        extras = allocate()  # transport, customs…: part of what a delivery cost
         self.by_line: dict[int, Decimal] = {}
         self.dates: dict[int, list[datetime.date]] = defaultdict(list)
         self.prices: dict[int, list[Decimal]] = defaultdict(list)
-        for pk, material_id, date, amount, quantity in lines:
+        month_totals: dict[tuple, list[Decimal]] = defaultdict(lambda: [ZERO, ZERO])  # (material, month): amount, qty
+        for pk, material_id, date, amount, quantity, vat_rate in lines:
+            amount = amount - MaterialReceiptLine.vat_in(amount, vat_rate) + extras.extra(pk)  # without VAT
             price = amount / quantity
             self.by_line[pk] = price
             self.dates[material_id].append(date)
             self.prices[material_id].append(price)
+            totals = month_totals[(material_id, date.replace(day=1))]
+            totals[0] += amount
+            totals[1] += quantity
+        # A month's price of each material: what its receipts (a service's acts) of that month cost per unit.
+        self.month_price = {key: amount / quantity for key, (amount, quantity) in month_totals.items() if quantity}
+        self.services = set(Material.objects.filter(kind=Material.Kind.SERVICE).values_list("pk", flat=True))
         # Standard prices, in UZS or in USD (a USD one is in UZS at the rate of the day it is used for).
         self.standard: dict[int, Decimal] = {}
         self.standard_usd: dict[int, Decimal] = {}
@@ -146,6 +172,29 @@ class PriceBook:
         rates = list(ExchangeRate.objects.order_by("date").values_list("date", "rate"))
         self.rate_dates = [date for date, _rate in rates]
         self.rates = [rate for _date, rate in rates]
+
+    _averages = None
+    _tariffs = None
+
+    @property
+    def tariffs(self):
+        """The contractors' service tariffs (tariffs.py), read once."""
+        if self._tariffs is None:
+            from .tariffs import Tariffs
+
+            self._tariffs = Tariffs()
+        return self._tariffs
+
+    def average(self, material_id: int, date: datetime.date) -> Price | None:
+        """The material's average price in stock in ``date``'s month (USD, from the stock report), in UZS at the
+        day's rate: what a batch's materials cost, as the «Зона сборки» sheet values them."""
+        if self._averages is None:
+            from finance_saber.reporting.stock_zone import material_averages
+
+            self._averages = material_averages()
+        usd = self._averages.get((material_id, date.replace(day=1)))
+        rate = self.usd_rate(date)
+        return Price(usd * rate, Source.AVERAGE) if usd and rate else None
 
     def usd_rate(self, date: datetime.date) -> Decimal | None:
         """UZS per USD on ``date``: the latest rate up to it, else the first one after."""
@@ -166,10 +215,19 @@ class PriceBook:
             return Price(self.standard_usd[material_id] * rate, Source.STANDARD)
         return UNKNOWN
 
+    def service(self, material_id: int, date: datetime.date) -> Price:
+        """A service (bottling, marking) used on ``date``: the price of that month's acts, else the nearest."""
+        price = self.month_price.get((material_id, date.replace(day=1)))
+        return Price(price, Source.RECEIPT) if price is not None else self.at(material_id, date)
+
     def of_lot(self, lot: traceability.Lot | None, material_id: int, date: datetime.date) -> Price:
         """The price of the delivery a part came from, or an estimate when it has none."""
         if lot is not None and lot.receipt_line_id in self.by_line:
             return Price(self.by_line[lot.receipt_line_id], Source.RECEIPT)
+        # An opening balance with its own price (from «БАЛАНС», USD): at the rate of its day.
+        opening_price = getattr(lot.move, "price_usd", None) if lot is not None else None
+        if opening_price and (rate := self.usd_rate(lot.date)):
+            return Price(opening_price * rate, Source.RECEIPT)
         return self.at(material_id, lot.date if lot is not None else date)
 
 
@@ -232,7 +290,18 @@ def batch_costs(runs, book: PriceBook | None = None) -> dict[int, BatchCost]:
         for line in lines[run.pk]:
             item = MaterialCost(line=line)
             move = consumption.get((run.pk, line.material_id))
-            if move is not None and traced is not None:
+            used = -move.quantity if move is not None else line.consumed
+            average = book.average(line.material_id, run.date) if used else None
+            if line.material_id in book.services:  # work bought per can
+                charge = book.tariffs.on(line.material_id, run.contractor_id, run.date) if used else None
+                uzs = charge.uzs(charge.net, book.usd_rate(run.date)) if charge else None
+                if uzs is not None:  # who bottled it: its tariff, without VAT (tariffs.py)
+                    item.parts.append(Part(used, Price(uzs, Source.RECEIPT)))
+                elif used:  # no tariff for it: its month's acts
+                    item.parts.append(Part(used, book.service(line.material_id, run.date)))
+            elif average is not None:  # at the month's average in stock, as the stock report values its Расход
+                item.parts.append(Part(used, average))
+            elif move is not None and traced is not None:
                 for piece in traced.pieces.get(move.pk, []):
                     item.parts.append(Part(piece.quantity, book.of_lot(piece.lot, line.material_id, run.date)))
             elif line.consumed:  # history: no stock movements, valued by what the norms wrote off
@@ -243,9 +312,18 @@ def batch_costs(runs, book: PriceBook | None = None) -> dict[int, BatchCost]:
 
 
 class UnitCosts:
-    """Each product's cost per unit over time, from its batches: for valuing what was shipped."""
+    """Each product's cost per unit over time, from its batches: for valuing what was shipped.
+
+    Before a product's first batch, its opening cost (Product.opening_cost, USD, entered with the
+    opening balance) stands in, in UZS at the day's rate.
+    """
 
     def __init__(self, costs: dict[int, BatchCost]):
+        from finance_saber.cashbook.models import ExchangeRate
+
+        self.opening = dict(Product.objects.filter(opening_cost__isnull=False).values_list("pk", "opening_cost"))
+        rates = list(ExchangeRate.objects.order_by("date").values_list("date", "rate"))
+        self.rate_dates, self.rate_values = [date for date, _rate in rates], [rate for _date, rate in rates]
         self.by_run = {pk: cost.per_unit for pk, cost in costs.items()}
         self.exact_runs = {pk for pk, cost in costs.items() if cost.exact and cost.per_unit is not None}
         timeline = defaultdict(list)
@@ -257,6 +335,10 @@ class UnitCosts:
 
     def at(self, product_id: int, date: datetime.date) -> Price:
         dates = self.dates.get(product_id)
+        opening = self.opening.get(product_id)
+        if opening is not None and (not dates or date < dates[0]) and self.rate_dates:
+            index = bisect.bisect_right(self.rate_dates, date)
+            return Price(opening * self.rate_values[index - 1 if index else 0], Source.ESTIMATE)
         if not dates:
             return UNKNOWN
         index = bisect.bisect_right(dates, date)
@@ -271,7 +353,7 @@ class UnitCosts:
 
 def all_batch_costs(book: PriceBook | None = None) -> dict[int, BatchCost]:
     runs = ProductionRun.objects.posted().select_related("product")
-    return batch_costs(list(runs), book)
+    return batch_costs(list(runs), book)  # a run's contractor_id prices its services (tariffs.py)
 
 
 # --- Shipments -------------------------------------------------------------------------------------
@@ -283,6 +365,8 @@ class LineMargin(Valued):
 
     line: ProductShipmentLine | None = None
     shipment: ProductShipment | None = None
+    gross: Decimal | None = None  # what it brings, UZS with VAT (revenue.py: a transfer price), else SmartUp's
+    export: bool = False  # sold abroad: no VAT in it
 
     @property
     def sign(self) -> int:
@@ -290,7 +374,10 @@ class LineMargin(Valued):
 
     @property
     def revenue(self) -> Decimal:
-        return self.sign * self.line.amount
+        """The shipment line's amount without VAT (SmartUp's amounts are with it; a group distributor's at its
+        transfer price)."""
+        gross = self.line.amount if self.gross is None else self.gross
+        return self.sign * (gross if self.export else without_vat(gross))
 
     @property
     def units(self) -> int:
@@ -322,9 +409,13 @@ def shipment_margins(shipments, units: UnitCosts | None = None) -> list[LineMarg
         for move in ProductMove.objects.posted().filter(source__in=list(sources), kind=ProductMove.Kind.SHIPMENT)
     }
     traced = traceability.trace_products({line.product_id for line in lines}) if moves else None
+    from .revenue import TransferPrices
+
+    transfer = TransferPrices()
     result = []
     for line in lines:
-        item = LineMargin(line=line, shipment=line.shipment)
+        amount = transfer.amount(line, line.shipment)
+        item = LineMargin(line=line, shipment=line.shipment, gross=amount.value, export=amount.export)
         move = moves.get(f"shipment:{line.shipment_id}:{line.pk}")
         date = line.shipment.date
         if move is not None and traced is not None:
@@ -537,13 +628,17 @@ def stock_value_usd(today: datetime.date | None = None, book: PriceBook | None =
     book = book or PriceBook()
     latest = ExchangeRate.objects.filter(date__lte=today).order_by("-date").first()
     rate = latest.rate if latest else None
+    from .landed import allocate
+
+    extras = allocate()
     usd_price = {
-        pk: amount / quantity
+        pk: (amount + extras.extra_usd(pk)) / quantity
         for pk, amount, quantity in MaterialReceiptLine.objects.filter(
             receipt__currency="USD", receipt__is_cancelled=False, currency_amount__gt=0, quantity__gt=0
         ).values_list("pk", "currency_amount", "quantity")
     }
-    traced = traceability.trace(Material.objects.values_list("pk", flat=True))
+    # Services (bottling, marking) aren't stock on a shelf: left out.
+    traced = traceability.trace(Material.objects.exclude(kind=Material.Kind.SERVICE).values_list("pk", flat=True))
     values: dict[int, Decimal | None] = {}
     parts: dict[int, list[tuple]] = {}
     estimated = ZERO

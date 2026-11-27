@@ -1,0 +1,269 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{% comment %}
+  One firm of «Дт-Кт» in a month (views.dtkt_row): its balance, its money from the cash desks and the bank
+  (the «Оборот» row it is linked to), its shipments and receipts, the month's entries to type, its months.
+{% endcomment %}
+
+{% block title %}{{ row.name }} · Дт-Кт{% endblock %}
+
+{% block page_header %}
+  {% translate "Settlements" as section %}
+  {% include "partials/_page_header.html" with title=row.name section=section %}
+{% endblock %}
+
+{% block content %}
+  <div class="card mb-3">
+    <div class="card-body py-3 px-4 d-flex flex-wrap align-items-center gap-2">
+      <a href="{% url 'settlements:dtkt' %}?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary">‹ {% translate "Back to the report" %}</a>
+      <a href="?month={{ previous_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Previous month" %}">‹</a>
+      <span class="fs-5 fw-semibold text-capitalize">{{ month|date:"F Y" }}</span>
+      <a href="?month={{ next_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Next month" %}">›</a>
+      <span class="badge bg-light text-muted ms-2">{{ row.get_section_display }}</span>
+      {% if row.company_code is not None %}<span class="badge bg-secondary-subtle text-secondary">{% translate "Code" %} {{ row.company_code|floatformat:"-1" }}</span>{% endif %}
+      {% if row.expense_line %}<span class="badge bg-info-subtle text-info" title="{% translate "Its month's credit is this expense in the P&L" %}">{% translate "P&L" %}: {{ row.expense_line.name }}{% if row.expense_from == "services" %} · {% translate "«Услуги» only" %}{% endif %}</span>{% endif %}
+      {% if source_label %}<span class="text-muted fs-2">{% translate "Money" %}: {{ source_label }}</span>
+      {% elif not row.source %}<span class="badge bg-warning-subtle text-warning">{% translate "Not linked to the cash desks and the bank" %}</span>{% endif %}
+      {% if perms.settlements.change_openingbalance %}<a href="{% url 'settlements:dtkt_row_edit' row.pk %}?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-secondary-subtle text-secondary ms-auto">{% translate "Edit" %}</a>{% endif %}
+    </div>
+  </div>
+
+  {% if line %}
+    <div class="row">
+      {% translate "Opening balance" as opening_label %}
+      {% if row.section == "import" or row.section == "local" %}{% translate "Plus: our prepayment; minus: our debt" as opening_note %}{% else %}{% translate "Plus: it owes us; minus: we owe it" as opening_note %}{% endif %}
+      {% include "core/_kpi.html" with label=opening_label note=opening_note icon="solar:wallet-2-line-duotone" tone="primary" value=line.opening|floatformat:"2g" unit="USD" %}
+      {% translate "Debit" as debit_label %}
+      {% translate "Paid to it, shipped to it" as debit_note %}
+      {% include "core/_kpi.html" with label=debit_label note=debit_note icon="solar:arrow-up-line-duotone" tone="danger" value=line.turnover_debit|floatformat:"2g" unit="USD" %}
+      {% translate "Credit" as credit_label %}
+      {% translate "Received from it, supplied by it" as credit_note %}
+      {% include "core/_kpi.html" with label=credit_label note=credit_note icon="solar:arrow-down-line-duotone" tone="success" value=line.turnover_credit|floatformat:"2g" unit="USD" %}
+      {% translate "Closing balance" as closing_label %}
+      {% translate "Opening + debit − credit − exchange difference" as closing_note %}
+      {% include "core/_kpi.html" with label=closing_label note=closing_note icon="solar:wallet-money-line-duotone" tone="info" value=line.closing|floatformat:"2g" unit="USD" %}
+    </div>
+  {% else %}
+    <div class="alert alert-info">{% translate "This firm is counted from a later month." %}</div>
+  {% endif %}
+
+  <div class="row g-3">
+    <div class="col-xl-7">
+      {% if line %}
+        <div class="card mb-3">
+          <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0">{% blocktranslate with month=month|date:"F Y" %}Debit and credit: {{ month }}{% endblocktranslate %}</h6></div>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 ledger-table">
+              <thead><tr><th></th><th class="num">{% translate "Dt" %}</th><th class="num">{% translate "Ct" %}</th><th class="text-muted fw-normal">{% translate "Where it comes from" %}</th></tr></thead>
+              <tbody>
+                <tr class="fw-semibold"><td>{% translate "Opening balance" %}</td><td class="num">{% if line.opening_debit %}{{ line.opening_debit|floatformat:"2g" }}{% endif %}</td><td class="num">{% if line.opening_credit %}{{ line.opening_credit|floatformat:"2g" }}{% endif %}</td><td></td></tr>
+                {% for label, debit, credit, source in breakdown %}
+                  <tr{% if not debit and not credit %} class="text-muted"{% endif %}>
+                    <td class="ps-4">{{ label }}</td>
+                    <td class="num">{% if debit %}{{ debit|floatformat:"2g" }}{% endif %}</td>
+                    <td class="num">{% if credit %}{{ credit|floatformat:"2g" }}{% endif %}</td>
+                    <td class="text-muted fs-2">{{ source }}</td>
+                  </tr>
+                {% endfor %}
+                <tr class="fw-semibold"><td>{% translate "Turnover for the month" %}</td><td class="num">{{ line.month_debit|floatformat:"2g" }}</td><td class="num">{{ line.month_credit|floatformat:"2g" }}</td><td></td></tr>
+                <tr class="fw-semibold table-active"><td>{% translate "Closing balance" %}</td><td class="num">{% if line.closing_debit %}{{ line.closing_debit|floatformat:"2g" }}{% endif %}</td><td class="num">{% if line.closing_credit %}{{ line.closing_credit|floatformat:"2g" }}{% endif %}</td><td></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      {% endif %}
+      <div class="card mb-3">
+        <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0">{% translate "Money from the cash desks and the bank" %}</h6></div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0 ledger-table">
+            <thead><tr>
+              <th>{% translate "Date" %}</th><th>{% translate "Where" %}</th><th>{% translate "Note" %}</th>
+              <th class="num">{% translate "Cash" %}</th><th class="num">{% translate "Transfers" %}</th>
+            </tr></thead>
+            <tbody>
+              {% for item in operations %}
+                {% with operation=item.operation %}
+                  <tr>
+                    <td class="text-nowrap">{{ operation.date|date:"d.m.Y" }}</td>
+                    <td class="text-nowrap"><a href="{% url 'cashbook:operation_edit' operation.desk.slug operation.pk %}">{{ operation.desk.name }}</a> <span class="text-muted fs-1">{{ operation.get_account_display }}</span></td>
+                    <td class="text-truncate" style="max-width: 1px; width: 45%" title="{{ operation.note }}">{% if operation.counterparty %}{{ operation.counterparty.name }} · {% endif %}{{ operation.note|default:operation.category.name }}</td>
+                    <td class="num{% if item.cash < 0 %} text-success{% endif %}">{% if item.cash %}{{ item.cash|floatformat:"2g" }}{% endif %}</td>
+                    <td class="num{% if item.bank < 0 %} text-success{% endif %}">{% if item.bank %}{{ item.bank|floatformat:"2g" }}{% endif %}</td>
+                  </tr>
+                {% endwith %}
+              {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-4">{% if row.source %}{% translate "No money with it this month." %}{% else %}{% translate "Link it to a company code or a report line (Edit) for its money to count." %}{% endif %}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="card-body py-2 px-3 border-top text-muted fs-2">{% translate "Plus: paid to it (debit); minus, green: received from it (credit). In USD, as «Оборот» counts them." %}</div>
+      </div>
+
+      {% for item in compensations %}
+        <div class="card mb-3 border-warning-subtle">
+          <div class="card-body py-2 px-3 border-bottom d-flex flex-wrap align-items-center gap-2">
+            <h6 class="mb-0">{% translate "Distributor compensation" %}</h6>
+            <a href="{% url 'settlements:compensation' item.compensation.pk %}" class="ms-auto fs-2">{% translate "The calculation" %} ›</a>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 ledger-table">
+              <tbody>
+                <tr><td>1 · {% translate "Salaries" %}</td><td class="num">{{ item.compensation.salary_part|floatformat:"0g" }}</td></tr>
+                <tr><td>2 · OMD · 3 · {% translate "Promotions" %} · 4 · {% translate "Defects" %}</td><td class="num">{{ item.compensation.omd|floatformat:"0g" }} · {{ item.compensation.promotions|floatformat:"0g" }} · {{ item.compensation.defects|floatformat:"0g" }}</td></tr>
+                <tr class="fw-semibold"><td>{% translate "With VAT, UZS" %}</td><td class="num">{{ item.compensation.with_vat|floatformat:"0g" }}</td></tr>
+                <tr class="fw-semibold"><td>{% translate "In USD, at the month's last rate" %}</td><td class="num">{{ item.usd|floatformat:"2g" }}</td></tr>
+                <tr><td>{% translate "«Услуги» here (1C)" %}</td><td class="num">{{ item.services|floatformat:"2g" }}</td></tr>
+                <tr class="fw-semibold"><td>{% translate "Difference" %}</td><td class="num{% if item.difference > 0 %} text-danger{% elif item.difference < 0 %} text-success{% endif %}">{{ item.difference|floatformat:"2g" }}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      {% endfor %}
+
+      {% if row.collects_vat and line %}
+        <div class="card mb-3">
+          <div class="card-body py-2 px-3 border-bottom d-flex flex-wrap align-items-center gap-2">
+            <h6 class="mb-0">{% translate "VAT of the firms this month" %}</h6>
+            <span class="badge rounded-pill bg-secondary-subtle text-secondary fw-normal">{{ vat_rows|length }}</span>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 ledger-table">
+              <thead><tr><th>{% translate "Firm" %}</th><th>{% translate "Section" %}</th><th class="num">{% translate "VAT offset" %} {% translate "Ct" %}</th><th class="num">{% translate "VAT offset" %} {% translate "Dt" %}</th></tr></thead>
+              <tbody>
+                {% for other in vat_rows %}
+                  <tr>
+                    <td><a href="{% url 'settlements:dtkt_row' other.row.pk %}?month={{ month|date:'Y-m' }}">{{ other.row.name }}</a>{% if other.receipts_vat %} <span class="badge bg-info-subtle text-info fw-normal" title="{% translate "From material receipts" %}">{% translate "receipts" %}</span>{% endif %}</td>
+                    <td class="text-muted fs-2">{{ other.row.get_section_display }}</td>
+                    <td class="num">{% if other.credit.vat %}{{ other.credit.vat|floatformat:"2g" }}{% endif %}</td>
+                    <td class="num">{% if other.debit.vat %}{{ other.debit.vat|floatformat:"2g" }}{% endif %}</td>
+                  </tr>
+                {% empty %}
+                  <tr><td colspan="4" class="text-muted text-center py-3">{% translate "No firm has VAT this month." %}</td></tr>
+                {% endfor %}
+              </tbody>
+              <tfoot>
+                <tr class="fw-semibold">
+                  <td colspan="2">{% translate "Total: this account's VAT debit and credit" %}</td>
+                  <td class="num">{{ line.vat_from_rows.0|floatformat:"2g" }}</td>
+                  <td class="num">{{ line.vat_from_rows.1|floatformat:"2g" }}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <div class="card-body py-2 px-3 border-top text-muted fs-2">{% translate "Counted by itself: a firm's VAT offset (credit) — material receipts' VAT and what is typed for services — is this account's debit, the VAT we may offset. Type here only VAT that no firm row carries: VAT on expenses and VAT on sales." %}</div>
+        </div>
+      {% endif %}
+
+      {% if documents %}
+        <div class="card mb-3">
+          <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0">{% translate "Shipments and receipts in the system" %}</h6></div>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 ledger-table">
+              <thead>
+                <tr>
+                  <th>{% translate "Date" %}</th><th>{% translate "Document" %}</th>
+                  <th class="num" title="{% translate "As entered: UZS with VAT" %}">{% translate "Amount with VAT" %}</th>
+                  <th class="num">{% translate "Rate" %}</th>
+                  <th class="num">{% translate "Warehouse" %} {% translate "Dt" %}</th>
+                  <th class="num" title="{% translate "Without VAT" %}">{% translate "Warehouse" %} {% translate "Ct" %}</th>
+                  <th class="num">{% translate "VAT offset" %} {% translate "Ct" %}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for document in documents %}
+                  <tr>
+                    <td class="text-nowrap">{{ document.date|date:"d.m.Y" }}</td>
+                    <td><a href="{{ document.url }}">{{ document.text }}</a></td>
+                    <td class="num text-nowrap">{% if document.amount %}{{ document.amount|floatformat:"2g" }}{% if document.currency != "UZS" %} {{ document.currency }}{% endif %}{% endif %}</td>
+                    <td class="num text-muted">{% if document.rate %}{{ document.rate|floatformat:"-2g" }}{% endif %}</td>
+                    <td class="num">{% if document.debit %}{{ document.debit|floatformat:"2g" }}{% endif %}</td>
+                    <td class="num">{% if document.credit %}{{ document.credit|floatformat:"2g" }}{% endif %}</td>
+                    <td class="num">{% if document.vat %}{{ document.vat|floatformat:"2g" }}{% endif %}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+              <tfoot>
+                <tr class="fw-semibold">
+                  <td colspan="4">{% translate "Total" %}</td>
+                  <td class="num">{{ documents_total.debit|floatformat:"2g" }}</td>
+                  <td class="num">{{ documents_total.credit|floatformat:"2g" }}</td>
+                  <td class="num">{{ documents_total.vat|floatformat:"2g" }}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <div class="card-body py-2 px-3 border-top text-muted fs-2">{% if line.warehouse_from_system %}{% translate "Counted as the month's warehouse and VAT offset, in USD: a receipt at its own rate (the day's), without VAT to the warehouse and its VAT to the VAT offset; shipments at the month's last rate." %}{% else %}{% translate "Not counted: the month has a warehouse figure typed in or loaded from the workbook." %}{% endif %}</div>
+          {% if line.workbook_warehouse is not None %}
+            {# The workbook's own figure for the month, set aside for the documents: a check #}
+            <div class="card-body py-2 px-3 border-top fs-3">
+              <span class="text-muted">{% translate "In the workbook («БАЛАНС»), debit less credit" %}:</span>
+              <b>{{ line.workbook_warehouse|floatformat:"2g" }}</b>
+              {% if workbook_difference %}
+                <span class="badge bg-warning-subtle text-warning ms-1">{% translate "difference" %} {{ workbook_difference|floatformat:"2g" }}</span>
+                <span class="text-muted fs-2 d-block">{% translate "The documents above count; the difference is what the workbook has besides or lacks — check it." %}</span>
+              {% else %}
+                <span class="badge bg-success-subtle text-success ms-1">{% translate "the same as the documents" %}</span>
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      <div class="card">
+        <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0">{% translate "Month by month" %}</h6></div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0 ledger-table">
+            <thead><tr><th>{% translate "Month" %}</th><th class="num">{% translate "Opening balance" %}</th><th class="num">{% translate "Debit" %}</th><th class="num">{% translate "Credit" %}</th><th class="num">{% translate "Exch. diff." %}</th><th class="num">{% translate "Closing balance" %}</th></tr></thead>
+            <tbody>
+              {% for when, item in months reversed %}
+                <tr{% if when == month %} class="table-active"{% endif %}>
+                  <td class="text-capitalize"><a href="?month={{ when|date:'Y-m' }}">{{ when|date:"F Y" }}</a></td>
+                  <td class="num">{{ item.opening|floatformat:"2g" }}</td>
+                  <td class="num">{{ item.turnover_debit|floatformat:"2g" }}</td>
+                  <td class="num">{{ item.turnover_credit|floatformat:"2g" }}</td>
+                  <td class="num">{% if item.fx %}{{ item.fx|floatformat:"2g" }}{% endif %}</td>
+                  <td class="num fw-semibold">{{ item.closing|floatformat:"2g" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-5">
+      <div class="card">
+        <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0">{% blocktranslate with month=month|date:"F Y" %}The month's items: {{ month }}{% endblocktranslate %}</h6></div>
+        <div class="card-body">
+          <form method="post" class="form-compact">
+            {% csrf_token %}
+            <input type="hidden" name="month" value="{{ month|date:'Y-m' }}">
+            {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+            <table class="table table-sm align-middle mb-2">
+              <thead><tr><th></th><th class="num">{% translate "Debit" %}</th><th class="num">{% translate "Credit" %}</th></tr></thead>
+              <tbody>
+                {% for label, debit, credit in form.kinds %}
+                  <tr>
+                    <td>{{ label }}</td>
+                    <td>{{ debit }}{% for error in debit.errors %}<div class="text-danger fs-1">{{ error }}</div>{% endfor %}</td>
+                    <td>{{ credit }}{% for error in credit.errors %}<div class="text-danger fs-1">{{ error }}</div>{% endfor %}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            <div class="form-check mb-2">{{ form.warehouse_auto }} <label class="form-check-label" for="{{ form.warehouse_auto.id_for_label }}">{{ form.warehouse_auto.label }}</label>
+              <div class="form-text">{{ form.warehouse_auto.help_text }}</div></div>
+            <div class="mb-3">
+              <label class="form-label" for="{{ form.fx.id_for_label }}">{{ form.fx.label }}</label>
+              {{ form.fx }}
+              <div class="form-text">{{ form.fx.help_text }}</div>
+              {% for error in form.fx.errors %}<div class="text-danger fs-1">{{ error }}</div>{% endfor %}
+            </div>
+            {% if perms.settlements.change_openingbalance %}<button type="submit" class="btn btn-primary btn-sm">{% translate "Save" %}</button>{% endif %}
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

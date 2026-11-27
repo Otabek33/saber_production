@@ -121,10 +121,27 @@ def accounts(period: Period, rate):
                     "in": money_in,
                     "out": money_out,
                     "closing": closing,
-                    "closing_uzs": closing * rate if currency == "USD" and rate else closing,
+                    "closing_uzs": in_uzs_now(closing, currency, rate, account),
                 }
             )
     return rows
+
+
+def in_uzs_now(amount, currency: str, rate, account: str):
+    """A balance in UZS: USD at ``rate``; RUB at the account's latest rate (UZS per RUB)."""
+    from finance_saber.cashbook.models import Operation
+
+    if currency == "USD":
+        return amount * rate if rate else amount
+    if currency == "RUB":
+        latest = (
+            Operation.objects.filter(Q(account=account) | Q(to_account=account), rate__isnull=False)
+            .order_by("-date", "-pk")
+            .values_list("rate", flat=True)
+            .first()
+        )
+        return amount * latest if latest else ZERO
+    return amount
 
 
 def channels(by_account: dict, rate) -> list[dict]:
@@ -181,9 +198,11 @@ def cash_flow(period: Period, rate):
     for row in (
         cash_operations(period.date_from, period.date_to)
         .values("category__article_id", "account", "kind")
-        .annotate(total=Sum("amount"))
+        .annotate(total=Sum("amount"), total_uzs=Sum(F("amount") * F("rate")))
     ):
-        facts[row["category__article_id"]][row["account"]][row["kind"]] += row["total"]
+        # A RUB account's money is counted in UZS at each operation's own rate (UZS per RUB).
+        total = (row["total_uzs"] or ZERO) if ACCOUNT_CURRENCY[row["account"]] == "RUB" else row["total"]
+        facts[row["category__article_id"]][row["account"]][row["kind"]] += total
     plans = dict(
         CashPlan.objects.filter(date__gte=period.date_from, date__lte=period.date_to)
         .values_list("article_id")
@@ -253,11 +272,13 @@ def daily_chart(period: Period, rate) -> dict:
     rows = (
         cash_operations(period.date_from, period.date_to)
         .values("date", "kind", "account", "category__article_id", "category__article__kind")
-        .annotate(total=Sum("amount"))
+        .annotate(total=Sum("amount"), total_uzs=Sum(F("amount") * F("rate")))
     )
     for row in rows:
         amount = row["total"]
-        if ACCOUNT_CURRENCY[row["account"]] == "USD":
+        if ACCOUNT_CURRENCY[row["account"]] == "RUB":
+            amount = row["total_uzs"] or ZERO
+        elif ACCOUNT_CURRENCY[row["account"]] == "USD":
             if not rate:
                 continue
             amount *= rate

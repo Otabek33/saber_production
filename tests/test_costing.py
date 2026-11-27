@@ -25,7 +25,7 @@ DAY = {n: datetime.date(2026, 10, n) for n in range(1, 31)}
 
 def receive(supplier, number, date, material, quantity, amount):
     receipt = MaterialReceipt.objects.create(supplier=supplier, number=number, date=date)
-    receipt.lines.create(material=material, quantity=D(quantity), amount=D(amount))
+    receipt.lines.create(material=material, quantity=D(quantity), amount=D(amount), vat_rate=0)  # costing, not VAT
     receipt.rebuild_moves()
     return receipt
 
@@ -41,7 +41,8 @@ def ship(customer, product, date, units, amount, is_return=False, affects_stock=
         date=date, customer=customer, is_return=is_return, affects_stock=affects_stock
     )
     shipment.assign_number()
-    shipment.lines.create(product=product, quantity=units, amount=D(amount))
+    # SmartUp amounts are with 12% VAT; ``amount`` here is the revenue without it
+    shipment.lines.create(product=product, quantity=units, amount=D(amount) * D("1.12"))
     shipment.rebuild_moves()
     return shipment
 
@@ -189,3 +190,63 @@ def test_a_material_takes_a_standard_price(client, user):
     assert client.post(reverse("production:material_edit", args=[salt.pk]), data).status_code == 302
     salt.refresh_from_db()
     assert salt.price == D("12500.50")
+
+
+# --- Services (bottling, marking) -------------------------------------------------------------------
+
+
+def test_a_service_costs_its_months_acts_not_first_in_first_out(db):
+    """Bottling, 1 per can: September's act at 600 UZS a can, October's at 700. An October batch made
+    before October's act still costs 700 a can; a service is never warehouse stock."""
+    bottling = Material.objects.create(name="Т Услуга Розлив", unit="шт", kind=Material.Kind.SERVICE)
+    drink = Product.objects.create(name="Т Чай", volume=D("0.45"))
+    bottler = Company.objects.create(name="ООО Розлив", inn="9")
+    receive(bottler, "S-9", datetime.date(2026, 9, 30), bottling, 10_000, 6_000_000)
+    run = produce(drink, DAY[5], 1_000, bottling, norm="1")
+    receive(bottler, "S-10", DAY[30], bottling, 1_000, 700_000)  # the month's act comes at its end
+    cost = costing.batch_costs([run])[run.pk]
+    assert cost.amount == D(700_000) and cost.exact
+    assert bottling.pk not in costing.stock_value_usd().by_material
+
+
+def test_a_service_is_not_on_the_materials_page(client, user, db):
+    """Bottling and marking are no stock: they are kept in Production › Services, not among raw materials."""
+    bottling = Material.objects.create(name="Т Маркировка", unit="шт", kind=Material.Kind.SERVICE)
+    MaterialMove.objects.create(material=bottling, date=DAY[2], kind=MaterialMove.Kind.CONSUMPTION, quantity=D(-50))
+    client.force_login(user)
+    rows = client.get(reverse("production:materials")).context["rows"]
+    assert all(row["material"] != bottling for row in rows)
+
+
+def test_cost_and_margin_are_without_vat(db):
+    """A delivery of 1 120 with 12% VAT costs 1 000; a shipment of 2 240 (with VAT) brings 2 000."""
+    from finance_saber.production.costing import PriceBook, without_vat
+    from finance_saber.production.models import MaterialReceipt
+
+    sugar = Material.objects.create(name="Сахар НДС", unit="кг")
+    supplier = Company.objects.create(name="ООО НДС", inn="9")
+    receipt = MaterialReceipt.objects.create(supplier=supplier, number="N-1", date=datetime.date(2026, 10, 1))
+    line = receipt.lines.create(material=sugar, quantity=D(1), amount=D(1120), vat_rate=D(12))
+    assert PriceBook().by_line[line.pk] == D(1000)
+    assert without_vat(D(2240)) == D(2000)
+
+
+def test_a_batch_takes_its_materials_at_the_months_average(db):
+    """As «Зона сборки»: 100 kg at 10 000 and 100 kg at 14 000 in a month, a batch using 50 kg takes them at 12 000
+    each (the month's average), not at the first delivery's 10 000."""
+    from finance_saber.cashbook.models import ExchangeRate
+    from finance_saber.production import services
+    from finance_saber.production.models import MaterialReceipt
+
+    ExchangeRate.objects.create(date=datetime.date(2026, 10, 1), rate=D(12000))
+    sugar = Material.objects.create(name="Сахар средн", unit="кг")
+    drink = Product.objects.create(name="Чай средн", volume=D("0.45"))
+    supplier = Company.objects.create(name="ООО Средн", inn="7")
+    for number, day, amount in (("A", 1, 1_000_000), ("B", 3, 1_400_000)):
+        receipt = MaterialReceipt.objects.create(supplier=supplier, number=number, date=datetime.date(2026, 10, day))
+        receipt.lines.create(material=sugar, quantity=D(100), amount=D(amount), vat_rate=0)
+        receipt.rebuild_moves()
+    line = services.CalculationLine(material=sugar, quantity_per_unit=D("0.001"))
+    run, _updated = services.save_calculation(datetime.date(2026, 10, 5), drink, 50_000, None, [line])
+    cost = costing.batch_costs([run])[run.pk]
+    assert cost.amount == D(600_000) and cost.materials[0].parts[0].price.source == costing.Source.AVERAGE

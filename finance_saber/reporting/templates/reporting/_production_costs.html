@@ -1,0 +1,67 @@
+{% load i18n %}
+{# What each product's output of the month cost (stock_zone.production_costs): imported and local materials, bottling, marking, in USD #}
+<div class="card mb-3">
+  <div class="card-body py-3 px-4 d-flex flex-wrap align-items-center gap-2">
+    <h5 class="card-title mb-0 me-auto">{% translate "Production cost of the month" %}</h5>
+    <a href="{% url 'production:material_origin' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-sm bg-secondary-subtle text-secondary">{% translate "Origin of materials" %}</a>
+    <a href="{% url 'production:costs' %}" class="btn btn-sm bg-secondary-subtle text-secondary">{% translate "Batch cost" %}</a>
+  </div>
+  {% if cost_total.missing %}
+    <div class="alert alert-danger mx-4 py-2 fs-2">
+      {% translate "These materials have no price at all (no receipt, no «Учётная цена»), so they are left out of the cost:" %}
+      {% for material in cost_total.missing|dictsort:"name" %}<a href="{% url 'production:material_edit' material.pk %}?next={{ request.get_full_path|urlencode }}" class="alert-link fw-normal">{{ material.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.
+    </div>
+  {% endif %}
+  {% if cost_total.parts.unset %}
+    <div class="alert alert-warning mx-4 py-2 fs-2">{% translate "Some materials have no origin yet (imported or local): they are in «Origin not set». Choose it under «Origin of materials»." %}</div>
+  {% endif %}
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0 ledger-table">
+      <thead>
+        <tr>
+          <th>{% translate "Product" %}</th>
+          <th class="num">{% translate "Made, units" %}</th>
+          <th class="num">{% translate "Imported materials" %}</th>
+          <th class="num">{% translate "Local materials" %}</th>
+          {% if cost_total.parts.unset %}<th class="num text-warning">{% translate "Origin not set" %}</th>{% endif %}
+          <th class="num">{% translate "Bottling" %}</th>
+          <th class="num">{% translate "Marking" %}</th>
+          <th class="num">{% translate "Total" %}, USD</th>
+          <th class="num">{% translate "Per unit" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in costs %}
+          <tr>
+            <td class="text-nowrap">{{ row.product }}{% if row.estimated %} <span class="text-warning" title="{% translate "Partly at a stand-in price: a material without a receipt price, or a service without that month's act." %}">≈</span>{% endif %}{% if row.unknown %} <span class="text-danger" title="{% translate "A material has no price at all: left out." %}">!</span>{% endif %}</td>
+            <td class="num">{{ row.units|floatformat:"0g" }}</td>
+            <td class="num">{{ row.parts.imported|floatformat:"2g" }}</td>
+            <td class="num">{{ row.parts.local|floatformat:"2g" }}</td>
+            {% if cost_total.parts.unset %}<td class="num text-warning">{{ row.parts.unset|floatformat:"2g" }}</td>{% endif %}
+            <td class="num">{{ row.parts.bottling|floatformat:"2g" }}</td>
+            <td class="num">{{ row.parts.marking|floatformat:"2g" }}</td>
+            <td class="num fw-semibold">{{ row.total|floatformat:"2g" }}</td>
+            <td class="num text-muted">{{ row.per_unit|floatformat:"-4" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="9" class="text-muted text-center py-4">{% translate "No batches posted this month." %}</td></tr>
+        {% endfor %}
+      </tbody>
+      {% if costs %}
+        <tfoot>
+          <tr class="fw-semibold">
+            <td>{% translate "Total" %}</td>
+            <td class="num">{{ cost_total.units|floatformat:"0g" }}</td>
+            <td class="num">{{ cost_total.parts.imported|floatformat:"2g" }}</td>
+            <td class="num">{{ cost_total.parts.local|floatformat:"2g" }}</td>
+            {% if cost_total.parts.unset %}<td class="num text-warning">{{ cost_total.parts.unset|floatformat:"2g" }}</td>{% endif %}
+            <td class="num">{{ cost_total.parts.bottling|floatformat:"2g" }}</td>
+            <td class="num">{{ cost_total.parts.marking|floatformat:"2g" }}</td>
+            <td class="num">{{ cost_total.total|floatformat:"2g" }}</td>
+            <td class="num text-muted">{{ cost_total.per_unit|floatformat:"-4" }}</td>
+          </tr>
+        </tfoot>
+      {% endif %}
+    </table>
+  </div>
+</div>

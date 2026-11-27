@@ -31,10 +31,32 @@
         <iconify-icon icon="solar:upload-line-duotone"></iconify-icon> {% translate "Load from Excel" %}
       </button>
     {% endif %}
+    {% if perms.cashbook.change_company %}
+      <button type="button" class="btn btn-sm bg-primary-subtle text-primary" data-bs-toggle="collapse" data-bs-target="#panel-codes" aria-expanded="false" aria-controls="panel-codes">
+        {% translate "Codes from «Фин оборот»" %}
+      </button>
+    {% endif %}
     <a href="{% url 'cashbook:counterparties' %}?company=none" class="btn btn-sm bg-warning-subtle text-warning">
       {% blocktranslate count counter=unconnected_count %}{{ counter }} bank account is not connected{% plural %}{{ counter }} bank accounts are not connected{% endblocktranslate %}
     </a>
   </div>
+
+  {% if perms.cashbook.change_company %}
+    {# Each company's code from the old «Фин оборот» workbook: by INN (sheet «Code»), else by name («оборот») #}
+    <div class="collapse mb-4" id="panel-codes">
+      <div class="card mb-0"><div class="card-body p-4">
+        <form method="post" action="{% url 'cashbook:company_codes_import' %}" enctype="multipart/form-data" class="row g-2 align-items-end form-compact">
+          {% csrf_token %}
+          <div class="col-md-6">
+            <label for="codes-file" class="form-label">{% translate "The «Фин оборот» workbook (.xlsx)" %}</label>
+            <input type="file" name="file" id="codes-file" accept=".xlsx" class="form-control" required>
+          </div>
+          <div class="col-md-auto"><button type="submit" class="btn btn-primary">{% translate "Load the codes" %}</button></div>
+          <div class="col-12 text-muted fs-2">{% translate "Companies are found by INN (sheet «Code»), else by name (sheet «оборот»). A company that has a code keeps it; codes that aren't companies (salaries, loans, fixed assets…) are left out." %}</div>
+        </form>
+      </div></div>
+    </div>
+  {% endif %}
 
   {% if perms.cashbook.change_company and perms.cashbook.change_counterparty %}
     <div class="collapse mb-4" id="panel-upload">
@@ -136,6 +158,7 @@
             <tr>
               <th>{% translate "Company" %}</th>
               <th>{% translate "INN" %}</th>
+              <th class="num" title="{% translate "The company's code in «Фин оборот»" %}">{% translate "Code" %}</th>
               <th>{% translate "Address" %}</th>
               <th>{% translate "Category" %}</th>
               <th>{% translate "Sales region" %}</th>
@@ -157,6 +180,7 @@
                   {% endif %}
                 </td>
                 <td class="num">{{ company.inn|default:"—" }}</td>
+                <td class="num">{% if company.report_code is not None %}{{ company.report_code|floatformat:"-1" }}{% elif company.fin_code is not None %}<span class="text-muted" title="{% translate "The head company's code" %}">{{ company.fin_code|floatformat:"-1" }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
                 <td class="fs-2">{{ company.address|default:company.city|truncatechars:60 }}</td>
                 <td class="fs-2">{{ company.category }}</td>
                 <td class="fs-2">{% if company.region %}{{ company.region.name }}{% else %}<span class="text-muted">—</span>{% endif %}</td>

@@ -1,0 +1,54 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{% comment %}
+  Imported or local, for every material at once (views.material_origin). The same field as on each
+  material's page: production cost («Зона сборки») shows imported and local materials apart.
+{% endcomment %}
+
+{% block title %}{% translate "Origin of materials" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Origin of materials" as page_title %}
+  {% translate "Materials" as section %}
+  {% include "partials/_page_header.html" with title=page_title section=section %}
+{% endblock %}
+
+{% block content %}
+  <form method="post" class="form-compact">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="card">
+      <div class="card-body py-3 px-4">
+        <p class="text-muted fs-2 mb-0">{% translate "Imported or local, for each material: production cost shows them apart. It is also on each material's page. Where it isn't set yet, a suggestion is shown in yellow: imported when the material came in a foreign currency or on an order in one, else local. Saving keeps what is chosen." %}</p>
+        {% if unset %}<p class="fs-2 mb-0 mt-1"><span class="badge bg-warning-subtle text-warning">{% blocktranslate count counter=unset %}{{ counter }} not set yet{% plural %}{{ counter }} not set yet{% endblocktranslate %}</span></p>{% endif %}
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 ledger-table">
+          <thead><tr><th>{% translate "Material" %}</th><th>{% translate "Type" %}</th><th style="width: 260px">{% translate "Origin" %}</th></tr></thead>
+          <tbody>
+            {% for row in rows %}
+              <tr{% if row.guessed %} class="table-warning"{% endif %}>
+                <td>{{ row.material.name }}</td>
+                <td class="text-muted fs-2">{{ row.material.get_kind_display }}</td>
+                <td>
+                  <div class="btn-group btn-group-sm" role="group" aria-label="{{ row.material.name }}">
+                    {% for value, label in row_choices|default:choices %}
+                      <input type="radio" class="btn-check" name="origin_{{ row.material.pk }}" id="origin-{{ row.material.pk }}-{{ value }}" value="{{ value }}"{% if row.value == value %} checked{% endif %}{% if not perms.production.change_material %} disabled{% endif %}>
+                      <label class="btn btn-outline-primary" for="origin-{{ row.material.pk }}-{{ value }}">{{ label }}</label>
+                    {% endfor %}
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if perms.production.change_material %}
+        <div class="px-4 py-3 border-top d-flex gap-2">
+          <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+          {% if next %}<a href="{{ next }}" class="btn bg-primary-subtle text-primary">{% translate "Back" %}</a>{% endif %}
+        </div>
+      {% endif %}
+    </div>
+  </form>
+{% endblock %}

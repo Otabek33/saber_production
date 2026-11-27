@@ -1,0 +1,127 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{% comment %}
+  Distributor compensations for a month (views.compensations, compensations.py), as «Лист1» of the
+  «Компенсация» workbook: 1 salaries (agents' pay less the distributor's % of its sales), 2 OMD, 3 promotions,
+  4 defects, the total with VAT. The check against 1C («Услуги» in «Дт-Кт») is on each distributor's page.
+{% endcomment %}
+
+{% block title %}{% translate "Distributor compensations" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Distributor compensations" as page_title %}
+  {% translate "Fin turnover" as section %}
+  {% include "partials/_page_header.html" with title=page_title section=section %}
+{% endblock %}
+
+{% block content %}
+  <div class="card mb-3">
+    <div class="card-body py-3 px-4">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="?month={{ previous_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Previous month" %}">‹</a>
+        <form method="get" class="form-compact"><input type="month" name="month" value="{{ month|date:'Y-m' }}" class="form-control form-control-sm" aria-label="{% translate "Month" %}" data-autosubmit></form>
+        <a href="?month={{ next_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Next month" %}">›</a>
+        <span class="ms-2 fs-5 fw-semibold text-capitalize">{{ month|date:"F Y" }}</span>
+        <div class="ms-auto d-flex flex-wrap gap-2">
+          {% if perms.settlements.add_openingbalance %}
+            <a href="{% url 'settlements:compensation_add' %}?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary"><iconify-icon icon="solar:add-circle-line-duotone"></iconify-icon> {% translate "Add a distributor" %}</a>
+            <button type="button" class="btn btn-sm bg-secondary-subtle text-secondary" data-bs-toggle="collapse" data-bs-target="#comp-upload" aria-expanded="false"><iconify-icon icon="solar:upload-line-duotone"></iconify-icon> {% translate "Load from Excel" %}</button>
+          {% endif %}
+          <a href="{% url 'settlements:dtkt' %}?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-secondary-subtle text-secondary">Дт-Кт</a>
+        </div>
+      </div>
+      {% if perms.settlements.add_openingbalance %}
+        <div class="collapse{% if not checks or form.errors %} show{% endif %}" id="comp-upload">
+          <form method="post" enctype="multipart/form-data" class="row g-2 align-items-end mt-2 form-compact">
+            {% csrf_token %}
+            <div class="col-12 col-md">{% include "forms/_field.html" with field=form.file %}</div>
+            <div class="col-6 col-md-auto">{% include "forms/_field.html" with field=form.month %}</div>
+            <div class="col-6 col-md-auto"><div class="form-check mb-2">{{ form.dry_run }} <label class="form-check-label" for="{{ form.dry_run.id_for_label }}">{{ form.dry_run.label }}</label></div></div>
+            <div class="col-12 col-md-auto"><button type="submit" class="btn btn-sm btn-primary mb-2">{% translate "Load" %}</button></div>
+            <p class="text-muted fs-2 mb-0">{% translate "The month's «Компенсация» workbook: its «Лист1» with the sales agents (pay due, sales) and a row per distributor (%, OMD, promotions, defects). Loading a month again replaces it." %}</p>
+          </form>
+        </div>
+      {% endif %}
+      <details class="tv-help mt-2">
+        <summary class="text-muted fs-2">{% translate "How it is counted" %}</summary>
+        <p class="text-muted fs-2 mb-0 mt-1">{% translate "1 Salaries = the agents' pay due − the distributor's share (% of its sales). 2 OMD: our part of the OMD trade discounts. 3 Promotions: our promotions' discounts at its points. 4 Defects. Total = 1 + 2 + 3 + 4, VAT 12% on top. In USD at the month's last rate." %}</p>
+      </details>
+    </div>
+  </div>
+
+  {% if unmatched %}
+    <div class="alert alert-warning py-2">{% blocktranslate count counter=unmatched|length %}{{ counter }} distributor isn't linked to a company: open it and choose the firm (it is remembered for the next file).{% plural %}{{ counter }} distributors aren't linked to a company: open them and choose the firm (it is remembered for the next file).{% endblocktranslate %}</div>
+  {% endif %}
+
+  <div class="row">
+    {% translate "Total with VAT" as k1 %}{% translate "UZS" as k1n %}
+    {% include "core/_kpi.html" with label=k1 note=k1n icon="solar:wallet-money-line-duotone" tone="primary" value=totals.with_vat|floatformat:"0g" %}
+    {% translate "In USD" as k2 %}{% blocktranslate asvar k2n with rate=rate|floatformat:"-2g" %}At the month's last rate {{ rate }}{% endblocktranslate %}
+    {% include "core/_kpi.html" with label=k2 note=k2n icon="solar:dollar-minimalistic-line-duotone" tone="info" value=totals.usd|floatformat:"2g" unit="USD" %}
+  </div>
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0 ledger-table">
+        <thead>
+          <tr>
+            <th>{% translate "Region" %}</th>
+            <th>{% translate "Distributor" %}</th>
+            <th class="num">{% translate "Sales" %}</th>
+            <th class="num">%</th>
+            <th class="num">{% translate "Agents' pay" %}</th>
+            <th class="num">1 · {% translate "Salaries" %}</th>
+            <th class="num">2 · OMD</th>
+            <th class="num">3 · {% translate "Promotions" %}</th>
+            <th class="num">4 · {% translate "Defects" %}</th>
+            <th class="num">{% translate "Total" %}</th>
+            <th class="num">{% translate "With VAT" %}</th>
+            <th class="num tv-total">USD</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in checks %}
+            {% with c=item.compensation %}
+              <tr>
+                <td class="text-muted text-nowrap">{{ c.region }}</td>
+                <td>
+                  <a href="{% url 'settlements:compensation' c.pk %}">{% if c.company %}{{ c.company.name }}{% else %}{{ c.name }}{% endif %}</a>
+                  {% if not c.company %}<span class="badge bg-warning-subtle text-warning ms-1">{% translate "not linked" %}</span>{% endif %}
+                  {% if c.note %}<div class="text-muted fs-1">{{ c.note }}</div>{% endif %}
+                </td>
+                <td class="num">{{ c.sales|floatformat:"0g" }}</td>
+                <td class="num">{{ c.share|floatformat:"-2" }}</td>
+                <td class="num">{{ c.salaries|floatformat:"0g" }}{% if c.salaries_typed is not None %} <span class="text-warning" title="{% translate "Typed in" %}">•</span>{% endif %}</td>
+                <td class="num">{{ c.salary_part|floatformat:"0g" }}</td>
+                <td class="num">{% if c.omd %}{{ c.omd|floatformat:"0g" }}{% endif %}</td>
+                <td class="num">{% if c.promotions %}{{ c.promotions|floatformat:"0g" }}{% endif %}</td>
+                <td class="num">{% if c.defects %}{{ c.defects|floatformat:"0g" }}{% endif %}</td>
+                <td class="num fw-semibold">{{ c.total|floatformat:"0g" }}</td>
+                <td class="num">{{ c.with_vat|floatformat:"0g" }}</td>
+                <td class="num tv-total fw-semibold">{{ item.usd|floatformat:"2g" }}</td>
+              </tr>
+            {% endwith %}
+          {% empty %}
+            <tr><td colspan="12" class="text-muted text-center py-5">{% translate "No compensations for this month: load the month's «Компенсация» workbook or add a distributor." %}</td></tr>
+          {% endfor %}
+        </tbody>
+        {% if checks %}
+          <tfoot>
+            <tr class="fw-semibold">
+              <td colspan="2">{% translate "Total" %}</td>
+              <td class="num">{{ totals.sales|floatformat:"0g" }}</td><td></td>
+              <td class="num">{{ totals.salaries|floatformat:"0g" }}</td>
+              <td class="num">{{ totals.salary_part|floatformat:"0g" }}</td>
+              <td class="num">{{ totals.omd|floatformat:"0g" }}</td>
+              <td class="num">{{ totals.promotions|floatformat:"0g" }}</td>
+              <td class="num">{{ totals.defects|floatformat:"0g" }}</td>
+              <td class="num">{{ totals.total|floatformat:"0g" }}</td>
+              <td class="num">{{ totals.with_vat|floatformat:"0g" }}</td>
+              <td class="num tv-total">{{ totals.usd|floatformat:"2g" }}</td>
+            </tr>
+          </tfoot>
+        {% endif %}
+      </table>
+    </div>
+  </div>
+{% endblock %}

@@ -40,6 +40,7 @@ QUANTITY_STEP = Decimal("0.0001")
 SHELF_LIFE_HELP = _("e.g. 12 месяцев, 2 года, 180 дней. Stock shows until when it is good.")
 DEFAULT_ALLOWED_LOSS = Decimal(2)  # %, as in the production calculation sheet
 # Currencies a supplier's invoice (a receipt) may be in; UZS per unit of each at the receipt's rate.
+VAT_RATE = Decimal(12)  # the VAT in Uzbekistan, %
 DOCUMENT_CURRENCIES = [
     ("UZS", "UZS"),
     ("USD", "USD"),
@@ -48,16 +49,50 @@ DOCUMENT_CURRENCIES = [
 ]
 
 
+class MaterialQuerySet(models.QuerySet):
+    def goods(self):
+        """Raw materials and packaging: what is kept on a shelf (not the services bought per can)."""
+        return self.exclude(kind=Material.Kind.SERVICE)
+
+    def services(self):
+        """Bottling, marking: work bought per can (Production › Services)."""
+        return self.filter(kind=Material.Kind.SERVICE)
+
+
 class Material(models.Model):
     """A raw or packaging material kept in the warehouse (сырьё), e.g. "Сахар", "Кришка золотая 202"."""
 
     class Kind(models.TextChoices):
         RAW = "raw", _("Raw material")
         PACKAGING = "packaging", _("Packaging")
+        # Work bought per can, not goods kept on a shelf: bottling at a contractor, marking. In the
+        # recipe at 1 per can like packaging; priced each month by that month's acts (receipts of
+        # the service: quantity done and the amount billed), so the price follows what was charged.
+        SERVICE = "service", _("Service (bottling, marking)")
 
     name = models.CharField(_("name"), max_length=150, unique=True)
     unit = models.CharField(_("unit"), max_length=20, help_text=_("e.g. кг, шт, л"))
+
+    class Origin(models.TextChoices):
+        IMPORT = "import", _("Imported")
+        LOCAL = "local", _("Local")
+
     kind = models.CharField(_("type"), max_length=10, choices=Kind.choices, default=Kind.RAW)
+    # How the old «БАЛАНС» workbook («Зона сборки») calls it: its «Код товара» and its name there. Uploads
+    # of that workbook (prices, production) find the material by these first, exactly.
+    report_code = models.CharField(
+        _("code in the report"), max_length=100, blank=True,
+        help_text=_("«Код товара» in «БАЛАНС» › «Зона сборки», e.g. «БанкаЛайм»."),
+    )  # fmt: skip
+    report_name = models.CharField(
+        _("name in the report"), max_length=255, blank=True,
+        help_text=_("The name in «БАЛАНС» › «Зона сборки», for rows without a code."),
+    )  # fmt: skip
+    # Where it comes from, for splitting production cost into imported and local materials.
+    origin = models.CharField(
+        _("origin"), max_length=6, choices=Origin.choices, blank=True,
+        help_text=_("Imported or local: production cost shows them apart."),
+    )  # fmt: skip
     # The date the material in stock is good until (the supplier's label). Not required. The text
     # shelf life ("18 месяцев", from the materials Excel) counts only for a material without one.
     best_before = models.DateField(
@@ -75,7 +110,8 @@ class Material(models.Model):
     # only stands in where no delivery of the material has a price yet.
     price = models.DecimalField(
         _("standard price"),
-        **MONEY,
+        max_digits=18,
+        decimal_places=4,  # a can or a lid costs a fraction of a cent in USD
         default=0,
         validators=[MinValueValidator(0)],
         help_text=_("Per unit, with VAT, in the currency beside it. Used only while no receipt has a price."),
@@ -84,6 +120,8 @@ class Material(models.Model):
         _("price currency"), max_length=3, choices=[("UZS", "UZS"), ("USD", "USD")], default="UZS"
     )
     is_active = models.BooleanField(_("active"), default=True)
+
+    objects = MaterialQuerySet.as_manager()
 
     class Meta:
         ordering = ["kind", "name"]
@@ -105,6 +143,22 @@ class Product(models.Model):
     position = models.PositiveSmallIntegerField(_("position"), default=0, help_text=_("Order in lists and reports."))
     # Read by expiry.py: a batch is good until its production date + this.
     shelf_life = models.CharField(_("shelf life"), max_length=50, blank=True, help_text=SHELF_LIFE_HELP)
+    # What a unit of the opening balance cost to make (it was made before any batch recorded here):
+    # entered with the opening balance, or loaded from «БАЛАНС». Batch cost takes over after that.
+    opening_cost = models.DecimalField(
+        _("opening cost, USD"),
+        max_digits=12,
+        decimal_places=4,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal(0))],
+        help_text=_("Cost per unit of the opening balance, in USD: used until the product's first batch."),
+    )
+    is_bought = models.BooleanField(
+        _("bought for resale"), default=False,
+        help_text=_("Bought from a supplier and sold on (Saber Water): no recipe, not produced; it comes in by its "
+                    "purchases (Production › Bought goods), at their price."),
+    )  # fmt: skip
     is_active = models.BooleanField(_("active"), default=True)
 
     class Meta:
@@ -237,6 +291,12 @@ class ProductionRun(models.Model):
     note = models.CharField(_("note"), max_length=255, blank=True)
     # Imported history: stock at the time already included it, so it doesn't move stock again.
     affects_stock = models.BooleanField(_("affects stock"), default=True, editable=False)
+    # Who bottled it (a co-packer): its services (bottling, marking) cost what its tariff says (ServiceTariff),
+    # and that much is owed to it in Settlements («Дт-Кт»). Empty: the services at their month's acts.
+    contractor = models.ForeignKey(
+        "cashbook.Company", models.PROTECT, null=True, blank=True, related_name="bottled_runs",
+        verbose_name=_("bottled by"), help_text=_("The organisation that bottled it: its tariff prices the services."),
+    )  # fmt: skip
     status = models.CharField(_("status"), max_length=10, choices=Status.choices, default=Status.DRAFT, db_index=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, models.PROTECT, null=True, blank=True, related_name="+", verbose_name=_("created by")
@@ -467,6 +527,9 @@ class MaterialMove(Move):
     # Stock entered as an opening balance (or found by a count) really arrived earlier than its
     # ledger date. This is that day, for shelf life only (expiry.py): the ledger keeps ``date``.
     received_on = models.DateField(_("actually received"), null=True, blank=True)
+    # An opening balance's own value, USD per unit, as the books kept before had it («БАЛАНС» › «Зона сборки»:
+    # «Остаток на начало», its price). Empty: the stock report values it at the material's price.
+    price_usd = models.DecimalField(_("price, USD"), max_digits=18, decimal_places=6, null=True, blank=True)
 
     class Meta(Move.Meta):
         verbose_name = _("material movement")
@@ -513,6 +576,13 @@ class MaterialReceipt(models.Model):
         validators=[MinValueValidator(Decimal("0.0001"))],
         help_text=_("UZS per 1 unit of the currency, on the receipt's date."),
     )
+    # Settlements are in USD: a UZS receipt is converted at this rate, else at the Central Bank's rate of its
+    # date (Справочники › Курсы валют). Loaded from the local receipts journal with the rate it was kept at.
+    usd_rate = models.DecimalField(
+        _("USD rate for settlements"), max_digits=12, decimal_places=4, null=True, blank=True,
+        validators=[MinValueValidator(Decimal("0.0001"))],
+        help_text=_("Empty: the Central Bank's rate on the receipt's date."),
+    )  # fmt: skip
     order = models.ForeignKey(
         "MaterialOrder",
         models.SET_NULL,
@@ -566,6 +636,16 @@ class MaterialReceipt(models.Model):
             return value
         return (value * (self.rate or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
+    @property
+    def vat_total(self) -> Decimal:
+        """The VAT in the total, in UZS: its lines' VAT."""
+        return sum((line.vat for line in self.lines.all()), Decimal(0))
+
+    @property
+    def net_total(self) -> Decimal:
+        """The total without VAT, in UZS."""
+        return self.total - self.vat_total
+
     def price_lines_as_invoiced(self):
         """Its lines were entered in the receipt's currency: keep that as invoiced, and the amount in UZS."""
         for line in self.lines.all():
@@ -581,11 +661,27 @@ class MaterialReceipt(models.Model):
     def moves(self):
         return MaterialMove.objects.filter(source__startswith=self.stock_source)
 
-    def rebuild_moves(self):
-        """(Re)create one receipt movement per line; none while the document is cancelled."""
+    def rebuild_moves(self, before_opening: bool = True):
+        """(Re)create one receipt movement per line; none while the document is cancelled.
+
+        ``before_opening=False``: none for a material whose opening balance is dated after the receipt —
+        history loaded from a journal (local_receipts.py), already in that balance; it still prices the
+        material and counts in the supplier's settlements. Typed in, a back-dated delivery does count.
+        """
         self.moves().delete()
         if self.is_cancelled:
             return
+        counted = (
+            {}
+            if before_opening
+            else dict(
+                MaterialMove.objects.posted()
+                .filter(kind=MaterialMove.Kind.OPENING, material__in=self.lines.values("material"))
+                .values("material")
+                .annotate(last=models.Max("date"))
+                .values_list("material", "last")
+            )
+        )
         note = f"{self.supplier.name}, № {self.number}"[:255]
         MaterialMove.objects.bulk_create(
             MaterialMove(
@@ -598,6 +694,7 @@ class MaterialReceipt(models.Model):
                 created_by=self.created_by,
             )
             for line in self.lines.all()
+            if not (line.material_id in counted and self.date < counted[line.material_id])
         )
 
 
@@ -611,6 +708,11 @@ class MaterialReceiptLine(models.Model):
     # This delivery's own "good until" (its label); not required. The shelf-life page uses it first,
     # then the material's date, then its text shelf life (expiry.py).
     best_before = models.DateField(_("good until"), null=True, blank=True)
+    # The VAT in the amount, as on the supplier's invoice (1C's «% НДС»): 12 in Uzbekistan, 0 without VAT.
+    # Settlements («Дт-Кт») take the amount without it as the warehouse, and the VAT as the VAT offset.
+    vat_rate = models.DecimalField(
+        _("VAT, %"), max_digits=5, decimal_places=2, default=VAT_RATE, validators=[MinValueValidator(0)]
+    )
     currency_amount = models.DecimalField(
         _("amount in the currency"),
         **MONEY,
@@ -643,10 +745,173 @@ class MaterialReceiptLine(models.Model):
     def price(self) -> Decimal | None:
         return (self.amount / self.quantity).quantize(Decimal("0.01")) if self.quantity else None
 
+    @staticmethod
+    def vat_in(amount: Decimal, rate: Decimal) -> Decimal:
+        """The VAT in an amount with VAT at ``rate`` %, to the tiyin."""
+        rate = rate or Decimal(0)
+        return (amount * rate / (100 + rate)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+    @property
+    def vat(self) -> Decimal:
+        """The VAT in the amount, UZS."""
+        return self.vat_in(self.amount, self.vat_rate)
+
+    @property
+    def net(self) -> Decimal:
+        """The amount without VAT, UZS."""
+        return self.amount - self.vat
+
+    @property
+    def net_price(self) -> Decimal | None:
+        """The price per unit without VAT, UZS."""
+        return (self.net / self.quantity).quantize(Decimal("0.0001")) if self.quantity else None
+
+    @property
+    def currency_vat(self) -> Decimal:
+        return self.vat_in(self.currency_amount, self.vat_rate)
+
     @property
     def currency_price(self) -> Decimal | None:
         """The price per unit as invoiced, in the receipt's currency."""
         return (self.currency_amount / self.quantity).quantize(Decimal("0.0001")) if self.quantity else None
+
+
+class LandedCost(models.Model):
+    """A cost of bringing imported materials in (1C's «Поступление доп. расходов»): transport, customs, a broker…
+
+    It belongs to one or more receipts and is shared out among their lines (landed.py), by value or by quantity,
+    so a material costs what it took to get it to the warehouse: the invoice plus its part of these. The VAT
+    paid at customs isn't a cost: it is offset (Settlements' «Зачёт НДС»). A cost often comes after the goods:
+    it is added to their receipts then.
+    """
+
+    class Kind(models.TextChoices):
+        COMMISSION = "commission", _("Commission")
+        AIR = "air", _("Air freight")
+        TRANSPORT_IMPORT = "transport_in", _("Transport (import)")
+        CUSTOMS_FEE = "customs_fee", _("Customs fee")
+        DUTY = "duty", _("Customs duty")
+        EXCISE = "excise", _("Excise")
+        BROKER = "broker", _("Declarant, certificates and other services")
+        CUSTOMS_CASH = "customs_cash", _("Customs, cash")
+        TRANSPORT_LOCAL = "transport_local", _("Transport (local)")
+        OTHER = "other", _("Other")
+        IMPORT_VAT = "import_vat", _("Import VAT (offset, not a cost)")
+
+    class Basis(models.TextChoices):
+        VALUE = "value", _("By value")
+        QUANTITY = "quantity", _("By quantity")
+
+    date = models.DateField(_("date"), db_index=True)
+    kind = models.CharField(_("kind"), max_length=16, choices=Kind.choices)
+    company = models.ForeignKey(
+        "cashbook.Company", models.PROTECT, null=True, blank=True, related_name="landed_costs",
+        verbose_name=_("paid to"), help_text=_("The customs, the broker, the carrier: whom it is owed."),
+    )  # fmt: skip
+    amount = models.DecimalField(_("amount"), **MONEY, validators=[MinValueValidator(Decimal("0.01"))])
+    currency = models.CharField(_("currency"), max_length=3, choices=[("UZS", "UZS"), ("USD", "USD")], default="UZS")
+    rate = models.DecimalField(
+        _("exchange rate"), max_digits=12, decimal_places=4, null=True, blank=True,
+        validators=[MinValueValidator(Decimal("0.0001"))], help_text=_("UZS per USD. Empty: the rate of its date."),
+    )  # fmt: skip
+    basis = models.CharField(_("shared out"), max_length=10, choices=Basis.choices, default=Basis.VALUE)
+    gtd_number = models.CharField(_("customs declaration (ГТД)"), max_length=60, blank=True)
+    gtd_date = models.DateField(_("ГТД date"), null=True, blank=True)
+    receipts = models.ManyToManyField(MaterialReceipt, related_name="landed_costs", verbose_name=_("receipts"))
+    note = models.CharField(_("note"), max_length=255, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, models.PROTECT, null=True, blank=True, related_name="+", verbose_name=_("created by")
+    )
+    created_at = models.DateTimeField(_("created"), auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date", "-id"]
+        verbose_name = _("landed cost")
+        verbose_name_plural = _("landed costs")
+
+    def __str__(self):
+        return f"{self.get_kind_display()} {self.amount} {self.currency} {self.date:%d.%m.%Y}"
+
+    @property
+    def is_cost(self) -> bool:
+        """Part of what the materials cost; the import VAT isn't."""
+        return self.kind != self.Kind.IMPORT_VAT
+
+
+class LandedRule(models.Model):
+    """A landed cost counted by itself from the money (as the «Импорт» sheet takes «Транс имп» and «Дек/сер/и дурги
+    услуги» from «ДтКт-Сырье»): each month, what was paid on a «Оборот» report line — import transport from the
+    cash desk, certificates from the bank — is that kind of cost, shared out among the month's import receipts.
+
+    Nothing is typed for it: the month's operations on the line are the amount, so a payment entered later counts.
+    """
+
+    kind = models.CharField(_("kind"), max_length=16, choices=LandedCost.Kind.choices)
+    line = models.ForeignKey(
+        "reporting.ReportLine", models.CASCADE, related_name="landed_rules", verbose_name=_("«Оборот» line"),
+        help_text=_("The money paid on it in a month is the month's cost."),
+    )  # fmt: skip
+    basis = models.CharField(
+        _("shared out"), max_length=10, choices=LandedCost.Basis.choices, default=LandedCost.Basis.VALUE
+    )
+    is_active = models.BooleanField(_("active"), default=True)
+
+    class Meta:
+        ordering = ["kind"]
+        constraints = [models.UniqueConstraint(fields=["kind", "line"], name="landed_rule_once")]
+        verbose_name = _("landed cost from «Оборот»")
+        verbose_name_plural = _("landed costs from «Оборот»")
+
+    def __str__(self):
+        return f"{self.get_kind_display()} ← {self.line}"
+
+
+class ServiceTariff(models.Model):
+    """What a contractor charges per unit for a service (bottling, marking), from a date (finance keeps it).
+
+    A batch bottled by that contractor («Выпуск за день», ProductionRun.contractor) takes its services at this
+    price — production cost and the stock report — and owes the contractor that much: in Settlements its row is
+    credited the amount without VAT as «Услуги» and the VAT as «Зачёт НДС». A new price is a new row from its date:
+    batches before it keep the old one.
+    """
+
+    service = models.ForeignKey(
+        Material, models.PROTECT, related_name="tariffs", verbose_name=_("service"),
+        limit_choices_to={"kind": Material.Kind.SERVICE},
+    )  # fmt: skip
+    contractor = models.ForeignKey(
+        "cashbook.Company", models.PROTECT, related_name="service_tariffs", verbose_name=_("contractor")
+    )
+    price = models.DecimalField(
+        _("price per unit"), max_digits=18, decimal_places=4, validators=[MinValueValidator(Decimal("0.0001"))],
+        help_text=_("With VAT, as invoiced, in the currency beside it."),
+    )  # fmt: skip
+    currency = models.CharField(_("currency"), max_length=3, choices=[("UZS", "UZS"), ("USD", "USD")], default="UZS")
+    vat_rate = models.DecimalField(_("VAT, %"), max_digits=5, decimal_places=2, default=VAT_RATE,
+                                   validators=[MinValueValidator(0)])  # fmt: skip
+    valid_from = models.DateField(_("valid from"))
+    note = models.CharField(_("note"), max_length=255, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, models.PROTECT, null=True, blank=True, related_name="+", verbose_name=_("created by")
+    )
+    updated_at = models.DateTimeField(_("updated"), auto_now=True)
+
+    class Meta:
+        ordering = ["contractor__name", "service__name", "-valid_from"]
+        constraints = [
+            models.UniqueConstraint(fields=["service", "contractor", "valid_from"], name="service_tariff_once")
+        ]
+        verbose_name = _("service tariff")
+        verbose_name_plural = _("service tariffs")
+
+    def __str__(self):
+        return f"{self.contractor} · {self.service} · {self.price} {self.currency} ({self.valid_from:%d.%m.%Y})"
+
+    @property
+    def net_price(self) -> Decimal:
+        """Per unit without VAT, in its currency."""
+        rate = self.vat_rate or Decimal(0)
+        return self.price * 100 / (100 + rate)
 
 
 class MaterialOrder(models.Model):
@@ -844,9 +1109,13 @@ class ProductMove(Move):
         RETURN = "return", _("Customer return")
         ADJUSTMENT = "adjustment", _("Stock count")
         WRITE_OFF = "write_off", _("Write-off")
+        PURCHASE = "purchase", _("Purchased")
 
     product = models.ForeignKey(Product, models.PROTECT, related_name="moves", verbose_name=_("product"))
     kind = models.CharField(_("type"), max_length=12, choices=Kind.choices)
+    # The books kept before («БАЛАНС» › «Зона сборки»): an opening's own value, or what a month's production
+    # cost there, USD per unit. Empty: the stock report values it as it does any movement.
+    price_usd = models.DecimalField(_("price, USD"), max_digits=18, decimal_places=6, null=True, blank=True)
 
     class Meta(Move.Meta):
         verbose_name = _("product movement")
@@ -895,6 +1164,13 @@ class ProductShipment(models.Model):
     )
     channel = models.CharField(
         _("project"), max_length=100, blank=True, help_text=_("SmartUp's project, e.g. Key Account.")
+    )
+    is_export = models.BooleanField(
+        _("export"), default=False,
+        help_text=_("Sold abroad: no VAT (0 %), and billed in the price list's currency (USD)."),
+    )  # fmt: skip
+    price_list = models.CharField(
+        _("price list"), max_length=100, blank=True, help_text=_("SmartUp's «Тип цены», e.g. «экспорт USA».")
     )
     source = models.CharField(_("source"), max_length=10, choices=Source.choices, default=Source.MANUAL)
     external_key = models.CharField(_("external key"), max_length=200, blank=True, editable=False)
@@ -974,6 +1250,10 @@ class ProductShipmentLine(models.Model):
     amount = models.DecimalField(
         _("amount"), **MONEY, default=0, validators=[MinValueValidator(0)], help_text=_("With discount, in UZS.")
     )
+    usd_amount = models.DecimalField(
+        _("amount, USD"), max_digits=18, decimal_places=4, null=True, blank=True,
+        help_text=_("An export line billed in dollars: its price in USD × quantity. Empty: the UZS amount counts."),
+    )  # fmt: skip
 
     class Meta:
         ordering = ["id"]
@@ -1027,3 +1307,112 @@ class ClosedPeriod(models.Model):
 
     def __str__(self):
         return f"{self.closed_until:%d.%m.%Y}"
+
+
+class TransferPrice(models.Model):
+    """The price a group distributor is billed per unit of a product, from a date (finance keeps it).
+
+    SmartUp records what the distributor sells on at (OU7's shops), not what the factory bills it: for such an
+    organisation the factory's revenue is quantity × this price — in «Продажа» (reports.sales), margin and «Дт-Кт»
+    (its warehouse debit) — as the workbook's «Конструктор отчетов» does with its OU7 price list. The organisation is
+    the company's «Дт-Кт» key: its company code, else its head company. A new price is a new row from its date.
+    """
+
+    company = models.ForeignKey(
+        "cashbook.Company", models.PROTECT, related_name="transfer_prices", verbose_name=_("organisation"),
+        help_text=_("The distributor billed at this price; the companies with its code count as it."),
+    )  # fmt: skip
+    product = models.ForeignKey(Product, models.PROTECT, related_name="transfer_prices", verbose_name=_("product"))
+    price = models.DecimalField(
+        _("price per unit"), max_digits=18, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))],
+        help_text=_("UZS with VAT, as billed."),
+    )  # fmt: skip
+    valid_from = models.DateField(_("valid from"))
+    note = models.CharField(_("note"), max_length=255, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, models.PROTECT, null=True, blank=True, related_name="+", verbose_name=_("created by")
+    )
+    updated_at = models.DateTimeField(_("updated"), auto_now=True)
+
+    class Meta:
+        ordering = ["company__name", "product__name", "-valid_from"]
+        constraints = [models.UniqueConstraint(fields=["company", "product", "valid_from"], name="transfer_price_once")]
+        verbose_name = _("transfer price")
+        verbose_name_plural = _("transfer prices")
+
+    def __str__(self):
+        return f"{self.company} · {self.product} · {self.price} ({self.valid_from:%d.%m.%Y})"
+
+
+class ProductPurchase(models.Model):
+    """Goods bought for resale (Product.is_bought — Saber Water) coming into the warehouse: from whom, how many, for how
+    much. Its stock movement brings them in at the price without VAT, in USD at the day's rate (the stock report's
+    «Приход», so their cost when sold); in «Дт-Кт» the supplier is credited the amount without VAT as warehouse and
+    the VAT as VAT offset, as a material receipt. Cancelled, it stays listed and stops counting.
+    """
+
+    date = models.DateField(_("date"), db_index=True)
+    supplier = models.ForeignKey(
+        "cashbook.Company", models.PROTECT, related_name="product_purchases", verbose_name=_("supplier")
+    )
+    number = models.CharField(_("document number"), max_length=50, blank=True)
+    product = models.ForeignKey(
+        Product,
+        models.PROTECT,
+        related_name="purchases",
+        verbose_name=_("product"),
+        limit_choices_to={"is_bought": True},
+    )
+    quantity = models.PositiveIntegerField(_("quantity"), validators=[MinValueValidator(1)])
+    amount = models.DecimalField(_("amount"), **MONEY, validators=[MinValueValidator(0)],
+                                 help_text=_("UZS with VAT, as invoiced."))  # fmt: skip
+    vat_rate = models.DecimalField(_("VAT, %"), max_digits=5, decimal_places=2, default=VAT_RATE,
+                                   validators=[MinValueValidator(0)])  # fmt: skip
+    note = models.CharField(_("note"), max_length=255, blank=True)
+    is_cancelled = models.BooleanField(_("cancelled"), default=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, models.PROTECT, null=True, blank=True, related_name="+", verbose_name=_("created by")
+    )
+    created_at = models.DateTimeField(_("created"), auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date", "-id"]
+        verbose_name = _("purchase of goods")
+        verbose_name_plural = _("purchases of goods")
+
+    def __str__(self):
+        return f"{self.date:%d.%m.%Y} {self.supplier} · {self.product} {self.quantity}"
+
+    @property
+    def stock_source(self) -> str:
+        return f"purchase:{self.pk}"
+
+    @property
+    def vat(self) -> Decimal:
+        return self.amount * self.vat_rate / (100 + self.vat_rate)
+
+    @property
+    def net(self) -> Decimal:
+        return self.amount - self.vat
+
+    @property
+    def unit_net(self) -> Decimal | None:
+        return self.net / self.quantity if self.quantity else None
+
+    def moves(self):
+        return ProductMove.objects.filter(source=self.stock_source)
+
+    def rebuild_moves(self):
+        """Its one stock movement, at the price without VAT in USD on its day (none while cancelled)."""
+        from finance_saber.reporting.expenses import Rates
+
+        self.moves().delete()
+        if self.is_cancelled:
+            return
+        rate = Rates().on(self.date)
+        price = self.net / self.quantity / rate if rate and self.quantity else None
+        ProductMove.objects.create(
+            product=self.product, date=self.date, kind=ProductMove.Kind.PURCHASE, quantity=Decimal(self.quantity),
+            price_usd=price, source=self.stock_source, created_by=self.created_by,
+            note=f"{self.supplier.name}{f', № {self.number}' if self.number else ''}"[:255],
+        )  # fmt: skip

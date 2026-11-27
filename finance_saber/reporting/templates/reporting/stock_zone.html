@@ -1,0 +1,134 @@
+{% extends "layouts/app.html" %}
+{% load i18n cashbook %}
+{% comment %}
+  «Зона сборки» (views.stock_zone_page, stock_zone.py): finished goods and materials of a month,
+  opening → Приход → Приход прочие → Расход → Расход прочие → closing, in quantity and USD, as the
+  old workbook's sheet. Each figure opens its movements; prices are the month's weighted average.
+{% endcomment %}
+
+{% block title %}{% translate "Stock in USD" context "report" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Stock in USD" context "report" as page_title %}
+  {% translate "Reports" as section %}
+  {% include "partials/_page_header.html" with title=page_title section=section %}
+{% endblock %}
+
+{% block content %}
+  <div class="card mb-3">
+    <div class="card-body py-3 px-4">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="?month={{ previous_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Previous month" %}">‹</a>
+        <form method="get" class="form-compact"><input type="month" name="month" value="{{ month|date:'Y-m' }}" class="form-control form-control-sm" aria-label="{% translate "Month" %}" data-autosubmit></form>
+        <a href="?month={{ next_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Next month" %}">›</a>
+        <span class="ms-2 fs-5 fw-semibold text-capitalize">{{ month|date:"F Y" }}</span>
+        <div class="ms-auto d-flex flex-wrap gap-2">
+          {% if perms.production.change_material and perms.production.change_product %}
+            <button type="button" class="btn btn-sm bg-primary-subtle text-primary" data-bs-toggle="collapse" data-bs-target="#panel-prices" aria-expanded="false" aria-controls="panel-prices">{% translate "Prices from «БАЛАНС»" %}</button>
+          {% endif %}
+          {% if perms.production.add_materialmove and perms.production.change_materialmove %}
+            <button type="button" class="btn btn-sm bg-primary-subtle text-primary" data-bs-toggle="collapse" data-bs-target="#panel-opening" aria-expanded="false" aria-controls="panel-opening">{% translate "Opening from «БАЛАНС»" %}</button>
+          {% endif %}
+          {% if perms.production.add_productionrun and perms.production.change_productionrun %}
+            <button type="button" class="btn btn-sm bg-primary-subtle text-primary" data-bs-toggle="collapse" data-bs-target="#panel-output" aria-expanded="false" aria-controls="panel-output">{% translate "Production from «БАЛАНС»" %}</button>
+          {% endif %}
+          {% if zone.has_opening %}<a href="?month={{ month|date:'Y-m' }}&export=xlsx" class="btn btn-sm bg-success-subtle text-success">{% translate "Download Excel" %}</a>{% endif %}
+        </div>
+      </div>
+      <p class="text-muted fs-2 mb-0 mt-2">
+        {% translate "As the workbook's «Зона сборки»: production comes in at its batch cost, receipts at their price; everything that leaves (sales, materials used, write-offs) at the month's weighted average price. Click a figure to see its movements." %}
+        {% if zone.start %}{% blocktranslate with start=zone.start|date:"F Y" %}Worked out from {{ start }}.{% endblocktranslate %}{% endif %}
+      </p>
+      {# Where the opening is valued from: the pages that keep those figures, nothing entered here #}
+      <p class="fs-2 mb-0 mt-1">
+        {% translate "The opening is valued at" %}
+        <a href="{% url 'production:materials' %}">{% translate "the materials' «Учётная цена»" %}</a> {% translate "and" %}
+        <a href="{% url 'production:product_opening' %}">{% translate "the products' opening cost" %}</a>;
+        {% translate "where these are empty, at the latest receipt or" %} <a href="{% url 'production:costs' %}">{% translate "batch cost" %}</a>.
+      </p>
+    </div>
+  </div>
+
+  {% if perms.production.add_materialmove and perms.production.change_materialmove %}
+    <div class="collapse" id="panel-opening">
+      <div class="card mb-3">
+        <div class="card-body py-3 px-4">
+          <form method="post" action="{% url 'reporting:stock_opening' %}" enctype="multipart/form-data" class="row g-2 align-items-end form-compact">
+            {% csrf_token %}
+            <div class="col-6 col-md-auto">
+              <label class="form-label" for="opening-month">{% translate "Month of the workbook" %}</label>
+              <input type="month" name="month" id="opening-month" value="{{ month|date:'Y-m' }}" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-12 col-md">
+              <label class="form-label" for="opening-file">{% translate "«БАЛАНС» workbook (.xlsx)" %}</label>
+              <input type="file" name="file" id="opening-file" accept=".xlsx" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-6 col-md-auto"><div class="form-check mb-1"><input type="checkbox" name="dry_run" value="1" id="opening-dry" class="form-check-input" checked> <label class="form-check-label" for="opening-dry">{% translate "Only check, don't save" %}</label></div></div>
+            <div class="col-12 col-md-auto"><button type="submit" class="btn btn-primary btn-sm px-4 w-100">{% translate "Load" %}</button></div>
+          </form>
+          <p class="text-muted fs-2 mb-0 mt-2">{% translate "«Зона сборки», materials and finished goods: «Остаток на начало» becomes the opening on the month's first day, at its price. Materials: the month's receipts are then Приход; «Расход» (by the norms) and the other columns are entered on the count's day, and what is left to the count is reconciled. Finished goods: «Приход.» is production at its cost there, and «Расход.» the shipments the system doesn't have itself. Everything after the count stays as it was; the replaced opening entries are cancelled (kept in the history)." %}</p>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if perms.production.add_productionrun and perms.production.change_productionrun %}
+    <div class="collapse" id="panel-output">
+      <div class="card mb-3">
+        <div class="card-body py-3 px-4">
+          <form method="post" action="{% url 'reporting:stock_output' %}" enctype="multipart/form-data" class="row g-2 align-items-end form-compact">
+            {% csrf_token %}
+            <div class="col-6 col-md-auto">
+              <label class="form-label" for="output-month">{% translate "Month of the workbook" %}</label>
+              <input type="month" name="month" id="output-month" value="{{ month|date:'Y-m' }}" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-12 col-md">
+              <label class="form-label" for="output-file">{% translate "«БАЛАНС» workbook (.xlsx)" %}</label>
+              <input type="file" name="file" id="output-file" accept=".xlsx" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-12 col-md-auto"><button type="submit" class="btn btn-primary btn-sm px-4 w-100">{% translate "Load" %}</button></div>
+          </form>
+          <p class="text-muted fs-2 mb-0 mt-2">{% translate "For months produced before batches were entered here: «Зона сборки», column «Приход.» — units made per product — becomes one batch per product on the month's last day, with the product's recipe. It doesn't move stock again; it gives that month its production cost. A product with batches entered here that month is left alone; loading again updates the month." %}</p>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if perms.production.change_material and perms.production.change_product %}
+    <div class="collapse" id="panel-prices">
+      <div class="card mb-3">
+        <div class="card-body py-3 px-4">
+          <form method="post" action="{% url 'reporting:stock_prices' %}" enctype="multipart/form-data" class="row g-2 align-items-end form-compact">
+            {% csrf_token %}
+            <input type="hidden" name="month" value="{{ month|date:'Y-m' }}">
+            <div class="col-12 col-md">
+              <label class="form-label" for="balance-file">{% translate "«БАЛАНС» workbook (.xlsx)" %}</label>
+              <input type="file" name="file" id="balance-file" accept=".xlsx" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-12 col-md-auto">
+              <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" name="replace" value="1" id="balance-replace">
+                <label class="form-check-label" for="balance-replace">{% translate "Replace prices already there" %}</label>
+              </div>
+            </div>
+            <div class="col-12 col-md-auto"><button type="submit" class="btn btn-primary btn-sm px-4 w-100">{% translate "Load" %}</button></div>
+          </form>
+          <p class="text-muted fs-2 mb-0 mt-2">{% translate "The sheet «Зона сборки», its «Остаток н-к» price: it becomes each material's «Учётная цена» in USD and each product's opening cost — the same fields as on «Сырьё» and the products' opening balance, nothing is kept apart. Usually the workbook of the month before the system's stock starts." %}</p>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if not zone.has_opening %}
+    <div class="alert alert-info">{% translate "There is no stock in the books up to this month yet." %}</div>
+    {# Production cost comes from the month's batches, stock or no stock #}
+    {% include "reporting/_production_costs.html" %}
+  {% else %}
+    {% translate "Finished goods" as goods_title %}
+    {% translate "Materials" as materials_title %}
+    {% include "reporting/_stock_block.html" with block=zone.goods title=goods_title %}
+    {% include "reporting/_production_costs.html" %}
+    {% include "reporting/_stock_block.html" with block=zone.materials title=materials_title %}
+    <p class="text-muted fs-2">≈ {% translate "valued at a stand-in price: no opening value, or a delivery or batch without a price." %}</p>
+  {% endif %}
+{% endblock %}

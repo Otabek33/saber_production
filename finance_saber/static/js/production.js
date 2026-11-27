@@ -43,7 +43,23 @@
       document.querySelectorAll("[data-receipt-rate]").forEach(function (box) { box.hidden = select.value === "UZS"; });
       document.querySelectorAll("[data-currency-code]").forEach(function (label) { label.textContent = select.value; });
     }
+    // An invoice in a foreign currency is an import: no VAT on it (the VAT is paid at customs, a landed cost
+    // apart). Changing the currency sets the lines' VAT rate, and the rate of lines added later.
+    function vatRates() {
+      var rate = select.value && select.value !== "UZS" ? "0" : "12";
+      document.querySelectorAll('select[data-line-role="vat-rate"]').forEach(function (rateSelect) {
+        if (rateSelect.value === rate) return;
+        rateSelect.value = rate;
+        rateSelect.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      document.querySelectorAll("template").forEach(function (template) {
+        template.content.querySelectorAll('select[data-line-role="vat-rate"] option').forEach(function (option) {
+          if (option.value === rate) option.setAttribute("selected", ""); else option.removeAttribute("selected");
+        });
+      });
+    }
     select.addEventListener("change", show);
+    select.addEventListener("change", vatRates);
     show();
   });
 
@@ -70,13 +86,65 @@
       ? sum.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       : "—";
   }
+  function sumOf(body, role, selector) {
+    var cell = document.querySelector("[" + selector + '="' + body.dataset.lines + '"]');
+    if (!cell) return;
+    var sum = 0, any = false;
+    body.querySelectorAll("tr:not([hidden])").forEach(function (row) {
+      var value = readNumber(row.querySelector('[data-line-role="' + role + '"]'));
+      if (value > 0) { sum += value; any = true; }
+    });
+    cell.textContent = any ? sum.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—";
+  }
+  // A receipt line as on the invoice and in 1C: quantity × price without VAT = amount without VAT; with the
+  // VAT % on it, the VAT and the total with VAT. Typing the total instead works the others back from it.
+  function vatLine(row, role) {
+    var field = function (name) { return row.querySelector('[data-line-role="' + name + '"]'); };
+    var q = readNumber(field("quantity")), p = readNumber(field("price")), n = readNumber(field("net"));
+    var a = readNumber(field("amount")), r = readNumber(field("vat-rate")) || 0;
+    if (role === "amount") {
+      if (!(a >= 0)) return;
+      n = a * 100 / (100 + r);
+      setNumber(field("net"), n, 2);
+      if (q > 0) setNumber(field("price"), n / q, 4);
+    } else {
+      if (role === "net") {
+        if (q > 0 && n >= 0) setNumber(field("price"), n / q, 4);
+      } else if ((role === "quantity" || role === "price") && q > 0 && p >= 0 && field("price").value !== "") {
+        n = q * p;
+        setNumber(field("net"), n, 2);
+      } else if (role === "quantity" && q > 0 && n > 0) {
+        setNumber(field("price"), n / q, 4);
+      }
+      if (!(n >= 0)) return;
+      a = n * (100 + r) / 100;
+      setNumber(field("amount"), a, 2);
+    }
+    setNumber(field("vat"), Math.round(a * r / (100 + r) * 100) / 100, 2);
+  }
   var settingLine = false;
+  document.addEventListener("input", vatInput);
+  document.addEventListener("change", vatInput);
+  function vatInput(event) {
+    var role = event.target.dataset && event.target.dataset.lineRole;
+    if (!role || settingLine) return;
+    var row = event.target.closest("tr");
+    var body = event.target.closest("[data-lines]");
+    if (!row || !body || !row.querySelector('[data-line-role="vat-rate"]')) return;
+    if (event.type === "change" && role !== "vat-rate") return;
+    settingLine = true;
+    vatLine(row, role);
+    settingLine = false;
+    lineTotal(body);
+    sumOf(body, "net", "data-lines-net");
+    sumOf(body, "vat", "data-lines-vat");
+  }
   document.addEventListener("input", function (event) {
     var role = event.target.dataset && event.target.dataset.lineRole;
     if (!role || settingLine) return;
     var row = event.target.closest("tr");
     var body = event.target.closest("[data-lines]");
-    if (!row || !body) return;
+    if (!row || !body || row.querySelector('[data-line-role="vat-rate"]')) return;
     var quantity = row.querySelector('[data-line-role="quantity"]');
     var price = row.querySelector('[data-line-role="price"]');
     var amount = row.querySelector('[data-line-role="amount"]');
@@ -92,12 +160,20 @@
     settingLine = false;
     lineTotal(body);
   });
-  document.querySelectorAll("[data-lines]").forEach(lineTotal);
+  document.querySelectorAll("[data-lines]").forEach(function (body) {
+    lineTotal(body);
+    sumOf(body, "net", "data-lines-net");
+    sumOf(body, "vat", "data-lines-vat");
+  });
   // A removed line leaves the total.
   document.addEventListener("click", function (event) {
     if (event.target.closest && event.target.closest("[data-remove-line]")) {
       var body = event.target.closest("[data-lines]");
-      if (body) setTimeout(function () { lineTotal(body); }, 0);
+      if (body) setTimeout(function () {
+        lineTotal(body);
+        sumOf(body, "net", "data-lines-net");
+        sumOf(body, "vat", "data-lines-vat");
+      }, 0);
     }
   });
 
@@ -283,5 +359,36 @@
         recalc();
       });
     }
+  }
+
+  // The production calculation's services: quantity = finished units × norm, at the chosen contractor's tariff
+  // (calc-service-prices: {contractor: {service: UZS per unit without VAT}}).
+  var serviceCard = document.querySelector("[data-calc-services]");
+  if (serviceCard) {
+    var prices = JSON.parse(document.getElementById("calc-service-prices").textContent || "{}");
+    var units = document.getElementById("id_quantity");
+    var contractor = document.getElementById("id_contractor");
+    var note = serviceCard.querySelector("[data-service-note]");
+    var format = function (value, digits) {
+      return value.toLocaleString("ru-RU", { maximumFractionDigits: digits });
+    };
+    var showServices = function () {
+      var made = Number(units && units.value) || 0;
+      var own = (contractor && prices[contractor.value]) || {};
+      var missing = false;
+      serviceCard.querySelectorAll("[data-service]").forEach(function (row) {
+        var quantity = made * Number(row.dataset.norm);
+        var price = own[row.dataset.service];
+        if (price === undefined) missing = true;
+        row.querySelector('[data-service-out="quantity"]').textContent = made ? format(quantity, 3) : "—";
+        row.querySelector('[data-service-out="price"]').textContent = price === undefined ? "—" : format(price, 2);
+        row.querySelector('[data-service-out="total"]').textContent =
+          price === undefined || !made ? "—" : format(quantity * price, 0);
+      });
+      if (note) note.hidden = !missing;
+    };
+    if (units) units.addEventListener("input", showServices);
+    if (contractor) contractor.addEventListener("change", showServices);
+    showServices();
   }
 })();

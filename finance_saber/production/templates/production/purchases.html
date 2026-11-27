@@ -1,0 +1,105 @@
+{% extends "layouts/app.html" %}
+{% load i18n static %}
+{% comment %}
+  Bought goods (views.purchases, ProductPurchase): goods bought for resale (Saber Water) coming in. Each brings its
+  goods into stock at its price without VAT — their cost when sold — and is owed to its supplier in «Дт-Кт».
+  Top: what is in stock of each; left: the purchases; right: the form.
+{% endcomment %}
+
+{% block title %}{% translate "Bought goods" %}{% endblock %}
+
+{% block vendor_css %}
+  <link rel="stylesheet" href="{% static 'matdash/libs/select2/dist/css/select2.min.css' %}">
+{% endblock %}
+
+{% block page_header %}
+  {% translate "Production" as section %}
+  {% translate "Bought goods" as title %}
+  {% include "partials/_page_header.html" with section=section title=title %}
+{% endblock %}
+
+{% block content %}
+  <div class="row g-3 mb-3">
+    {% for product, stock in bought %}
+      <div class="col-6 col-lg-3"><div class="card h-100 mb-0"><div class="card-body p-3">
+        <div class="text-muted fs-2">{{ product.name }}</div>
+        <div class="fs-6 fw-semibold{% if stock < 0 %} text-danger{% endif %}">{{ stock|floatformat:"0g" }} <span class="fs-2 text-muted">{% translate "units" %}</span></div>
+        <div class="fs-2 text-muted">{% translate "in stock now" %}</div>
+      </div></div></div>
+    {% empty %}
+      <div class="col-12"><div class="alert alert-info mb-0">{% translate "No product is marked «bought for resale» yet: tick it on the product's page." %}</div></div>
+    {% endfor %}
+  </div>
+
+  <div class="row g-3">
+    <div class="col-xl-8">
+      <div class="card">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0 ledger-table">
+            <thead>
+              <tr>
+                <th>{% translate "Date" %}</th><th>{% translate "Supplier" %}</th><th>{% translate "Product" %}</th>
+                <th class="num">{% translate "Quantity" %}</th><th class="num">{% translate "Total with VAT" %}</th>
+                <th class="num">{% translate "Price without VAT" %}</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in items %}
+                <tr{% if item.is_cancelled %} class="text-muted text-decoration-line-through"{% endif %}>
+                  <td class="text-nowrap">{{ item.date|date:"d.m.Y" }}</td>
+                  <td>{{ item.supplier.name }}{% if item.number %}<div class="fs-1 text-muted">№ {{ item.number }}</div>{% endif %}</td>
+                  <td>{{ item.product.name }}</td>
+                  <td class="num">{{ item.quantity|floatformat:"0g" }}</td>
+                  <td class="num">{{ item.amount|floatformat:"2g" }}</td>
+                  <td class="num">{{ item.net|floatformat:"2g" }}<div class="fs-1 text-muted">{% translate "per unit" %} {{ item.unit_net|floatformat:"2g" }}</div></td>
+                  <td class="text-end text-nowrap">
+                    {% if can_edit %}
+                      {% if not item.is_cancelled %}<a href="?edit={{ item.pk }}" class="btn btn-sm bg-secondary-subtle text-secondary" aria-label="{% translate "Edit" %}"><iconify-icon icon="solar:pen-2-line-duotone"></iconify-icon></a>{% endif %}
+                      <form method="post" action="{% url 'production:purchase_cancel' item.pk %}" class="d-inline">
+                        {% csrf_token %}
+                        {% if item.is_cancelled %}
+                          <button type="submit" class="btn btn-sm bg-success-subtle text-success">{% translate "Restore" %}</button>
+                        {% else %}
+                          <button type="submit" class="btn btn-sm bg-danger-subtle text-danger" data-confirm="{% translate "Cancel this purchase? Its goods leave stock; it stays in the list." %}" aria-label="{% translate "Cancel" %}"><iconify-icon icon="solar:close-circle-line-duotone"></iconify-icon></button>
+                        {% endif %}
+                      </form>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="7" class="text-muted text-center py-4">{% translate "No purchases yet." %}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-4">
+      {% if can_edit %}
+        <div class="card">
+          <div class="card-body p-4">
+            <h5 class="card-title mb-3">{% if editing %}{% translate "Edit the purchase" %}{% else %}{% translate "New purchase" %}{% endif %}</h5>
+            <form method="post" novalidate class="form-compact">
+              {% csrf_token %}
+              {% include "forms/_fields.html" %}
+              <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+                {% if editing %}<a href="{% url 'production:purchases' %}" class="btn bg-danger-subtle text-danger">{% translate "Cancel" %}</a>{% endif %}
+              </div>
+            </form>
+          </div>
+        </div>
+      {% endif %}
+      <div class="card bg-info-subtle shadow-none">
+        <div class="card-body p-4 fs-3">
+          <p>{% translate "Goods bought from a supplier and sold on have no recipe: they come into stock by their purchases, at the price without VAT, in USD at the day's rate. That is their cost in «Остатки в USD» and «Продажа»." %}</p>
+          <p class="mb-0">{% translate "In «Дт-Кт» the supplier is credited the amount without VAT as warehouse and the VAT as VAT offset." %}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  {% include "production/_select2_scripts.html" %}
+{% endblock %}

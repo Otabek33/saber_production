@@ -217,7 +217,7 @@ OPERATIONS_LIMIT = 12  # per section (money in / out / transfers); the rest is s
 
 
 def in_currency(value, currency) -> str:
-    return f"{money(value)} USD" if currency == "USD" else money(value)
+    return money(value) if currency == "UZS" else f"{money(value)} {currency}"
 
 
 def totals_text(operations, sign="") -> str:

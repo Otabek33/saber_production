@@ -1,0 +1,25 @@
+{% load i18n cashbook %}
+{% comment %}One line of the balance sheet (balance_sheet.Item): a heading, a line or a total; typed lines take an input when editing.{% endcomment %}
+{% if item.heading %}
+  <tr><td></td><td colspan="6" class="fw-semibold text-primary pt-3">{{ item.label }}</td></tr>
+{% else %}
+  <tr class="{% if item.total %}fw-semibold ledger-opening{% endif %}{% if item.code == '430' or item.code == '750' %} fw-bold{% endif %}" title="{{ item.where }}">
+    <td class="text-muted">{{ item.code }}</td>
+    <td>{{ item.label }}{% if item.typed and not item.total %} <span class="badge bg-secondary-subtle text-secondary fw-normal fs-1">{% translate "typed" %}</span>{% endif %}{% if item.register %} <span class="badge bg-info-subtle text-info fw-normal fs-1">«ОС»</span>{% endif %}</td>
+    <td class="num text-muted">{{ item.start|floatformat:"2g" }}</td>
+    <td class="num">
+      {% if editing and item.typed %}
+        <input type="text" inputmode="decimal" name="input-{{ item.code }}" value="{% with value=typed_here|get:item.code %}{% if value is not None %}{{ value|floatformat:'-2' }}{% endif %}{% endwith %}" placeholder="{{ item.end|floatformat:'-2' }}" class="form-control form-control-sm text-end" style="max-width: 150px; margin-left: auto" data-number="2" aria-label="{{ item.code }} {{ item.label }}">
+      {% elif item.url and not item.typed %}
+        <a href="{{ item.url }}" title="{{ item.where }}">{{ item.end|floatformat:"2g" }}</a>
+      {% else %}
+        {{ item.end|floatformat:"2g" }}
+      {% endif %}
+    </td>
+    <td class="num {% if item.change < 0 %}text-danger{% elif item.change > 0 %}text-success{% endif %}">{% if item.change %}{{ item.change|floatformat:"2g" }}{% endif %}</td>
+    {% if sheet.has_workbook %}
+      <td class="num text-muted">{% if item.workbook_end is not None %}{{ item.workbook_end|floatformat:"2g" }}{% endif %}</td>
+      <td class="num">{% if item.difference %}<span class="badge {% if item.total %}bg-secondary-subtle text-secondary{% else %}bg-warning-subtle text-warning{% endif %}">{{ item.difference|floatformat:"2g" }}</span>{% elif item.workbook_end is not None %}<span class="text-success">✓</span>{% endif %}</td>
+    {% endif %}
+  </tr>
+{% endif %}

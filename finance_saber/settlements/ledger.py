@@ -95,6 +95,8 @@ class Rates:
 def in_uzs(operation: Operation, rates: Rates) -> Decimal | None:
     if ACCOUNT_CURRENCY[operation.account] == "UZS":
         return operation.amount
+    if ACCOUNT_CURRENCY[operation.account] == "RUB":  # its rate is UZS per RUB
+        return (operation.amount * operation.rate).quantize(Decimal("0.01")) if operation.rate else None
     rate = operation.rate or rates.on(operation.date)
     return (operation.amount * rate).quantize(Decimal("0.01")) if rate else None
 

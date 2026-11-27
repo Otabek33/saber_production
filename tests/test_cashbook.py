@@ -9,7 +9,7 @@ from django.urls import reverse
 
 from finance_saber.cashbook.forms import MoneyField
 from finance_saber.cashbook.ledger import balances, build_ledger
-from finance_saber.cashbook.models import Account, Article, CashDesk, Category, Kind, Operation
+from finance_saber.cashbook.models import BANK_SUB_ACCOUNTS, Account, Article, CashDesk, Category, Kind, Operation
 
 D = Decimal
 DAY = datetime.date(2026, 10, 20)
@@ -118,6 +118,7 @@ def test_balances_follow_income_expense_transfer_and_exchange(desk, sale, salary
         Account.CASH_USD: D("100"),
         Account.CARD: D("2000000"),
         Account.BANK: 0,
+        **dict.fromkeys(BANK_SUB_ACCOUNTS, 0),
     }
 
 

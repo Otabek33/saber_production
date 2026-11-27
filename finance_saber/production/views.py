@@ -7,7 +7,7 @@ from django.contrib.messages.views import SuccessMessageMixin
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Prefetch, ProtectedError, Q, Sum
+from django.db.models import Case, Prefetch, ProtectedError, Q, Sum, When
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
@@ -23,10 +23,25 @@ from finance_saber.cashbook.models import Company
 from finance_saber.core import dashboard
 from finance_saber.core.permissions import PermissionMixin, permission
 
-from . import capacity, costing, expiry, importer, periods, recipe_excel, services, shipment_import, traceability
+from . import (
+    capacity,
+    costing,
+    expiry,
+    import_sheet,
+    importer,
+    landed,
+    local_receipts,
+    periods,
+    recipe_excel,
+    services,
+    shipment_import,
+    traceability,
+)
+from . import forms as forms_module
 from . import overview as production_overview
 from .forms import (
     MAX_WORKBOOK_SIZE,
+    QUANTITY_BASED,
     BatchCorrectionForm,
     BatchCorrectionFormSet,
     CalculationForm,
@@ -34,6 +49,9 @@ from .forms import (
     DailyProductionForm,
     DayForm,
     ImportForm,
+    ImportSheetUploadForm,
+    LandedHeaderForm,
+    LocalReceiptsUploadForm,
     MaterialAnalysisForm,
     MaterialForm,
     MaterialReceiptForm,
@@ -49,8 +67,11 @@ from .forms import (
     StockCountForm,
 )
 from .models import (
+    LandedCost,
+    LandedRule,
     Material,
     MaterialMove,
+    MaterialOrderLine,
     MaterialReceipt,
     MaterialReceiptLine,
     Product,
@@ -83,10 +104,15 @@ def daily(request):
     posts straight away when nothing runs short. Only posted production moves stock.
     """
     date = selected_date(request)
-    products = Product.objects.filter(is_active=True).prefetch_related("recipe")
+    products = Product.objects.filter(is_active=True, is_bought=False).prefetch_related("recipe")  # bought: purchased
     runs = ProductionRun.objects.filter(date=date).not_cancelled()
     initial = {run.product_id: run.quantity for run in runs}
-    form = DailyProductionForm(request.POST or None, products=products, initial_quantities=initial)
+    # Who bottles each product: as saved for the day, else whoever bottled its latest batch.
+    from .tariffs import last_contractors
+
+    contractors = last_contractors() | {run.product_id: run.contractor_id for run in runs if run.contractor_id}
+    form = DailyProductionForm(request.POST or None, products=products, initial_quantities=initial,
+                               initial_contractors=contractors)  # fmt: skip
     can_edit = request.user.has_perms(("production.add_productionrun", "production.change_productionrun"))
     if not can_edit:  # read-only: the day's figures are shown, not offered for editing
         for field in form.fields.values():
@@ -98,7 +124,8 @@ def daily(request):
         post = "draft" not in request.POST
         needs = services.material_needs(quantities, date=date)
         if not post or not any(need.is_short for need in needs) or "confirm" in request.POST:
-            changed = services.save_day(date, quantities, user=request.user, post=post)
+            changed = services.save_day(date, quantities, user=request.user, post=post,
+                                        contractors=form.contractors())  # fmt: skip
             message = (
                 _("Production for %(date)s posted: stock updated (%(count)s products changed).")
                 if post
@@ -122,6 +149,7 @@ def daily(request):
         product.batch = (run, traceability.batch_code(run)) if run and run.is_posted else None
         if run is not None and run.is_posted:  # produced: corrected on its batch page, not here
             form.fields[form.field_name(product)].disabled = True
+            form.fields[form.contractor_name(product)].disabled = True
     return render(
         request,
         "production/daily.html",
@@ -131,7 +159,7 @@ def daily(request):
             "day_form": DayForm(initial={"date": date}),
             "form": form,
             # (product, quantity field, how many units the stock allows)
-            "rows": [(product, field, possible[product.pk]) for product, field in form.rows()],
+            "rows": [(product, field, contractor, possible[product.pk]) for product, field, contractor in form.rows()],
             "needs": needs,
             "shortage": any(need.is_short for need in needs),
             "total": total,
@@ -163,10 +191,14 @@ def calculation(request, date, product_pk):
     run = ProductionRun.objects.filter(date=day, product=product).first()
     saved = run is not None and not run.is_cancelled
     lines = services.recipe_lines(product, run)
+    from .tariffs import last_contractors
+
     form = CalculationForm(
         request.POST or None,
-        initial={"quantity": run.quantity if saved else None, "batch_quantity": run.batch_quantity if saved else None},
-    )
+        initial={"quantity": run.quantity if saved else None, "batch_quantity": run.batch_quantity if saved else None,
+                 "contractor": (run.contractor_id if saved and run.contractor_id
+                                else last_contractors().get(product.pk))},
+    )  # fmt: skip
     formset = CalculationLineFormSet(
         request.POST or None,
         prefix="lines",
@@ -187,17 +219,24 @@ def calculation(request, date, product_pk):
     if request.method == "POST" and posted:
         messages.error(request, _("This production is posted: correct it on its batch page («Исправить расход»)."))
         return redirect("production:batch", pk=run.pk)
+    from .tariffs import prices_on, product_services
+
+    service_lines = product_services(product, run if saved else None)
     if request.method == "POST" and form.is_valid() and formset.is_valid():
         post = "draft" not in request.POST
+        # The product's services (Production › Services) go with the materials, at their own norm, no loss.
+        bought = [services.CalculationLine(material=line.material, quantity_per_unit=line.quantity_per_unit,
+                                           allowed_loss=Decimal(0)) for line in service_lines]  # fmt: skip
         run, recipe_updated = services.save_calculation(
             day,
             product,
             form.cleaned_data["quantity"],
             form.cleaned_data["batch_quantity"],
-            formset.lines(),
+            formset.lines() + bought,
             user=request.user,
             update_recipe=can_change_recipe,
             post=post,
+            contractor=form.cleaned_data.get("contractor"),
         )
         message = (
             _("Production posted: %(quantity)s units of %(product)s on %(date)s; stock updated.")
@@ -218,6 +257,8 @@ def calculation(request, date, product_pk):
         return redirect("production:calculation", date=day.isoformat(), product_pk=product.pk)
 
     materials = Material.objects.all()
+    from finance_saber.reporting.expenses import Rates
+
     return render(
         request,
         "production/calculation.html",
@@ -232,6 +273,8 @@ def calculation(request, date, product_pk):
             "can_change_recipe": can_change_recipe,
             # For the live calculation: each material's kind and unit.
             "materials": {m.pk: {"kind": m.kind, "unit": m.unit} for m in materials},
+            "service_lines": service_lines,
+            "service_prices": prices_on(day, Rates().on(day)),
         },
     )
 
@@ -321,7 +364,9 @@ class MaterialStockView(StockListView):
     permission_required = "production.view_material"
 
     def get_queryset(self):
-        return super().get_queryset().order_by("-kind", "name")  # raw materials, then packaging
+        # Raw materials, then packaging. Services (bottling, marking) are no stock: Production › Services.
+        order = Case(When(kind=Material.Kind.RAW, then=0), default=1)
+        return super().get_queryset().goods().order_by(order, "name")
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -341,7 +386,9 @@ class MaterialStockView(StockListView):
                 "received": totals.get(MaterialMove.Kind.RECEIPT, 0),
                 "used": -(totals.get(MaterialMove.Kind.CONSUMPTION) or 0),
                 "transit": transit.get(material.pk),
-                "low": amount < 0 or (material.min_stock and amount < material.min_stock),
+                # A service is no stock: done before its act arrives is normal, never "low".
+                "low": material.kind != Material.Kind.SERVICE
+                and (amount < 0 or bool(material.min_stock and amount < material.min_stock)),
                 "value": value.by_material.get(material.pk) if value else None,
                 "explain": value.explain(material.pk) if value else [],
                 "unpriced": bool(value) and amount > 0 and value.by_material.get(material.pk) is None,
@@ -495,6 +542,23 @@ def material_receipt(request):
     return render(request, "production/receipt_form.html", {"form": form, "lines": lines, "units": units})
 
 
+@permission(view="production.view_materialreceipt", change="production.add_materialreceipt")
+def receipts_import(request):
+    """Load the month's local receipts from the journal kept from 1C («БАЛАНС» › «Местный»), with VAT and rate."""
+    form = LocalReceiptsUploadForm(request.POST or None, request.FILES or None)
+    result = None
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        try:
+            result = local_receipts.load(data["file"], month=data["month"], user=request.user, dry_run=data["dry_run"])
+        except HandbookError as error:
+            form.add_error("file", str(error))
+        else:
+            if result.saved:
+                messages.success(request, _("Receipts loaded: %(count)s new.") % {"count": len(result.created)})
+    return render(request, "production/receipts_import.html", {"form": form, "result": result})
+
+
 def filter_receipts(params):
     """The receipts journal's filters (supplier, material, dates, number, status), shared with its Excel file."""
     receipts = MaterialReceipt.objects.select_related("supplier", "created_by")
@@ -576,7 +640,183 @@ def receipt(request, pk):
     uses = traceability.lot_uses(document) if not document.is_cancelled else []
     for use in uses:
         use.batches = [(run, traceability.batch_code(run), quantity) for run, quantity in use.batches]
-    return render(request, "production/receipt_detail.html", {"receipt": document, "uses": uses})
+    months = [document.date] if document.in_foreign_currency and not document.is_cancelled else []
+    rule_costs = [cost for cost in landed.rule_costs(months) if document in cost.receipts]
+    costs = [*rule_costs, *document.landed_costs.select_related("company").order_by("date", "pk")]
+    allocation = landed.allocate(document.landed_costs.all(), months=months) if costs else None
+    extras = {line.pk: allocation.extra(line.pk) for line in document.lines.all()} if allocation else {}
+    for line in document.lines.all():
+        line.extra = extras.get(line.pk, 0)
+        line.landed_total = line.amount + line.extra
+        line.landed_price = line.landed_total / line.quantity if line.quantity else None
+    return render(request, "production/receipt_detail.html", {
+        "receipt": document, "uses": uses, "costs": costs, "extras_total": sum(extras.values(), Decimal(0)),
+    })  # fmt: skip
+
+
+# --- Landed costs of imports (landed.py) ---------------------------------------------------------------------
+
+
+def _landed_data(receipts) -> dict:
+    """What the page's live preview needs: each receipt's lines (value and USD) and the USD rates by day."""
+    from finance_saber.cashbook.models import ExchangeRate
+
+    rates = landed.Rates()
+    lines = MaterialReceiptLine.objects.filter(receipt__in=receipts).select_related("receipt", "material")
+    data = {"receipts": {}, "rates": [[f"{day:%Y-%m-%d}", float(rate)] for day, rate in
+                                      ExchangeRate.objects.order_by("date").values_list("date", "rate")],
+            "kinds": dict(LandedCost.Kind.choices), "byQuantity": sorted(QUANTITY_BASED),
+            "vat": LandedCost.Kind.IMPORT_VAT}  # fmt: skip
+    for line in lines:
+        usd = landed.line_usd(line, rates)
+        data["receipts"].setdefault(str(line.receipt_id), []).append({
+            "material": line.material.name, "unit": line.material.unit, "quantity": float(line.quantity),
+            "value": float(line.amount), "usd": float(usd) if usd is not None else None,
+        })  # fmt: skip
+    return data
+
+
+@permission(view="production.view_materialreceipt", change="production.add_materialreceipt")
+def landed_cost(request, pk=None):
+    """Costs of bringing imported materials in, typed at once for the deliveries they belong to (or one, edited).
+
+    The receipts are chosen once; each cost row (transport, ГТД fee, broker…) is shared out among their lines, by
+    value or by quantity. The page shows, as it is typed, what each material gets and what one unit comes to.
+    """
+    cost = get_object_or_404(LandedCost.objects.prefetch_related("receipts"), pk=pk) if pk else None
+    chosen = list(cost.receipts.values_list("pk", flat=True)) if cost else []
+    if not cost and request.GET.get("receipt", "").isdigit():
+        chosen = [int(request.GET["receipt"])]
+    if cost:
+        header_initial = {"date": cost.date, "rate": cost.rate, "gtd_number": cost.gtd_number,
+                          "gtd_date": cost.gtd_date, "receipts": chosen}  # fmt: skip
+        rows_initial = [{"kind": cost.kind, "amount": cost.amount, "currency": cost.currency, "basis": cost.basis,
+                         "company": cost.company_id, "note": cost.note}]  # fmt: skip
+    else:
+        header_initial, rows_initial = {"receipts": chosen}, []
+    header = LandedHeaderForm(request.POST or None, initial=header_initial, chosen=chosen, prefix="head")
+    Rows = forms_module.landed_rows(0 if cost else 6)
+    rows = Rows(
+        request.POST or None,
+        initial=rows_initial,
+        prefix="rows",
+        form_kwargs={"automatic": forms_module.automatic_kinds()},
+    )
+    if request.method == "POST" and header.is_valid() and rows.is_valid():
+        common = header.cleaned_data
+        filled = [form.cleaned_data for form in rows.forms if form.cleaned_data.get("kind")]
+        with transaction.atomic():
+            saved = []
+            for index, row in enumerate(filled):
+                item = cost if cost and index == 0 else LandedCost(created_by=request.user)
+                item.date, item.gtd_number, item.gtd_date = common["date"], common["gtd_number"], common["gtd_date"]
+                item.kind, item.amount, item.currency = row["kind"], row["amount"], row["currency"]
+                item.rate = common["rate"] if row["currency"] == "USD" else None
+                item.basis, item.company, item.note = row["basis"], row["company"], row["note"]
+                item.save()
+                item.receipts.set(common["receipts"])
+                saved.append(item)
+        messages.success(request, _("Saved: %(count)s costs.") % {"count": len(saved)})
+        back = request.GET.get("next", "")
+        if back.startswith("/") and not back.startswith("//"):
+            return redirect(back)
+        if len(common["receipts"]) == 1:
+            return redirect("production:receipt", pk=common["receipts"][0].pk)
+        return redirect(f"{reverse('production:landed')}?month={common['date']:%Y-%m}")
+    receipts = list(header.fields["receipts"].queryset)
+    lines = {}
+    for line in MaterialReceiptLine.objects.filter(receipt__in=receipts).select_related("material"):
+        lines.setdefault(line.receipt_id, []).append(line)
+    with_costs = set(LandedCost.receipts.through.objects.values_list("materialreceipt_id", flat=True))
+    by_pk = {receipt.pk: receipt for receipt in receipts}
+    picks = []
+    suppliers = {}  # pk: [name, imports?]
+    for choice in header["receipts"]:
+        receipt = by_pk[int(str(choice.data["value"]))]
+        receipt_lines = lines.get(receipt.pk, [])
+        foreign = receipt.in_foreign_currency
+        total = sum((line.currency_amount if foreign else line.amount for line in receipt_lines), Decimal(0))
+        picks.append({"choice": choice, "receipt": receipt, "lines": receipt_lines, "total": total,
+                      "currency": receipt.currency if foreign else "UZS"})  # fmt: skip
+        entry = suppliers.setdefault(receipt.supplier_id, [receipt.supplier.name, False])
+        entry[1] = entry[1] or foreign or receipt.pk in with_costs
+    # Import suppliers (an invoice in a foreign currency, or costs already) first; the local ones after.
+    by_name = sorted(suppliers.items(), key=lambda item: item[1][0].lower())
+    import_suppliers = [(pk, name) for pk, (name, imports) in by_name if imports]
+    local_suppliers = [(pk, name) for pk, (name, imports) in by_name if not imports]
+    picked = [by_pk[pk].supplier_id for pk in chosen if pk in by_pk]
+    if request.method == "POST":
+        picked = [receipt.supplier_id for receipt in by_pk.values() if str(receipt.pk) in request.POST.getlist(
+            "head-receipts")] or picked  # fmt: skip
+    current_supplier = picked[0] if picked else (import_suppliers[0][0] if import_suppliers else "")
+    return render(request, "production/landed_cost.html", {
+        "header": header, "rows": rows, "cost": cost, "picks": picks, "current_supplier": current_supplier,
+        "rules": LandedRule.objects.filter(is_active=True).select_related("line"),
+        "import_suppliers": import_suppliers, "local_suppliers": local_suppliers,
+        "companies": Company.objects.filter(is_own=False).order_by("name").values_list("pk", "name"),
+        "landed_data": _landed_data(receipts),
+    })  # fmt: skip
+
+
+@require_POST
+@permission(view="production.view_materialreceipt", change="production.add_materialreceipt")
+def landed_cost_delete(request, pk):
+    cost = get_object_or_404(LandedCost, pk=pk)
+    receipt = cost.receipts.first()
+    cost.delete()
+    messages.success(request, _("Deleted."))
+    return redirect("production:receipt", pk=receipt.pk) if receipt else redirect("production:landed")
+
+
+@permission(view="production.view_materialreceipt", change="production.add_materialreceipt")
+def landed_import(request):
+    """Load a month of imports from the «Импорт» sheet: receipts in USD, landed costs and the ГТД."""
+    form = ImportSheetUploadForm(request.POST or None, request.FILES or None,
+                                 initial={"month": request.GET.get("month") or None})  # fmt: skip
+    result = rows = None
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        try:
+            result = import_sheet.load(data["file"], data["month"], request.user, data["dry_run"])
+        except HandbookError as error:
+            form.add_error("file", str(error))
+        else:
+            if result.saved:
+                messages.success(request, _("Imports loaded: %(count)s receipts.") % {"count": len(result.receipts)})
+                # Each loaded material beside what the sheet says one unit came to («С/С»).
+                sheet_unit = {line.material.pk: line.sheet_unit for line in result.lines if line.material}
+                imported = {receipt.pk for receipt in result.receipts}
+                rows = [(row, sheet_unit.get(row.line.material_id)) for row in landed.report(result.month).rows
+                        if row.line.receipt_id in imported]  # fmt: skip
+    return render(request, "production/landed_import.html", {"form": form, "result": result, "rows": rows})
+
+
+@permission(view="production.view_materialreceipt")
+def landed_report(request):
+    """«Себестоимость импорта»: each imported delivery of the month, its invoice and its part of every cost, and
+    what one unit came to — as the «Импорт» sheet."""
+    month = parse_date((request.GET.get("month") or "") + "-01") or timezone.localdate().replace(day=1)
+    supplier = int(request.GET["supplier"]) if request.GET.get("supplier", "").isdigit() else None
+    found = landed.report(month, supplier, request.GET.get("gtd", "").strip())
+    if request.GET.get("export") == "xlsx":
+        kinds = dict(LandedCost.Kind.choices)
+        headers = [_("Date"), _("Receipt"), _("Supplier"), _("Material"), _("Unit"), _("Quantity"),
+                   _("Invoice price, USD"), _("Invoice, USD"), *[kinds[kind] for kind in found.kinds],
+                   _("Total, USD"), _("Per unit, USD"), _("Total, UZS"), _("Per unit, UZS")]  # fmt: skip
+        rows = [[row.line.receipt.date, row.line.receipt.number, row.line.receipt.supplier.name, row.line.material.name,
+                 row.line.material.unit, row.line.quantity, row.invoice_price_usd, row.invoice_usd,
+                 *[row.costs_usd.get(kind, 0) for kind in found.kinds], row.total_usd, row.unit_usd, row.total_uzs,
+                 row.unit_uzs] for row in found.rows]  # fmt: skip
+        money = tuple(range(6, len(headers)))
+        sheet = exports.Sheet(str(_("Landed cost of imports")), [str(header) for header in headers], rows, money)
+        return exports.xlsx_response(exports.dated_filename(_("Landed cost of imports")), [sheet])
+    previous = (month - datetime.timedelta(days=1)).replace(day=1)
+    following = (month + datetime.timedelta(days=32)).replace(day=1)
+    suppliers = Company.objects.filter(material_receipts__isnull=False).distinct().order_by("name")
+    return render(request, "production/landed_report.html", {
+        "report": found, "month": month, "previous_month": previous, "next_month": following,
+        "suppliers": suppliers, "kind_labels": dict(LandedCost.Kind.choices),
+    })  # fmt: skip
 
 
 # --- Batch traceability: which deliveries went into which batch (see traceability.py) ---------
@@ -995,20 +1235,25 @@ def shipments_import_review(request):
                 messages.success(request, _("Names matched; the next report will be matched by itself."))
             return redirect("production:shipments_import_review")
         if "load" in request.POST and matching.complete:
-            the_plan = shipment_import.load(shipment_import.plan(rows, matching), user=request.user)
+            cancel_gone = "cancel_gone" in request.POST
+            the_plan = shipment_import.plan(rows, matching, data.get("title"))
+            shipment_import.load(the_plan, user=request.user, cancel_gone=cancel_gone)
             del request.session[IMPORT_SESSION_KEY]
             messages.success(
                 request,
                 _("Report loaded: %(new)s new documents, %(changed)s updated, %(same)s unchanged.")
                 % {"new": the_plan.count("new"), "changed": the_plan.count("changed"), "same": the_plan.count("same")},
             )
+            if cancel_gone and the_plan.gone:
+                messages.info(request, _("%(count)s documents SmartUp no longer has were cancelled.") % {
+                    "count": len(the_plan.gone)})  # fmt: skip
             dates = [document.date for document in the_plan.documents]
             query = f"?from={min(dates).isoformat()}&to={max(dates).isoformat()}" if dates else ""
             return redirect(reverse("production:shipments") + query)
 
     context = {"step": "review", "data": data, "matching": matching, "rows": len(rows)}
     if matching.complete:
-        the_plan = shipment_import.plan(rows, matching)
+        the_plan = shipment_import.plan(rows, matching, data.get("title"))
         stock, change = product_stock(), the_plan.stock_change()
         products = Product.objects.in_bulk(change)
         shipped = [document for document in the_plan.documents if not document.is_return]
@@ -1016,7 +1261,8 @@ def shipments_import_review(request):
         context |= {
             "plan": the_plan,
             "documents": the_plan.documents,
-            "counts": {status: the_plan.count(status) for status in ("new", "changed", "same", "cancelled")},
+            "counts": {status: the_plan.count(status) for status in ("new", "changed", "same", "cancelled")}
+            | {"gone": len(the_plan.gone)},
             "totals": {
                 "shipped_units": sum(document.quantity for document in shipped),
                 "shipped_amount": sum((document.amount for document in shipped), Decimal(0)),
@@ -1112,12 +1358,22 @@ def product_opening(request):
             field.disabled = True
     if request.method == "POST" and form.is_valid():
         changed = services.set_product_openings(form.cleaned_data["date"], form.quantities(), user=request.user)
+        if request.user.has_perm("production.view_costs"):  # the cost column is shown only to them
+            for product, cost in form.costs().items():
+                if product.opening_cost != cost:
+                    product.opening_cost = cost
+                    product.save(update_fields=["opening_cost"])
         messages.success(request, _("Opening balance saved: %(count)s products changed.") % {"count": changed})
         return redirect("production:products")
     return render(
         request,
         "production/product_opening.html",
-        {"form": form, "can_edit": can_edit, "negative": sum(1 for value in books.values() if value < 0)},
+        {
+            "form": form,
+            "can_edit": can_edit,
+            "negative": sum(1 for value in books.values() if value < 0),
+            "show_cost": request.user.has_perm("production.view_costs"),
+        },
     )
 
 
@@ -1153,7 +1409,9 @@ def recipe_edit(request, pk):
     lines = Prefetch("recipe", queryset=product.recipe.select_related("material"))
     product = Product.objects.prefetch_related(lines).get(pk=pk)
     form = ProductForm(request.POST or None, instance=product)
-    formset = RecipeFormSet(request.POST or None, instance=product)
+    # Services (bottling, marking) are ticked per product in Production › Services, not typed here.
+    goods = product.recipe.exclude(material__kind=Material.Kind.SERVICE).select_related("material")
+    formset = RecipeFormSet(request.POST or None, instance=product, queryset=goods)
     can_edit = request.user.has_perms(RECIPE_EDIT_PERMISSIONS)
     if not can_edit:  # read-only: the norms are shown, not offered for editing
         for each in (form, *formset):
@@ -1177,6 +1435,7 @@ def recipe_edit(request, pk):
             "formset": formset,
             "can_edit": can_edit,
             "can_delete": request.user.has_perm("production.delete_product"),
+            "service_lines": product.recipe.filter(material__kind=Material.Kind.SERVICE).select_related("material"),
         },
     )
 
@@ -1368,6 +1627,18 @@ class MaterialUpdateView(PermissionMixin, SuccessMessageMixin, UpdateView):
     success_message = _("Saved.")
     extra_context = {"title": _("Edit material"), "cancel_url": success_url}
 
+    def get(self, request, *args, **kwargs):
+        material = self.get_object()
+        if material.kind == Material.Kind.SERVICE:  # kept in the services handbook, with its products
+            return redirect("production:service_edit", pk=material.pk)
+        return super().get(request, *args, **kwargs)
+
+    def get_success_url(self):
+        """Back where it was opened from (e.g. the stock report's list of materials without a price)."""
+        from finance_saber.cashbook.views import safe_next
+
+        return safe_next(self.request, self.request.GET.get("next"), str(self.success_url))
+
 
 class ProductCreateView(PermissionMixin, SuccessMessageMixin, CreateView):
     permission_required = "production.add_product"
@@ -1458,3 +1729,236 @@ def import_excel(request):
             else:
                 messages.info(request, _("Checked: nothing was saved. Untick “Only check” to import."))
     return render(request, "production/import.html", {"form": form, "report": report})
+
+
+def origin_guess() -> dict[int, str]:
+    """{material id: "import"} for materials that came in a foreign currency or on an order in one."""
+    receipts = MaterialReceiptLine.objects.filter(receipt__is_cancelled=False).exclude(receipt__currency="UZS")
+    orders = MaterialOrderLine.objects.exclude(order__currency="UZS")
+    imported = set(receipts.values_list("material_id", flat=True)) | set(orders.values_list("material_id", flat=True))
+    return dict.fromkeys(imported, Material.Origin.IMPORT)
+
+
+@permission(view="production.view_material", change="production.change_material")
+def material_origin(request):
+    """Imported or local, for every material at once (it is also on each material's own page)."""
+    materials = list(Material.objects.exclude(kind=Material.Kind.SERVICE).order_by("kind", "name"))
+    if request.method == "POST":
+        changed = 0
+        for material in materials:
+            value = request.POST.get(f"origin_{material.pk}", "")
+            if value in Material.Origin.values or value == "":
+                if material.origin != value:
+                    material.origin = value
+                    material.save(update_fields=["origin"])
+                    changed += 1
+        messages.success(request, _("Saved: %(count)s materials changed.") % {"count": changed})
+        from finance_saber.cashbook.views import safe_next
+
+        return redirect(safe_next(request, request.POST.get("next"), reverse("production:material_origin")))
+    guess = origin_guess()
+    rows = [{"material": material, "value": material.origin or guess.get(material.pk, Material.Origin.LOCAL),
+             "guessed": not material.origin} for material in materials]  # fmt: skip
+    return render(
+        request,
+        "production/material_origin.html",
+        {"rows": rows, "choices": Material.Origin.choices, "next": request.GET.get("next", ""),
+         "unset": sum(1 for row in rows if row["guessed"])},
+    )  # fmt: skip
+
+
+@permission(view="production.view_servicetariff", change="production.add_servicetariff")
+def service_tariffs(request):
+    """«Тарифы на услуги»: what each contractor charges per unit for bottling and marking, from a date — the finance
+    manager keeps them. A batch on «Выпуск за день» names who bottled it; its services cost that contractor's tariff
+    on its day, and the contractor is owed them in Settlements («Дт-Кт»). Also what this month's batches owe each."""
+    from finance_saber.reporting.expenses import Rates, month_span
+
+    from .models import ServiceTariff
+    from .tariffs import bills
+
+    editing = None
+    if request.GET.get("edit", "").isdigit():
+        editing = get_object_or_404(ServiceTariff, pk=request.GET["edit"])
+    if request.method == "POST" and editing and not request.user.has_perm("production.change_servicetariff"):
+        raise PermissionDenied
+    initial = {}
+    if not editing and request.GET.get("contractor", "").isdigit():
+        initial["contractor"] = int(request.GET["contractor"])
+    form = forms_module.ServiceTariffForm(request.POST or None, instance=editing, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        tariff = form.save(commit=False)
+        if not tariff.pk:
+            tariff.created_by = request.user
+        try:
+            tariff.save()
+        except IntegrityError:
+            form.add_error("valid_from", _("This contractor already has a price for the service from this date."))
+        else:
+            messages.success(request, _("Tariff saved."))
+            return redirect("production:service_tariffs")
+    today = timezone.localdate()
+    current = {}  # (service, contractor): the tariff in force today
+    for tariff in ServiceTariff.objects.filter(valid_from__lte=today).order_by("valid_from", "pk"):
+        current[(tariff.service_id, tariff.contractor_id)] = tariff.pk
+    groups = {}
+    for tariff in ServiceTariff.objects.select_related("service", "contractor").order_by(
+        "contractor__name", "service__name", "-valid_from"
+    ):
+        tariff.in_force = current.get((tariff.service_id, tariff.contractor_id)) == tariff.pk
+        tariff.ahead = tariff.valid_from > today
+        groups.setdefault(tariff.contractor, []).append(tariff)
+    month = today.replace(day=1)
+    owed = bills(*month_span(month), Rates())
+    contractors = [(company, rows, owed.get(company.pk)) for company, rows in groups.items()]
+    return render(request, "production/service_tariffs.html", {
+        "form": form, "editing": editing, "contractors": contractors, "month": month,
+        "can_edit": request.user.has_perm("production.add_servicetariff"),
+    })  # fmt: skip
+
+
+@require_POST
+@permission(view="production.view_servicetariff", change="production.delete_servicetariff")
+def service_tariff_delete(request, pk):
+    from .models import ServiceTariff
+
+    get_object_or_404(ServiceTariff, pk=pk).delete()
+    messages.success(request, _("Deleted."))
+    return redirect("production:service_tariffs")
+
+
+SERVICE_EDIT_PERMISSIONS = ("production.add_material", "production.change_material", "production.add_recipeline",
+                            "production.change_recipeline", "production.delete_recipeline")  # fmt: skip
+
+
+@permission(view="production.view_material")
+def service_list(request):
+    """«Услуги»: the work bought per can — bottling, marking — apart from raw materials: each with the products it is
+    done for and the contractors that have a price for it."""
+    from .models import RecipeLine, ServiceTariff
+
+    items = list(Material.objects.services().order_by("-is_active", "name"))
+    products = {}
+    for line in RecipeLine.objects.filter(material__in=items).select_related("product").order_by("product__name"):
+        products.setdefault(line.material_id, []).append(line)
+    tariffs = {}
+    for tariff in ServiceTariff.objects.filter(service__in=items).select_related("contractor"):
+        tariffs.setdefault(tariff.service_id, set()).add(tariff.contractor.name)
+    rows = [(item, products.get(item.pk, []), sorted(tariffs.get(item.pk, ()))) for item in items]
+    return render(request, "production/services.html", {
+        "rows": rows, "can_edit": request.user.has_perms(SERVICE_EDIT_PERMISSIONS),
+    })  # fmt: skip
+
+
+@permission(view="production.view_material", change=SERVICE_EDIT_PERMISSIONS)
+def service_form(request, pk=None):
+    """A service and the products it is done for (their recipes get it)."""
+    service = get_object_or_404(Material.objects.services(), pk=pk) if pk else None
+    form = forms_module.ServiceForm(request.POST or None, instance=service)
+    can_edit = request.user.has_perms(SERVICE_EDIT_PERMISSIONS)
+    if not can_edit:
+        for field in form.fields.values():
+            field.disabled = True
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            form.save()
+        messages.success(request, _("Service saved. Its products take it from the next production."))
+        return redirect("production:services")
+    return render(request, "production/service_form.html", {"form": form, "service": service, "can_edit": can_edit})
+
+
+@permission(view="production.view_transferprice", change="production.add_transferprice")
+def transfer_prices(request):
+    """«Трансфертные цены»: what a group distributor (OU7) is billed per unit of each product, from a date. Its
+    sales then count at these prices in «Продажа», margin and «Дт-Кт», not at SmartUp's amounts (revenue.py)."""
+    from .models import TransferPrice
+
+    editing = None
+    if request.GET.get("edit", "").isdigit():
+        editing = get_object_or_404(TransferPrice, pk=request.GET["edit"])
+    if request.method == "POST" and editing and not request.user.has_perm("production.change_transferprice"):
+        raise PermissionDenied
+    initial = {}
+    if not editing and request.GET.get("company", "").isdigit():
+        initial["company"] = int(request.GET["company"])
+    form = forms_module.TransferPriceForm(request.POST or None, instance=editing, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        price = form.save(commit=False)
+        if not price.pk:
+            price.created_by = request.user
+        try:
+            price.save()
+        except IntegrityError:
+            form.add_error("valid_from", _("This organisation already has a price for the product from this date."))
+        else:
+            messages.success(request, _("Price saved."))
+            return redirect("production:transfer_prices")
+    today = timezone.localdate()
+    current = {}
+    for price in TransferPrice.objects.filter(valid_from__lte=today).order_by("valid_from", "pk"):
+        current[(price.company_id, price.product_id)] = price.pk
+    groups = {}
+    for price in TransferPrice.objects.select_related("company", "product").order_by(
+        "company__name", "product__name", "-valid_from"
+    ):
+        price.in_force = current.get((price.company_id, price.product_id)) == price.pk
+        price.ahead = price.valid_from > today
+        groups.setdefault(price.company, []).append(price)
+    return render(request, "production/transfer_prices.html", {
+        "form": form, "editing": editing, "groups": list(groups.items()),
+        "can_edit": request.user.has_perm("production.add_transferprice"),
+    })  # fmt: skip
+
+
+@require_POST
+@permission(view="production.view_transferprice", change="production.delete_transferprice")
+def transfer_price_delete(request, pk):
+    from .models import TransferPrice
+
+    get_object_or_404(TransferPrice, pk=pk).delete()
+    messages.success(request, _("Deleted."))
+    return redirect("production:transfer_prices")
+
+
+@permission(view="production.view_productmove", change=("production.add_productmove", "production.change_productmove"))
+def purchases(request):
+    """«Покупные товары»: goods bought for resale (Saber Water) coming in — from whom, how many, for how much. Each
+    brings its goods into stock at its price without VAT (their cost when sold) and is owed to its supplier in
+    «Дт-Кт». A mistake is cancelled (kept, struck through), not deleted."""
+    from .models import ProductPurchase
+
+    editing = None
+    if request.GET.get("edit", "").isdigit():
+        editing = get_object_or_404(ProductPurchase, pk=request.GET["edit"], is_cancelled=False)
+    form = forms_module.ProductPurchaseForm(request.POST or None, instance=editing)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            purchase = form.save(commit=False)
+            if not purchase.pk:
+                purchase.created_by = request.user
+            purchase.save()
+            purchase.rebuild_moves()
+        messages.success(request, _("Purchase saved: the goods are in stock."))
+        return redirect("production:purchases")
+    items = ProductPurchase.objects.select_related("supplier", "product").order_by("-date", "-pk")
+    bought = Product.objects.filter(is_bought=True).order_by("name")
+    stock = product_stock()
+    return render(request, "production/purchases.html", {
+        "form": form, "editing": editing, "items": items[:200],
+        "bought": [(product, stock.get(product.pk, Decimal(0))) for product in bought],
+        "can_edit": request.user.has_perms(("production.add_productmove", "production.change_productmove")),
+    })  # fmt: skip
+
+
+@require_POST
+@permission(change="production.change_productmove")
+def purchase_cancel(request, pk):
+    from .models import ProductPurchase
+
+    purchase = get_object_or_404(ProductPurchase, pk=pk)
+    with transaction.atomic():
+        purchase.is_cancelled = not purchase.is_cancelled
+        purchase.save(update_fields=["is_cancelled"])
+        purchase.rebuild_moves()
+    messages.success(request, _("Purchase cancelled.") if purchase.is_cancelled else _("Purchase restored."))
+    return redirect("production:purchases")

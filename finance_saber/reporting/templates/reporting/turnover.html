@@ -1,0 +1,157 @@
+{% extends "layouts/app.html" %}
+{% load i18n static cashbook %}
+{% comment %}
+  «Оборот» (views.turnover_page, turnover.py): the month's money by «Фин оборот» code and by account,
+  in USD — what left minus what came in — with each account's opening, exchange difference and closing.
+  Each group folds to its subtotal (turnover.js remembers which are open); a search finds a code or a name.
+{% endcomment %}
+
+{% block title %}{% translate "Turnover" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Turnover" as page_title %}
+  {% translate "Fin turnover" as section %}
+  {% include "partials/_page_header.html" with title=page_title section=section %}
+{% endblock %}
+
+{% block content %}
+  <div class="card mb-3">
+    <div class="card-body py-3 px-4">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="?month={{ previous_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Previous month" %}">‹</a>
+        <form method="get" class="form-compact"><input type="month" name="month" value="{{ month|date:'Y-m' }}" class="form-control form-control-sm" aria-label="{% translate "Month" %}" data-autosubmit></form>
+        <a href="?month={{ next_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Next month" %}">›</a>
+        <span class="ms-2 fs-5 fw-semibold text-capitalize">{{ month|date:"F Y" }}</span>
+        <div class="ms-auto d-flex flex-wrap gap-2">
+          <a href="{% url 'reporting:expenses' %}?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-secondary-subtle text-secondary">{% translate "Expenses report" %}</a>
+          <a href="?month={{ month|date:'Y-m' }}&export=xlsx" class="btn btn-sm bg-success-subtle text-success"><iconify-icon icon="solar:file-download-line-duotone"></iconify-icon> {% translate "Download Excel" %}</a>
+        </div>
+      </div>
+      <details class="tv-help mt-2">
+        <summary class="text-muted fs-2">{% translate "How to read this report" %}</summary>
+        <p class="text-muted fs-2 mb-0 mt-1">{% translate "As the «оборот» sheet of «Фин оборот»: each code's money on each account in USD — what left minus what came in (an expense is +, money received is −). Customers and suppliers by their company code. A transfer shows on both accounts. At the bottom each account's balance: opening, the exchange difference, closing." %}</p>
+      </details>
+      {% if report.no_rate %}<p class="text-danger fs-2 mb-0 mt-1">{% blocktranslate count counter=report.no_rate %}{{ counter }} operation in UZS has no rate for its day: left out.{% plural %}{{ counter }} operations in UZS have no rate for their day: left out.{% endblocktranslate %}</p>{% endif %}
+    </div>
+  </div>
+
+  {# The month in four figures, all in USD #}
+  <div class="row">
+    {% translate "Opening balance" as opening_label %}
+    {% translate "All accounts, at the eve's rate" as opening_note %}
+    {% include "core/_kpi.html" with label=opening_label note=opening_note icon="solar:wallet-2-line-duotone" tone="primary" value=report.opening_total|floatformat:"2g" unit="USD" %}
+
+    {% translate "Net turnover" as net_label %}
+    {% translate "Money out minus money in" as net_note %}
+    {% include "core/_kpi.html" with label=net_label note=net_note icon="solar:dollar-minimalistic-line-duotone" tone="danger" value=report.grand_total|floatformat:"2g" unit="USD" %}
+
+    {% translate "Exchange difference" as fx_label %}
+    {% translate "What the rate moved the balances by" as fx_note %}
+    {% include "core/_kpi.html" with label=fx_label note=fx_note icon="solar:chart-2-line-duotone" tone="warning" value=report.fx_total|floatformat:"2g" unit="USD" %}
+
+    {% translate "Closing balance" as closing_label %}
+    {% translate "All accounts, at the month's last rate" as closing_note %}
+    {% include "core/_kpi.html" with label=closing_label note=closing_note icon="solar:wallet-money-line-duotone" tone="success" value=report.closing_total|floatformat:"2g" unit="USD" negative=report.closing_negative %}
+  </div>
+
+  <div class="card tv-card" data-turnover data-month="{{ month|date:'Y-m' }}">
+    <div class="card-body py-2 px-3 border-bottom d-flex flex-wrap align-items-center gap-2 tv-toolbar">
+      <div class="tv-search">
+        <input type="search" class="form-control form-control-sm" placeholder="{% translate "Find a code or a name" %}" aria-label="{% translate "Find a code or a name" %}" data-found="{% translate "Rows found:" %}" data-tv-search>
+      </div>
+      <div class="btn-group btn-group-sm" role="group" aria-label="{% translate "Groups" %}">
+        <button type="button" class="btn btn-outline-secondary" data-tv-expand><iconify-icon icon="solar:arrow-down-line-duotone"></iconify-icon> {% translate "Expand all" %}</button>
+        <button type="button" class="btn btn-outline-secondary" data-tv-collapse><iconify-icon icon="solar:arrow-up-line-duotone"></iconify-icon> {% translate "Collapse all" %}</button>
+      </div>
+      <div class="form-check form-switch mb-0 ms-sm-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="tv-totals-only" data-tv-totals>
+        <label class="form-check-label fs-2" for="tv-totals-only">{% translate "Totals only" %}</label>
+      </div>
+      <div class="form-check form-switch mb-0">
+        <input class="form-check-input" type="checkbox" role="switch" id="tv-hide-empty" data-tv-hide-empty>
+        <label class="form-check-label fs-2" for="tv-hide-empty">{% translate "Hide empty rows" %}</label>
+      </div>
+      <span class="ms-auto text-muted fs-2" data-tv-count hidden></span>
+      <span class="text-muted fs-2 d-none d-lg-inline"><span class="tv-legend tv-legend-out"></span> {% translate "out" %} <span class="tv-legend tv-legend-in ms-2"></span> {% translate "in" %}</span>
+    </div>
+
+    <div class="tv-scroll">
+      <table class="table table-sm align-middle mb-0 ledger-table turnover-table">
+        <thead>
+          <tr>
+            <th class="num tv-code" rowspan="2">{% translate "Code" %}</th>
+            <th class="tv-name" rowspan="2">{% translate "Name" %}</th>
+            {% for desk, count in report.desks %}<th class="text-center tv-acc tv-desk" colspan="{{ count }}">{{ desk }}</th>{% endfor %}
+            <th class="num tv-total" rowspan="2">{% translate "Total" %}</th>
+          </tr>
+          <tr>
+            {% for column in report.columns %}<th class="num text-wrap tv-acc" title="{{ column.label }}">{{ column.short }}</th>{% endfor %}
+          </tr>
+        </thead>
+        {% for group in report.sections %}
+          <tbody class="tv-section collapsed" data-group="{{ group.slug }}" data-label="{{ group.label }}">
+            <tr class="tv-group">
+              <td class="tv-code"></td>
+              <td class="tv-name">
+                <button type="button" class="tv-toggle" aria-expanded="false" data-tv-toggle>
+                  <iconify-icon icon="solar:alt-arrow-right-line-duotone" class="tv-chevron" aria-hidden="true"></iconify-icon>
+                  <span class="tv-group-label">{{ group.label }}</span>
+                  <span class="badge rounded-pill bg-secondary-subtle text-secondary fw-normal" title="{% translate "Rows with money this month / all rows" %}">{{ group.filled }} / {{ group.rows|length }}</span>
+                </button>
+              </td>
+              {% for column in report.columns %}
+                {% with value=group.cells|get:column.key %}
+                  <td class="num tv-acc{% if value < 0 %} tv-in{% endif %}">{% if value %}{{ value|floatformat:"2g" }}{% endif %}</td>
+                {% endwith %}
+              {% endfor %}
+              <td class="num tv-total{% if group.total < 0 %} tv-in{% endif %}">{{ group.total|floatformat:"2g" }}</td>
+            </tr>
+            {% for row in group.rows %}
+              {% ifchanged row.subgroup %}{% if row.subgroup %}<tr class="tv-row tv-sub{% if row.subgroup_empty %} tv-zero{% endif %}" data-search="{{ row.subgroup|lower }}"><td class="tv-code"></td><td class="tv-name">{{ row.subgroup }}</td><td colspan="{{ report.columns|length|add:1 }}"></td></tr>{% endif %}{% endifchanged %}
+              <tr class="tv-row{% if row.empty %} tv-zero{% endif %}" data-search="{% if row.code is not None %}{{ row.code|floatformat:'-1' }} {% endif %}{{ row.label|lower }}">
+                <td class="num text-muted tv-code">{% if row.code is not None %}{{ row.code|floatformat:"-1" }}{% endif %}</td>
+                <td class="tv-name"><a href="{% url 'reporting:turnover_detail' %}?month={{ month|date:'Y-m' }}&row={{ row.slug|urlencode }}" class="tv-link" title="{% translate "Show the operations" %}">{{ row.label }}</a></td>
+                {% for column in report.columns %}
+                  {% with value=row.cells|get:column.key %}
+                    <td class="num tv-acc{% if value < 0 %} tv-in{% endif %}">{% if value %}{{ value|floatformat:"2g" }}{% endif %}</td>
+                  {% endwith %}
+                {% endfor %}
+                <td class="num tv-total fw-semibold{% if row.total < 0 %} tv-in{% endif %}">{{ row.total|floatformat:"2g" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        {% empty %}
+          <tbody><tr><td colspan="{{ report.columns|length|add:3 }}" class="text-muted text-center py-4">—</td></tr></tbody>
+        {% endfor %}
+        <tbody class="tv-empty" hidden><tr><td colspan="{{ report.columns|length|add:3 }}" class="text-muted text-center py-4">{% translate "Nothing matches the search." %}</td></tr></tbody>
+        <tfoot>
+          <tr>
+            <td class="num text-muted tv-code">149</td>
+            <td class="tv-name" title="{% translate "What the balance gains or loses as the rate moves (and a conversion's spread): the opening less the month's money less the closing." %}">{% translate "Exchange difference" %}</td>
+            {% for column in report.columns %}<td class="num tv-acc">{% with value=report.fx|get:column.key %}{% if value %}{{ value|floatformat:"2g" }}{% endif %}{% endwith %}</td>{% endfor %}
+            <td class="num tv-total">{{ report.fx_total|floatformat:"2g" }}</td>
+          </tr>
+          <tr class="fw-semibold">
+            <td class="tv-code"></td><td class="tv-name">{% translate "Total" %}</td>
+            {% for column in report.columns %}<td class="num tv-acc">{{ report.with_fx|get:column.key|floatformat:"2g" }}</td>{% endfor %}
+            <td class="num tv-total">{{ report.with_fx_total|floatformat:"2g" }}</td>
+          </tr>
+          <tr>
+            <td class="num text-muted tv-code">150</td><td class="tv-name">{% translate "Opening balance" %}</td>
+            {% for column in report.columns %}<td class="num tv-acc">{{ column.opening|floatformat:"2g" }}</td>{% endfor %}
+            <td class="num tv-total">{{ report.opening_total|floatformat:"2g" }}</td>
+          </tr>
+          <tr class="fw-semibold tv-closing">
+            <td class="num text-muted tv-code">150</td><td class="tv-name">{% translate "Closing balance" %}</td>
+            {% for column in report.columns %}<td class="num tv-acc{% if column.closing < 0 %} text-danger{% endif %}">{{ column.closing|floatformat:"2g" }}</td>{% endfor %}
+            <td class="num tv-total">{{ report.closing_total|floatformat:"2g" }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/turnover.js' %}"></script>
+{% endblock %}

@@ -1,9 +1,14 @@
-"""Closing a period: once a month is closed, its production records can't change.
+"""Closing a period: once a month is closed, nothing of it can change.
 
 Like 1C's «дата запрета изменения»: one date, ``closed until``, and nothing dated on or before it
-can be added, changed, cancelled or deleted: production runs, material receipts, shipments and
-stock movements (write-offs, counts), with their lines. Each closing (and reopening) is a new
-ClosedPeriod row, so the history of who closed what, and who reopened it, stays.
+can be added, changed, cancelled or deleted — production runs, material receipts, shipments and
+stock movements (write-offs, counts), with their lines; the cash desks' and the bank's operations
+and the exchange rates; landed costs, purchases, sales; and the month's «Дт-Кт» entries,
+compensations, accruals, typed balance lines, the «ОС» register and the loaded workbook (by
+their ``month``). Plans are not records: they stay open. Closing the month on the balance
+sheet closes it here too. Each closing (and reopening) is a new ClosedPeriod row, so the history
+of who closed what, and who reopened it, stays. Saving a record unchanged (an import loading the
+same figures again) is not a change.
 
 Enforced in three places, so nothing slips through:
 * forms with a date say so at once, next to the date (OpenPeriodFormMixin);
@@ -59,8 +64,8 @@ def check(*dates) -> None:
 # --- Every save and delete ---------------------------------------------------------------------
 
 
-def _dates(instance) -> list:
-    """The record's date, and its date before this change (a date moved out of a closed month)."""
+def _dates(instance, before=None) -> list:
+    """The record's date (or month), and its date before this change (a date moved out of a closed month)."""
     from .models import MaterialReceiptLine, ProductShipmentLine, RunLine
 
     parents = {RunLine: "run", MaterialReceiptLine: "receipt", ProductShipmentLine: "shipment"}
@@ -68,11 +73,23 @@ def _dates(instance) -> list:
         if isinstance(instance, model):
             parent = getattr(instance, attr, None)
             return [parent.date] if parent is not None else []
-    dates = [instance.date]
-    if instance.pk:
-        before = type(instance)._default_manager.filter(pk=instance.pk).values_list("date", flat=True).first()
-        dates.append(before)
+    field = "date" if hasattr(instance, "date") else "month"
+    dates = [getattr(instance, field)]
+    if before is not None:
+        dates.append(getattr(before, field))
     return dates
+
+
+def _unchanged(instance, before) -> bool:
+    """Whether saving changes nothing (every stored field as it is), e.g. an import loading the same row again."""
+    if before is None:
+        return False
+    for field in instance._meta.concrete_fields:
+        if getattr(field, "auto_now", False) or field.primary_key:
+            continue
+        if getattr(instance, field.attname) != getattr(before, field.attname):
+            return False
+    return True
 
 
 # Fields that say nothing about stock or money: they may change in a closed period too.
@@ -85,26 +102,47 @@ def guard(sender, instance, **kwargs):
     fields = kwargs.get("update_fields")
     if fields and set(fields) <= FREE_FIELDS:
         return
-    check(*_dates(instance))
+    until = closed_until()
+    if until is None:
+        return
+    before = type(instance)._default_manager.filter(pk=instance.pk).first() if instance.pk else None
+    deleting = "update_fields" not in kwargs  # pre_delete sends no update_fields
+    if not deleting and _unchanged(instance, before):
+        return
+    if any(is_closed(date, until) for date in _dates(instance, before)):
+        raise PeriodClosed(message(until), code="period_closed")
 
 
-def connect():
+def guarded_models() -> tuple:
+    """Every model whose records belong to a day (``date``) or a month (``month``) and close with it."""
+    from finance_saber.cashbook.models import ExchangeRate, Operation
+    from finance_saber.purchases.models import Bill
+    from finance_saber.reporting.models import Accrual, BalanceInput, BalanceWorkbook, FixedAssetLine
+    from finance_saber.sales.models import Sale
+    from finance_saber.settlements.models import Compensation, DtKtEntry, OpeningBalance
+
     from .models import (
+        LandedCost,
         MaterialMove,
         MaterialReceipt,
         MaterialReceiptLine,
         ProductionRun,
         ProductMove,
+        ProductPurchase,
         ProductShipment,
         ProductShipmentLine,
         RunLine,
     )
 
-    guarded = (
+    return (
         ProductionRun, RunLine, MaterialReceipt, MaterialReceiptLine, ProductShipment, ProductShipmentLine,
-        MaterialMove, ProductMove,
+        MaterialMove, ProductMove, LandedCost, ProductPurchase, Operation, ExchangeRate, Sale, Bill, DtKtEntry,
+        Compensation, OpeningBalance, Accrual, BalanceInput, BalanceWorkbook, FixedAssetLine,
     )  # fmt: skip
-    for model in guarded:
+
+
+def connect():
+    for model in guarded_models():
         pre_save.connect(guard, sender=model, dispatch_uid=f"periods.save.{model.__name__}")
         pre_delete.connect(guard, sender=model, dispatch_uid=f"periods.delete.{model.__name__}")
 

@@ -1,0 +1,94 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{% comment %}
+  One distributor's compensation for a month (views.compensation): the calculation step by step, its agents
+  (pay due and sales), the check against «Дт-Кт», and the form for the firm and the sums.
+{% endcomment %}
+
+{% block title %}{% translate "Distributor compensation" %}{% endblock %}
+
+{% block page_header %}
+  {% if item %}{% firstof item.company.name item.name as page_title %}{% else %}{% translate "New distributor compensation" as page_title %}{% endif %}
+  {% translate "Distributor compensations" as section %}
+  {% include "partials/_page_header.html" with title=page_title section=section %}
+{% endblock %}
+
+{% block content %}
+  <div class="mb-3"><a href="{% url 'settlements:compensations' %}?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary">‹ {% translate "Back to the month" %}</a></div>
+  <div class="row">
+    {% if item %}
+      <div class="col-xl-7">
+        <div class="card mb-3">
+          <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0">{% translate "Calculation" %}: <span class="text-capitalize">{{ item.month|date:"F Y" }}</span> · {{ item.region }}</h6></div>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 ledger-table">
+              <tbody>
+                <tr><td>{% translate "Agents' pay due" %}{% if item.salaries_typed is not None %} <span class="badge bg-warning-subtle text-warning">{% translate "typed in" %}</span>{% endif %}</td><td class="num">{{ item.salaries|floatformat:"2g" }}</td></tr>
+                <tr><td>{% translate "Sales" %}{% if item.sales_typed is not None %} <span class="badge bg-warning-subtle text-warning">{% translate "typed in" %}</span>{% endif %}</td><td class="num">{{ item.sales|floatformat:"2g" }}</td></tr>
+                <tr><td>− {% blocktranslate with share=item.share|floatformat:"-2" %}its share, {{ share }}% of the sales{% endblocktranslate %}</td><td class="num">{{ item.own_part|floatformat:"2g" }}</td></tr>
+                <tr class="fw-semibold"><td>1 · {% translate "Salaries" %}</td><td class="num">{{ item.salary_part|floatformat:"2g" }}</td></tr>
+                <tr><td>2 · OMD</td><td class="num">{{ item.omd|floatformat:"2g" }}</td></tr>
+                <tr><td>3 · {% translate "Promotions" %}</td><td class="num">{{ item.promotions|floatformat:"2g" }}</td></tr>
+                <tr><td>4 · {% translate "Defects" %}</td><td class="num">{{ item.defects|floatformat:"2g" }}</td></tr>
+                <tr class="fw-semibold"><td>{% translate "Total" %}</td><td class="num">{{ item.total|floatformat:"2g" }}</td></tr>
+                <tr><td>{% blocktranslate with rate=item.vat_rate|floatformat:"-2" %}VAT {{ rate }}%{% endblocktranslate %}</td><td class="num">{{ item.vat|floatformat:"2g" }}</td></tr>
+                <tr class="fw-semibold ledger-opening"><td>{% translate "With VAT, UZS" %}</td><td class="num">{{ item.with_vat|floatformat:"2g" }}</td></tr>
+                {% if check %}
+                  <tr><td>{% translate "In USD, at the month's last rate" %}</td><td class="num">{{ check.usd|floatformat:"2g" }}</td></tr>
+                  <tr><td>{% translate "«Услуги» in Дт-Кт (1C)" %}{% if check.row %} · <a href="{% url 'settlements:dtkt_row' check.row.pk %}?month={{ item.month|date:'Y-m' }}">{{ check.row.name }}</a>{% endif %}</td><td class="num">{% if check.row %}{{ check.services|floatformat:"2g" }}{% else %}—{% endif %}</td></tr>
+                  {% if check.difference is not None %}<tr class="fw-semibold"><td>{% translate "Difference" %}</td><td class="num">{{ check.difference|floatformat:"2g" }}</td></tr>{% endif %}
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0">{% translate "Sales agents" %} <span class="badge rounded-pill bg-secondary-subtle text-secondary fw-normal">{{ item.agents.all|length }}</span></h6></div>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 ledger-table">
+              <thead><tr><th>{% translate "Work zone" %}</th><th>{% translate "Agent" %}</th><th class="num">{% translate "Pay due" %}</th><th class="num">{% translate "Sales" %}</th></tr></thead>
+              <tbody>
+                {% for agent in item.agents.all %}
+                  <tr><td class="text-nowrap">{{ agent.zone }}</td><td>{{ agent.name|default:"—" }}</td><td class="num">{% if agent.salary %}{{ agent.salary|floatformat:"0g" }}{% endif %}</td><td class="num">{% if agent.sales %}{{ agent.sales|floatformat:"0g" }}{% endif %}</td></tr>
+                {% empty %}
+                  <tr><td colspan="4" class="text-muted text-center py-3">{% translate "No agents: its pay and sales are typed in." %}</td></tr>
+                {% endfor %}
+              </tbody>
+              <tfoot><tr class="fw-semibold"><td colspan="2">{% translate "Total" %}</td><td class="num">{{ item.agents_salaries|floatformat:"0g" }}</td><td class="num">{{ item.agents_sales|floatformat:"0g" }}</td></tr></tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="{% if item %}col-xl-5{% else %}col-xl-7{% endif %}">
+      <div class="card">
+        <div class="card-body p-4">
+          <form method="post" class="row g-2 form-compact">
+            {% csrf_token %}
+            {% if form.non_field_errors %}<div class="col-12 alert alert-danger py-2">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+            <div class="col-6">{% include "forms/_field.html" with field=form.month %}</div>
+            <div class="col-6">{% include "forms/_field.html" with field=form.region %}</div>
+            <div class="col-12">{% include "forms/_field.html" with field=form.company %}</div>
+            <div class="col-12">{% include "forms/_field.html" with field=form.name %}</div>
+            <div class="col-6">{% include "forms/_field.html" with field=form.share %}</div>
+            <div class="col-6">{% include "forms/_field.html" with field=form.vat_rate %}</div>
+            <div class="col-6">{% include "forms/_field.html" with field=form.salaries_typed %}</div>
+            <div class="col-6">{% include "forms/_field.html" with field=form.sales_typed %}</div>
+            <div class="col-4">{% include "forms/_field.html" with field=form.omd %}</div>
+            <div class="col-4">{% include "forms/_field.html" with field=form.promotions %}</div>
+            <div class="col-4">{% include "forms/_field.html" with field=form.defects %}</div>
+            <div class="col-12">{% include "forms/_field.html" with field=form.note %}</div>
+            <div class="col-12 d-flex gap-2"><button type="submit" class="btn btn-sm btn-primary">{% translate "Save" %}</button></div>
+          </form>
+          {% if item %}
+            <form method="post" action="{% url 'settlements:compensation_delete' item.pk %}" class="mt-2">
+              {% csrf_token %}<button type="submit" class="btn btn-sm bg-danger-subtle text-danger" data-confirm="{% translate "Delete this compensation?" %}">{% translate "Delete" %}</button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

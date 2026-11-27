@@ -1,0 +1,64 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{% comment %}
+  Services (views.service_list): the work bought per can — bottling, marking — kept apart from raw materials, each
+  with the products it is done for (their recipes) and the contractors with a price for it (Service tariffs).
+{% endcomment %}
+
+{% block title %}{% translate "Services" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Production" as section %}
+  {% translate "Services" as title %}
+  {% include "partials/_page_header.html" with section=section title=title %}
+{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2 border-bottom">
+      <span class="text-muted fs-3">{% translate "Bottling and marking are bought per can: not raw materials, not kept in stock. Each is done for the products ticked here, at the price of who bottled the batch." %}</span>
+      <div class="ms-auto d-flex gap-2">
+        {% if perms.production.view_servicetariff %}<a href="{% url 'production:service_tariffs' %}" class="btn btn-sm bg-secondary-subtle text-secondary">{% translate "Service tariffs" %}</a>{% endif %}
+        {% if can_edit %}<a href="{% url 'production:service_add' %}" class="btn btn-sm btn-primary">+ {% translate "New service" %}</a>{% endif %}
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0 ledger-table">
+        <thead>
+          <tr>
+            <th>{% translate "Service" %}</th>
+            <th>{% translate "Unit" %}</th>
+            <th>{% translate "Products" %}</th>
+            <th>{% translate "Contractors with a price" %}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for service, lines, contractors in rows %}
+            <tr{% if not service.is_active %} class="text-muted"{% endif %}>
+              <td class="fw-semibold">
+                <a href="{% url 'production:service_edit' service.pk %}" class="text-body">{{ service.name }}</a>
+                {% if not service.is_active %}<span class="badge bg-secondary-subtle text-secondary ms-1">{% translate "inactive" %}</span>{% endif %}
+              </td>
+              <td>{{ service.unit }}</td>
+              <td>
+                {% if lines %}
+                  <span class="badge bg-primary-subtle text-primary me-1">{{ lines|length }}</span>
+                  <span class="fs-2">{% for line in lines %}{{ line.product.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+                {% else %}
+                  <span class="text-warning fs-2">{% translate "no products yet" %}</span>
+                {% endif %}
+              </td>
+              <td class="fs-2">{% for name in contractors %}{{ name }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="text-muted">—</span>{% endfor %}</td>
+              <td class="text-end">
+                <a href="{% url 'production:service_edit' service.pk %}" class="btn btn-sm bg-secondary-subtle text-secondary" aria-label="{% translate "Edit" %}"><iconify-icon icon="solar:pen-2-line-duotone"></iconify-icon></a>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="text-muted text-center py-4">{% translate "No services yet." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

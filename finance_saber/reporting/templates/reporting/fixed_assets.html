@@ -1,0 +1,195 @@
+{% extends "layouts/app.html" %}
+{% load i18n static %}
+{% comment %}
+  Fixed assets (views.fixed_assets_page): the month's register, loaded from the workbook's «ОС» sheet — each asset's
+  value at the start, what came in and went out, its depreciation and what it is left at. The balance sheet's
+  lines 100–120 are these sums; its figures link here.
+{% endcomment %}
+
+{% block title %}{% translate "Fixed assets" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Finance" as section %}
+  {% translate "Fixed assets" as title %}
+  {% include "partials/_page_header.html" with section=section title=title %}
+{% endblock %}
+
+{% block vendor_css %}
+  <link rel="stylesheet" href="{% static 'matdash/libs/select2/dist/css/select2.min.css' %}">
+{% endblock %}
+
+{% block content %}
+  <div class="card mb-3">
+    <div class="card-body py-3 px-4 d-flex flex-wrap align-items-center gap-2">
+      <a href="?month={{ previous_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Previous month" %}">‹</a>
+      <span class="fs-5 fw-semibold text-capitalize">{{ month|date:"F Y" }}</span>
+      <a href="?month={{ next_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Next month" %}">›</a>
+      <a href="{% url 'reporting:balance_sheet' %}?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-secondary-subtle text-secondary ms-auto">‹ {% translate "Balance sheet" %}</a>
+    </div>
+  </div>
+
+  {% if lines %}
+    <div class="row g-3 mb-3">
+      <div class="col-6 col-xl-3"><div class="card h-100 mb-0"><div class="card-body p-3">
+        <div class="text-muted fs-2">{% translate "At the start" %} · 100</div>
+        <div class="fs-6 fw-semibold">$ {{ totals.opening|floatformat:"2g" }}</div>
+      </div></div></div>
+      <div class="col-6 col-xl-3"><div class="card h-100 mb-0"><div class="card-body p-3">
+        <div class="text-muted fs-2">{% translate "Came in" %} · 105 / {% translate "went out" %} · 106</div>
+        <div class="fs-6 fw-semibold">$ {{ totals.added|floatformat:"2g" }}{% if totals.disposed %} / {{ totals.disposed|floatformat:"2g" }}{% endif %}</div>
+      </div></div></div>
+      <div class="col-6 col-xl-3"><div class="card h-100 mb-0"><div class="card-body p-3">
+        <div class="text-muted fs-2">{% translate "Depreciation" %} · 110</div>
+        <div class="fs-6 fw-semibold">$ {{ totals.depreciation|floatformat:"2g" }}</div>
+      </div></div></div>
+      <div class="col-6 col-xl-3"><div class="card h-100 mb-0 border-primary"><div class="card-body p-3">
+        <div class="text-muted fs-2">{% translate "At the end" %} · 120</div>
+        <div class="fs-6 fw-semibold text-primary">$ {{ totals.closing|floatformat:"2g" }}</div>
+      </div></div></div>
+    </div>
+
+    {% if payments %}
+      {# What each «Дт-Кт» row assets were paid from shows: paid, received, left #}
+      <div class="card mb-3">
+        <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0">{% translate "Paid and received" %}</h6></div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0 ledger-table">
+            <thead><tr><th>«Дт-Кт»</th><th class="num">{% translate "Paid this month (debit)" %}</th><th class="num">{% translate "Received (credit)" %}</th><th class="num">{% translate "Balance" %}</th><th></th></tr></thead>
+            <tbody>
+              {% for item in payments %}
+                <tr>
+                  <td><a href="{% url 'settlements:dtkt_row' item.row.pk %}?month={{ month|date:'Y-m' }}">{{ item.row.name }}</a></td>
+                  <td class="num">{{ item.paid|floatformat:"2g" }}</td>
+                  <td class="num">{{ item.received|floatformat:"2g" }}</td>
+                  <td class="num fw-semibold">{{ item.closing|floatformat:"2g" }}</td>
+                  <td>
+                    {% if item.status == "settled" %}<span class="badge bg-success-subtle text-success">{% translate "settled" %}</span>
+                    {% elif item.status == "ahead" %}<span class="badge bg-warning-subtle text-warning">{% translate "paid ahead: the asset hasn't come yet" %}</span>
+                    {% else %}<span class="badge bg-danger-subtle text-danger">{% translate "received, not paid yet" %}</span>{% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% endif %}
+
+    {% if start_difference %}
+      <div class="alert alert-warning">{% blocktranslate with start=totals.opening|floatformat:"2g" previous=previous_end|floatformat:"2g" difference=start_difference|floatformat:"2g" %}The register starts at {{ start }}, the previous month's balance sheet ended at {{ previous }} (line 120): {{ difference }} apart. They should agree — check the «ОС» sheet or the previous month.{% endblocktranslate %}</div>
+    {% endif %}
+
+    <div class="card" data-fa-labels data-life="{% translate "by its life" %}" data-sheet="{% translate "from the sheet" %}" data-unsaved="{% translate "not saved yet" %}">
+      {% if can_edit %}
+        <div class="card-body py-2 px-3 border-bottom d-flex flex-wrap align-items-center gap-2">
+          <span class="text-muted fs-2">{% translate "Type each asset's useful life (and initial cost): its depreciation is worked out as you type; save to count it in the balance sheet and the P&L." %}</span>
+          <button type="submit" form="fa-links" class="btn btn-sm btn-primary ms-auto">{% translate "Save" %}</button>
+        </div>
+      {% endif %}
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0 ledger-table fa-table">
+          <thead>
+            <tr>
+              <th rowspan="2">{% translate "Name" %}</th>
+              <th rowspan="2">{% translate "Unit" %}</th>
+              <th colspan="3" class="text-center">{% translate "At the start" %}</th>
+              <th colspan="3" class="text-center">{% translate "Came in" %}</th>
+              <th colspan="3" class="text-center">{% translate "Went out" %}</th>
+              <th colspan="3" class="text-center">{% translate "Depreciation" %}</th>
+              <th colspan="3" class="text-center">{% translate "At the end" %}</th>
+              <th rowspan="2">{% translate "Paid from («Дт-Кт»)" %}</th>
+            </tr>
+            <tr class="fs-1">
+              <th class="num">{% translate "qty" %}</th><th class="num">{% translate "price" %}</th><th class="num" title="F × G">{% translate "sum" %}</th>
+              <th class="num">{% translate "qty" %}</th><th class="num">{% translate "price" %}</th><th class="num" title="I × J">{% translate "sum" %}</th>
+              <th class="num">{% translate "qty" %}</th><th class="num" title="(H + K) ÷ (F + I)">{% translate "price" %}</th><th class="num" title="L × M">{% translate "sum" %}</th>
+              <th class="num" title="{% translate "What it cost when it came in; empty: its value at the start of the month plus what came in" %}">{% translate "initial cost" %}</th>
+              <th class="num" title="{% translate "Months it is used: depreciation is the initial cost ÷ them; empty: the sheet's" %}">{% translate "life, months" %}</th>
+              <th class="num" title="{% translate "initial cost ÷ life, months; no life: the sheet's column O" %}">{% translate "of the month" %}</th>
+              <th class="num" title="F + I − L">{% translate "qty" %}</th><th class="num" title="R ÷ P = M − O ÷ P">{% translate "price" %}</th><th class="num" title="H + K − N − O">{% translate "sum" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for line in lines %}
+              <tr data-fa-row data-opening="{{ line.opening|stringformat:'s' }}" data-added="{{ line.added|stringformat:'s' }}" data-disposed="{{ line.disposed|stringformat:'s' }}" data-sheet="{{ line.sheet_depreciation|stringformat:'s' }}" data-quantity="{{ line.closing_quantity|stringformat:'s' }}">
+                <td>{{ line.name }}</td>
+                <td class="text-muted">{{ line.unit }}</td>
+                <td class="num">{% if line.opening_quantity %}{{ line.opening_quantity|floatformat:"-2g" }}{% endif %}</td>
+                <td class="num text-muted">{% if line.opening_price %}{{ line.opening_price|floatformat:"2g" }}{% endif %}</td>
+                <td class="num">{{ line.opening|floatformat:"2g" }}</td>
+                <td class="num">{% if line.added_quantity %}{{ line.added_quantity|floatformat:"-2g" }}{% endif %}</td>
+                <td class="num text-muted">{% if line.added_quantity %}{{ line.added_price|floatformat:"2g" }}{% endif %}</td>
+                <td class="num">{% if line.added %}{{ line.added|floatformat:"2g" }}{% endif %}</td>
+                <td class="num">{% if line.disposed_quantity %}{{ line.disposed_quantity|floatformat:"-2g" }}{% endif %}</td>
+                <td class="num text-muted">{{ line.average_price|floatformat:"2g" }}</td>
+                <td class="num">{% if line.disposed %}{{ line.disposed|floatformat:"2g" }}{% endif %}</td>
+                <td class="num">
+                  {% if can_edit %}<input type="text" inputmode="decimal" name="cost-{{ line.pk }}" form="fa-links" value="{% if line.cost is not None %}{{ line.cost|floatformat:'-2' }}{% endif %}" class="form-control form-control-sm text-end" style="width: 105px; margin-left: auto" data-number="2" aria-label="{% translate "initial cost" %}: {{ line.name }}">{% elif line.cost is not None %}{{ line.cost|floatformat:"2g" }}{% endif %}
+                </td>
+                <td class="num">
+                  {% if can_edit %}<input type="number" min="1" name="life-{{ line.pk }}" form="fa-links" value="{{ line.useful_life|default_if_none:'' }}" class="form-control form-control-sm text-end" style="width: 70px; margin-left: auto" aria-label="{% translate "life, months" %}: {{ line.name }}">{% elif line.useful_life %}{{ line.useful_life }}{% endif %}
+                </td>
+                <td class="num">
+                  <span data-fa-out="charge">{% if line.depreciation %}{{ line.depreciation|floatformat:"2g" }}{% endif %}</span>
+                  <div class="fs-1 text-muted" data-fa-out="how">{% if line.useful_life %}{% translate "by its life" %}{% if line.depreciation != line.sheet_depreciation %} · {% translate "sheet" %} {{ line.sheet_depreciation|floatformat:"2g" }}{% endif %}{% elif line.depreciation %}{% translate "from the sheet" %}{% endif %}</div>
+                </td>
+                <td class="num">{{ line.closing_quantity|floatformat:"-2g" }}</td>
+                <td class="num text-muted" data-fa-out="price">{{ line.closing_price|floatformat:"2g" }}</td>
+                <td class="num fw-semibold" data-fa-out="closing">{{ line.closing|floatformat:"2g" }}</td>
+                <td>
+                  {% if line.added and can_edit %}
+                    <select name="paid-{{ line.pk }}" form="fa-links" class="form-select form-select-sm" data-searchable aria-label="{% translate "Paid from («Дт-Кт»)" %}: {{ line.name }}">
+                      <option value="">—</option>
+                      {% for row in rows %}<option value="{{ row.pk }}"{% if row.pk == line.paid_from_id %} selected{% endif %}>{{ row.name|truncatechars:40 }}</option>{% endfor %}
+                    </select>
+                  {% elif line.paid_from %}
+                    <a href="{% url 'settlements:dtkt_row' line.paid_from.pk %}?month={{ month|date:'Y-m' }}">{{ line.paid_from.name|truncatechars:40 }}</a>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr class="fw-semibold ledger-opening">
+              <td colspan="4">{% translate "Total" %}</td>
+              <td class="num">{{ totals.opening|floatformat:"2g" }}</td>
+              <td colspan="2"></td>
+              <td class="num">{{ totals.added|floatformat:"2g" }}</td>
+              <td colspan="2"></td>
+              <td class="num">{{ totals.disposed|floatformat:"2g" }}</td>
+              <td colspan="2"></td>
+              <td class="num">{{ totals.depreciation|floatformat:"2g" }}</td>
+              <td colspan="2"></td>
+              <td class="num">{{ totals.closing|floatformat:"2g" }}</td>
+              <td>{% if can_edit %}<form method="post" id="fa-links">{% csrf_token %}<input type="hidden" name="action" value="links"><button type="submit" class="btn btn-sm btn-primary">{% translate "Save" %}</button></form>{% endif %}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div class="px-3 py-2 border-top text-muted fs-2">{% translate "As the «ОС» sheet: the sum is quantity × price; a disposal goes out at the average price (H + K) ÷ (F + I); at the end, quantity F + I − L and sum H + K − N − O, its price the sum ÷ quantity. One formula for every row (the sheet divides the depreciation by 2 in some rows, whatever the quantity, which is why its own total at the end is off H + K − O). Hover a column title for its formula." %}</div>
+      <div class="px-3 py-2 border-top text-muted fs-2">{% translate "USD, from the workbook's «ОС» sheet. The balance sheet's lines 100 (start), 105 (came in), 106 (went out), 110 (depreciation) and 120 (end) are these totals; the P&L's depreciation too." %}</div>
+    </div>
+  {% else %}
+    <div class="card"><div class="card-body text-muted text-center py-4">{% translate "No register for this month: load the workbook «БАЛАНС» (its «ОС» sheet) below." %}</div></div>
+  {% endif %}
+
+  {% if can_edit %}
+    <div class="card mt-3">
+      <div class="card-body py-3 px-4">
+        <form method="post" enctype="multipart/form-data" class="row g-2 align-items-end form-compact">
+          {% csrf_token %}
+          <div class="col-md-6">
+            <label class="form-label mb-1" for="fa-file">{% blocktranslate with month=month|date:"F Y" %}The workbook «БАЛАНС» of {{ month }} (its «ОС» sheet){% endblocktranslate %}</label>
+            <input type="file" id="fa-file" name="file" accept=".xlsx" class="form-control" required>
+          </div>
+          <div class="col-md-auto"><button type="submit" class="btn bg-primary-subtle text-primary">{% translate "Load «ОС»" %}</button></div>
+        </form>
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+  {% include "production/_select2_scripts.html" %}
+  <script src="{% static 'js/fixed_assets.js' %}"></script>
+{% endblock %}

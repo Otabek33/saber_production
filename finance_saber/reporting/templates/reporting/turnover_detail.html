@@ -1,0 +1,93 @@
+{% extends "layouts/app.html" %}
+{% load i18n cashbook %}
+{% comment %}
+  One row of «Оборот» opened (views.turnover_detail): the bank and cash operations that make it — for a company,
+  everything paid to it or received from it this month — each on the accounts it moved, in USD (out +, in −).
+{% endcomment %}
+
+{% block title %}{{ row.label }} · {% translate "Turnover" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Turnover" as section %}
+  {% include "partials/_page_header.html" with title=row.label section=section %}
+{% endblock %}
+
+{% block content %}
+  <div class="card mb-3">
+    <div class="card-body py-3 px-4 d-flex flex-wrap align-items-center gap-2">
+      <a href="{% url 'reporting:turnover' %}?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary">‹ {% translate "Back to the report" %}</a>
+      <a href="?month={{ previous_month|date:'Y-m' }}&row={{ row.slug|urlencode }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Previous month" %}">‹</a>
+      <span class="fs-5 fw-semibold text-capitalize">{{ month|date:"F Y" }}</span>
+      <a href="?month={{ next_month|date:'Y-m' }}&row={{ row.slug|urlencode }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Next month" %}">›</a>
+      {% if row.code is not None %}<span class="badge bg-secondary-subtle text-secondary ms-2">{% translate "Code" %} {{ row.code|floatformat:"-1" }}</span>{% endif %}
+      <span class="badge bg-light text-muted">{{ row.group }}</span>
+    </div>
+  </div>
+
+  <div class="row">
+    {% translate "Received from it" as in_label %}
+    {% translate "Money that came in from it" as in_note %}
+    {% include "core/_kpi.html" with label=in_label note=in_note icon="solar:arrow-down-line-duotone" tone="success" value=money_in|floatformat:"2g" unit="USD" %}
+    {% translate "Paid to it" as out_label %}
+    {% translate "Money that left for it" as out_note %}
+    {% include "core/_kpi.html" with label=out_label note=out_note icon="solar:arrow-up-line-duotone" tone="danger" value=money_out|floatformat:"2g" unit="USD" %}
+    {% translate "In the report" as net_label %}
+    {% translate "Paid minus received, as the row shows" as net_note %}
+    {% include "core/_kpi.html" with label=net_label note=net_note icon="solar:dollar-minimalistic-line-duotone" tone="primary" value=row.total|floatformat:"2g" unit="USD" %}
+    {% translate "Operations in the row" as count_label %}
+    {% translate "From the bank and the cash desks" as count_note %}
+    {% include "core/_kpi.html" with label=count_label note=count_note icon="solar:checklist-minimalistic-line-duotone" tone="info" value=entries|length %}
+  </div>
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0 ledger-table">
+        <thead>
+          <tr>
+            <th>{% translate "Date" %}</th>
+            <th>{% translate "Where" %}</th>
+            <th>{% translate "Counterparty" %}</th>
+            <th>{% translate "Category" %}</th>
+            <th>{% translate "Note" %}</th>
+            <th class="num">{% translate "Amount" %}</th>
+            {% for column in columns %}<th class="num text-wrap" style="min-width: 100px">{{ column.label }}</th>{% endfor %}
+            <th class="num">USD</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for entry in entries %}
+            {% with operation=entry.operation %}
+              <tr>
+                <td class="text-nowrap">{{ operation.date|date:"d.m.Y" }}</td>
+                <td class="text-nowrap"><a href="{% url 'cashbook:operation_edit' operation.desk.slug operation.pk %}">{{ operation.desk.name }}</a> <span class="text-muted fs-1">{{ operation.get_account_display }}</span></td>
+                <td>{% if operation.counterparty %}{{ operation.counterparty.name }}{% elif operation.partner %}{{ operation.partner.name }}{% else %}—{% endif %}</td>
+                <td class="text-muted">{{ operation.category.article.name }} › {{ operation.category.name }}</td>
+                <td class="text-truncate" style="max-width: 1px; width: 28%" title="{{ operation.note }}">{{ operation.note }}</td>
+                <td class="num text-nowrap{% if operation.kind == 'income' %} text-success{% endif %}">{% if operation.kind == "income" %}+{% elif operation.kind == "expense" %}−{% endif %}{{ operation.amount|floatformat:"2g" }}</td>
+                {% for column in columns %}
+                  {% with value=entry.cells|get:column.key %}
+                    <td class="num{% if value < 0 %} text-success{% endif %}">{% if value %}{{ value|floatformat:"2g" }}{% endif %}</td>
+                  {% endwith %}
+                {% endfor %}
+                <td class="num fw-semibold{% if entry.total < 0 %} text-success{% endif %}">{{ entry.total|floatformat:"2g" }}</td>
+              </tr>
+            {% endwith %}
+          {% empty %}
+            <tr><td colspan="{{ columns|length|add:7 }}" class="text-center text-muted py-5">{% translate "Nothing this month." %}</td></tr>
+          {% endfor %}
+        </tbody>
+        {% if entries %}
+          <tfoot>
+            <tr class="fw-semibold">
+              <td colspan="6">{% translate "Total" %}</td>
+              {% for column in columns %}
+                {% with value=row.cells|get:column.key %}<td class="num{% if value < 0 %} text-success{% endif %}">{{ value|floatformat:"2g" }}</td>{% endwith %}
+              {% endfor %}
+              <td class="num{% if row.total < 0 %} text-success{% endif %}">{{ row.total|floatformat:"2g" }}</td>
+            </tr>
+          </tfoot>
+        {% endif %}
+      </table>
+    </div>
+  </div>
+{% endblock %}

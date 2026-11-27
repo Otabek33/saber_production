@@ -1,0 +1,77 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{# The operations (and supplier bills) behind one figure of the expenses report #}
+
+{% block title %}{% translate "Expenses report" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Expenses report" as section %}
+  {% if line %}{% include "partials/_page_header.html" with title=line.name section=section %}{% else %}{% translate "Not linked yet" as page_title %}{% include "partials/_page_header.html" with title=page_title section=section %}{% endif %}
+{% endblock %}
+
+{% block content %}
+  <div class="card mb-3">
+    <div class="card-body py-3 px-4 d-flex flex-wrap align-items-center gap-2">
+      <a href="{% url 'reporting:expenses' %}?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary">‹ {% translate "Back to the report" %}</a>
+      <span class="fs-5 fw-semibold text-capitalize ms-2">{{ month|date:"F Y" }}</span>
+      {% if column %}<span class="badge bg-secondary-subtle text-secondary">{% if column == "cash" %}CASH{% elif column == "bank" %}{% translate "Bank" %}{% else %}{% translate "Other" context "expenses column" %}{% endif %}</span>{% endif %}
+      <span class="ms-auto">{% translate "Total" %}: <strong>$ {{ total|floatformat:"2g" }}</strong></span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0 ledger-table">
+        <thead>
+          <tr>
+            <th>{% translate "Date" %}</th>
+            <th>{% translate "Where" %}</th>
+            <th>{% translate "Category" %}</th>
+            <th>{% translate "Partner" %}</th>
+            <th>{% translate "Note" %}</th>
+            <th class="num">{% translate "Amount" %}</th>
+            <th class="num">USD</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items %}
+            {% if item.operation %}
+              {% with operation=item.operation %}
+                <tr>
+                  <td class="text-nowrap">{{ operation.date|date:"d.m.Y" }}</td>
+                  <td class="text-nowrap"><a href="{% url 'cashbook:operation_edit' operation.desk.slug operation.pk %}">{{ operation.desk.name }}</a></td>
+                  <td>{{ operation.category.article.name }} › {{ operation.category.name }}</td>
+                  <td>{% if operation.partner %}{{ operation.partner.name }}{% elif operation.counterparty %}{{ operation.counterparty.name }}{% else %}—{% endif %}</td>
+                  <td class="text-truncate" style="max-width: 1px; width: 30%" title="{{ operation.note }}">{{ operation.note }}</td>
+                  <td class="num text-nowrap {% if operation.kind == 'income' %}text-success{% endif %}">{% if operation.kind == "income" %}+{% else %}−{% endif %}{{ operation.amount|floatformat:"2g" }} <span class="text-muted fs-1">{{ operation.get_account_display }}</span></td>
+                  <td class="num fw-semibold">{% if item.usd is not None %}{{ item.usd|floatformat:"2g" }}{% else %}<span class="text-danger fs-2">{% translate "no rate" %}</span>{% endif %}</td>
+                </tr>
+              {% endwith %}
+            {% elif item.accrual %}
+              <tr>
+                <td class="text-nowrap text-capitalize">{{ item.accrual.month|date:"F Y" }}</td>
+                <td><a href="{% url 'reporting:accruals' %}?month={{ item.accrual.month|date:'Y-m' }}">{% translate "Accrual" %}</a></td>
+                <td>—</td>
+                <td>—</td>
+                <td>{{ item.accrual.note }}</td>
+                <td class="num">{{ item.accrual.amount|floatformat:"2g" }} <span class="text-muted fs-1">{{ item.accrual.currency }}</span></td>
+                <td class="num fw-semibold">{% if item.usd is not None %}{{ item.usd|floatformat:"2g" }}{% else %}—{% endif %}</td>
+              </tr>
+            {% else %}
+              <tr>
+                <td class="text-nowrap">{{ item.bill.date|date:"d.m.Y" }}</td>
+                <td>{% translate "Supplier bill" %} № {{ item.bill.number }}</td>
+                <td>—</td>
+                <td>{{ item.bill.supplier.name }}</td>
+                <td>{{ item.bill.description }}</td>
+                <td class="num">{{ item.bill.amount|floatformat:"2g" }} <span class="text-muted fs-1">UZS</span></td>
+                <td class="num fw-semibold">{% if item.usd is not None %}{{ item.usd|floatformat:"2g" }}{% else %}—{% endif %}</td>
+              </tr>
+            {% endif %}
+          {% empty %}
+            <tr><td colspan="7" class="text-center text-muted py-5">{% translate "Nothing this month." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

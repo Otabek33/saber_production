@@ -62,7 +62,7 @@
                 <div class="d-flex flex-wrap gap-1 mt-2">
                   {% for category in article.categories.all %}
                     {% if perms.cashbook.change_category %}
-                      <a href="{% url 'cashbook:category_edit' category.pk %}" class="badge text-decoration-none {% if category.is_active %}bg-body-tertiary text-body-emphasis{% else %}bg-secondary-subtle text-secondary text-decoration-line-through{% endif %}">{{ category.name }}</a>
+                      <a href="{% url 'cashbook:category_edit' category.pk %}" class="badge text-decoration-none {% if category.is_active %}bg-body-tertiary text-body-emphasis{% else %}bg-secondary-subtle text-secondary text-decoration-line-through{% endif %}" title="{% translate "Report line" %}: {{ category.report_line|default:_("Not linked yet") }}">{{ category.name }}{% if not category.report_line %} <span class="text-warning" aria-label="{% translate "Not linked yet" %}">●</span>{% endif %}</a>
                     {% else %}
                       <span class="badge {% if category.is_active %}bg-body-tertiary text-body-emphasis{% else %}bg-secondary-subtle text-secondary text-decoration-line-through{% endif %}">{{ category.name }}</span>
                     {% endif %}

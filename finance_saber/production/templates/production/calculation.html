@@ -44,6 +44,9 @@
           <div class="col-6 col-lg-auto" style="min-width: 190px">
             {% include "forms/_field.html" with field=form.batch_quantity %}
           </div>
+          <div class="col-12 col-lg-auto" style="min-width: 240px">
+            {% include "forms/_field.html" with field=form.contractor %}
+          </div>
           <div class="col-12 col-lg-auto mb-3 text-muted fs-2">
             {% translate "Brewed" %}: <strong class="text-body" data-calc-out="litres">—</strong> {% translate "l" %}
           </div>
@@ -148,6 +151,45 @@
           <span class="badge bg-secondary-subtle text-secondary align-self-center ms-auto">{% translate "Not saved yet: the norms come from the product's recipe" %}</span>
         {% endif %}
       </div>
+    </div>
+
+    {# The product's services (Production › Services): bottling and marking, priced by the chosen contractor's tariff #}
+    <div class="card" data-calc-services>
+      {{ service_prices|json_script:"calc-service-prices" }}
+      <div class="card-body py-2 px-4 d-flex flex-wrap align-items-center gap-2 border-bottom">
+        <h6 class="mb-0">{% translate "Services" %}</h6>
+        <span class="text-muted fs-2">{% translate "bottling and marking: from the product's services, at the price of who bottled it, without VAT" %}</span>
+        {% if perms.production.view_material %}<a href="{% url 'production:services' %}" class="ms-auto btn btn-sm bg-secondary-subtle text-secondary">{% translate "Services handbook" %}</a>{% endif %}
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 ledger-table">
+          <thead>
+            <tr>
+              <th style="width: 40px">№</th>
+              <th>{% translate "Service" %}</th>
+              <th class="num">{% translate "Norm per unit" %}</th>
+              <th class="num">{% translate "Quantity" %}</th>
+              <th class="num">{% translate "Price without VAT, UZS" %}</th>
+              <th class="num">{% translate "Total, UZS" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for line in service_lines %}
+              <tr data-service="{{ line.material_id }}" data-norm="{{ line.quantity_per_unit|stringformat:'s' }}">
+                <td class="text-muted">{{ forloop.counter }}</td>
+                <td>{{ line.material.name }}</td>
+                <td class="num">{{ line.quantity_per_unit|floatformat:"-4" }}</td>
+                <td class="num" data-service-out="quantity">—</td>
+                <td class="num" data-service-out="price">—</td>
+                <td class="num fw-semibold" data-service-out="total">—</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="6" class="text-muted text-center py-3">{% translate "This product has no services yet: add it to bottling and marking in the services handbook." %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if service_lines %}<div class="px-4 py-2 border-top text-muted fs-2" data-service-note hidden>{% translate "No tariff for this contractor: the service takes its month's acts." %}</div>{% endif %}
     </div>
 
     <div class="card bg-info-subtle shadow-none">

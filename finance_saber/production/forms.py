@@ -1,8 +1,10 @@
+import datetime
 import re
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django import forms
 from django.core.validators import FileExtensionValidator
+from django.db.models import Q
 from django.forms import formset_factory, inlineformset_factory
 from django.forms.formsets import DELETION_FIELD_NAME
 from django.utils import timezone
@@ -15,16 +17,22 @@ from finance_saber.core.forms import BootstrapFormMixin
 from .models import (
     DEFAULT_ALLOWED_LOSS,
     QUANTITY_STEP,
+    VAT_RATE,
+    LandedCost,
+    LandedRule,
     Material,
     MaterialMove,
     MaterialReceipt,
     MaterialReceiptLine,
     Product,
     ProductionRun,
+    ProductPurchase,
     ProductShipment,
     ProductShipmentLine,
     RecipeLine,
     RunLine,
+    ServiceTariff,
+    TransferPrice,
 )
 from .periods import OpenPeriodFormMixin
 
@@ -105,10 +113,17 @@ class DayForm(BootstrapFormMixin, forms.Form):
 class DailyProductionForm(BootstrapFormMixin, forms.Form):
     """One quantity per active product for a day, like a column of the Warehouse sheet."""
 
-    def __init__(self, *args, products, initial_quantities=None, **kwargs):
+    def __init__(self, *args, products, initial_quantities=None, initial_contractors=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.products = list(products)
         initial_quantities = initial_quantities or {}
+        initial_contractors = initial_contractors or {}
+        # Who bottles it: the contractors with a service tariff (ServiceTariff), and any already chosen.
+        from .tariffs import Tariffs
+
+        contractors = Company.objects.filter(
+            Q(pk__in=Tariffs().contractors()) | Q(pk__in=[pk for pk in initial_contractors.values() if pk])
+        ).order_by("name")  # fmt: skip
         for product in self.products:
             self.fields[self.field_name(product)] = forms.IntegerField(
                 label=product.name,
@@ -117,14 +132,28 @@ class DailyProductionForm(BootstrapFormMixin, forms.Form):
                 initial=initial_quantities.get(product.pk) or None,
                 widget=forms.NumberInput(attrs={"inputmode": "numeric", "placeholder": "0", "min": 0}),
             )
+            self.fields[self.contractor_name(product)] = forms.ModelChoiceField(
+                label=_("Bottled by"), queryset=contractors, required=False, empty_label="—",
+                initial=initial_contractors.get(product.pk),
+                widget=forms.Select(attrs={"class": "form-select form-select-sm"}),
+            )  # fmt: skip
+
+    @staticmethod
+    def contractor_name(product) -> str:
+        return f"contractor_{product.pk}"
+
+    def contractors(self) -> dict:
+        """{product: who bottled it, or None}."""
+        return {product: self.cleaned_data.get(self.contractor_name(product)) for product in self.products}
 
     @staticmethod
     def field_name(product) -> str:
         return f"product_{product.pk}"
 
     def rows(self):
-        """(product, bound field) pairs for the template."""
-        return [(product, self[self.field_name(product)]) for product in self.products]
+        """(product, quantity field, contractor field) for the template."""
+        return [(product, self[self.field_name(product)], self[self.contractor_name(product)])
+                for product in self.products]  # fmt: skip
 
     def quantities(self) -> dict:
         return {product: self.cleaned_data.get(self.field_name(product)) or 0 for product in self.products}
@@ -142,7 +171,7 @@ class MaterialMoveForm(OpenPeriodFormMixin, BootstrapFormMixin, forms.ModelForm)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["material"].queryset = Material.objects.filter(is_active=True)
+        self.fields["material"].queryset = Material.objects.goods().filter(is_active=True)
         self.fields["date"].initial = timezone.localdate()
 
 
@@ -222,7 +251,9 @@ class MaterialAnalysisForm(BootstrapFormMixin, forms.Form):
     """The material analysis page's question: this material, this much of it (its stock if left empty)."""
 
     material = forms.ModelChoiceField(
-        label=_("Material"), queryset=Material.objects.filter(is_active=True), widget=forms.Select(attrs=SEARCHABLE)
+        label=_("Material"),
+        queryset=Material.objects.goods().filter(is_active=True),
+        widget=forms.Select(attrs=SEARCHABLE),
     )
     amount = QuantityField(
         label=_("Amount"),
@@ -277,23 +308,77 @@ def price_field():
     )
 
 
-class ReceiptLineForm(PricedLineMixin, BootstrapFormMixin, forms.ModelForm):
-    # data-number: app.js groups the digits as they are typed ("1 250,5"), as QuantityField reads them
+VAT_CHOICES = [("12", "12%"), ("0", _("0% (without VAT)"))]
+CENT = Decimal("0.01")
+
+
+class ReceiptLineForm(BootstrapFormMixin, forms.ModelForm):
+    """A material of the receipt, as on the supplier's invoice and in 1C: quantity, price and amount without VAT,
+    the VAT rate and the VAT, and the total with it.
+
+    Only the total with VAT (``amount``) and the rate are stored; the rest follows from them. On the page
+    production.js fills the others as any one is typed; without it, an empty total is worked out here from
+    the amount without VAT, else quantity × price.
+    """
+
     quantity = QuantityField(
-        label=_("Quantity"), min_value=QUANTITY_STEP, widget=forms.TextInput(attrs={"data-number": "4"})
-    )
-    price = price_field()
+        label=_("Quantity"), min_value=QUANTITY_STEP,
+        widget=forms.TextInput(attrs={"data-number": "4", "data-line-role": "quantity"}),
+    )  # fmt: skip
+    price = QuantityField(
+        label=_("Price without VAT"), required=False, min_value=Decimal(0),
+        widget=forms.TextInput(attrs={"data-number": "4", "data-line-role": "price"}),
+    )  # fmt: skip
+    net = MoneyField(
+        label=_("Amount without VAT"), required=False, min_value=Decimal(0),
+        widget=forms.TextInput(attrs={"data-number": "2", "data-line-role": "net"}),
+    )  # fmt: skip
+    vat_rate = forms.TypedChoiceField(
+        label=_("VAT, %"), choices=VAT_CHOICES, coerce=Decimal, initial="12", required=False, empty_value=VAT_RATE,
+        widget=forms.Select(attrs={"data-line-role": "vat-rate"}),
+    )  # fmt: skip
+    vat = MoneyField(
+        label=_("VAT"), required=False, min_value=Decimal(0),
+        widget=forms.TextInput(attrs={"data-number": "2", "data-line-role": "vat", "readonly": "", "tabindex": "-1"}),
+    )  # fmt: skip
 
     class Meta:
         model = MaterialReceiptLine
-        fields = ["material", "quantity", "price", "amount", "best_before"]
+        fields = ["material", "quantity", "price", "net", "vat_rate", "vat", "amount", "best_before"]
         field_classes = {"amount": MoneyField}
-        widgets = {"material": forms.Select(attrs=SEARCHABLE), "amount": forms.TextInput(), "best_before": DATE_WIDGET}
+        labels = {"amount": _("Total with VAT")}
+        widgets = {"material": forms.Select(attrs=SEARCHABLE), "best_before": DATE_WIDGET,
+                   "amount": forms.TextInput(attrs={"data-number": "2", "data-line-role": "amount"})}  # fmt: skip
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["material"].queryset = Material.objects.filter(is_active=True)
-        self._setup_price()
+        self.fields["material"].queryset = Material.objects.goods().filter(is_active=True) | Material.objects.filter(
+            pk=self.initial.get("material") or self.instance.material_id or 0
+        )
+        self.fields["amount"].required = False  # empty: not priced yet (the amount is 0)
+        line = self.instance
+        if line.pk:
+            self.initial["vat_rate"] = f"{line.vat_rate.normalize():f}"
+        if not line.pk:
+            self.initial["amount"] = None  # a new line starts empty, so an untouched extra line is skipped
+        elif line.amount and line.quantity:
+            amount = line.currency_amount if line.receipt_id and line.receipt.in_foreign_currency else line.amount
+            vat = line.vat_in(amount, line.vat_rate)
+            price = ((amount - vat) / line.quantity).quantize(Decimal("0.0001"))
+            self.initial.update({"net": plain(amount - vat), "vat": plain(vat), "amount": plain(amount),
+                                 "price": plain(price)})  # fmt: skip
+
+    def clean(self):
+        cleaned = super().clean()
+        rate = cleaned.get("vat_rate") or Decimal(0)
+        quantity, price, net = cleaned.get("quantity"), cleaned.get("price"), cleaned.get("net")
+        if not cleaned.get("amount"):
+            if not net and price and quantity:
+                net = price * quantity
+            if net:
+                cleaned["amount"] = (net * (100 + rate) / 100).quantize(CENT, rounding=ROUND_HALF_UP)
+        cleaned["amount"] = cleaned.get("amount") or Decimal(0)
+        return cleaned
 
 
 class BaseDocumentLineFormSet(forms.BaseInlineFormSet):
@@ -355,7 +440,7 @@ class ShipmentForm(OpenPeriodFormMixin, BootstrapFormMixin, forms.ModelForm):
 
     class Meta:
         model = ProductShipment
-        fields = ["customer", "date", "number", "is_return", "note"]
+        fields = ["customer", "date", "number", "is_return", "is_export", "note"]
         # data-choose-first: production.js shows the product lines once a customer is chosen
         widgets = {"date": DATE_WIDGET, "customer": forms.Select(attrs={**SEARCHABLE, "data-choose-first": ""})}
 
@@ -431,7 +516,9 @@ class StockCountForm(OpenPeriodFormMixin, BootstrapFormMixin, forms.Form):
 
     def __init__(self, *args, model, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["item"].queryset = model.objects.filter(is_active=True)
+        self.fields["item"].queryset = (model.objects.goods() if model is Material else model.objects).filter(
+            is_active=True
+        )
         self.fields["item"].label = model._meta.verbose_name.capitalize()
         self.fields["date"].initial = timezone.localdate()
 
@@ -441,18 +528,24 @@ class MaterialForm(BootstrapFormMixin, forms.ModelForm):
         label=_("Standard price"),
         required=False,
         min_value=Decimal(0),
+        decimal_places=4,  # a can or a lid in USD: 0.1196
         help_text=_("Per unit, with VAT, in the currency beside it. Used only while no receipt has a price."),
     )
 
     class Meta:
         model = Material
-        fields = ["name", "unit", "kind", "best_before", "min_stock", "price", "price_currency", "is_active"]
+        fields = [
+            "name", "unit", "kind", "origin", "report_code", "report_name", "best_before", "min_stock", "price",
+            "price_currency", "is_active",
+        ]  # fmt: skip
         labels = {"best_before": _("Shelf life")}
         widgets = {"best_before": DATE_WIDGET}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["price_currency"].required = False  # not given: UZS
+        if self.instance.kind != Material.Kind.SERVICE:  # services are kept in their own handbook (ServiceForm)
+            self.fields["kind"].choices = [c for c in self.fields["kind"].choices if c[0] != Material.Kind.SERVICE]
 
     def clean_price_currency(self):
         return self.cleaned_data.get("price_currency") or "UZS"
@@ -474,7 +567,7 @@ class ProductForm(BootstrapFormMixin, forms.ModelForm):
 
     class Meta:
         model = Product
-        fields = ["name", "sales_name", "volume", "position", "is_active"]
+        fields = ["name", "sales_name", "volume", "position", "is_bought", "is_active"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -505,7 +598,9 @@ class RecipeLineForm(BootstrapFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["material"].queryset = Material.objects.filter(is_active=True)
+        self.fields["material"].queryset = Material.objects.goods().filter(
+            is_active=True
+        )  # services: Production › Services
 
     def clean_allowed_loss(self):
         value = self.cleaned_data.get("allowed_loss")
@@ -519,6 +614,20 @@ RecipeFormSet = inlineformset_factory(
 
 class CalculationForm(BootstrapFormMixin, forms.Form):
     """The production calculation of one product and day: how much was made, and from what."""
+
+    contractor = forms.ModelChoiceField(
+        label=_("Bottled by"), queryset=Company.objects.none(), required=False, empty_label="—",
+        help_text=_("Its service tariff prices the bottling and marking; that much is owed to it."),
+    )  # fmt: skip
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from .tariffs import Tariffs
+
+        chosen = self.initial.get("contractor")
+        self.fields["contractor"].queryset = Company.objects.filter(
+            Q(pk__in=Tariffs().contractors()) | Q(pk=chosen or 0)
+        ).order_by("name")
 
     quantity = forms.IntegerField(
         label=_("Finished product, units"),
@@ -594,7 +703,7 @@ class BaseCalculationLineFormSet(forms.BaseFormSet):
         super().__init__(*args, **kwargs)
 
     def get_form_kwargs(self, index):
-        return {**super().get_form_kwargs(index), "materials": Material.objects.all()}
+        return {**super().get_form_kwargs(index), "materials": Material.objects.goods()}
 
     def clean(self):
         seen = set()
@@ -637,6 +746,8 @@ class BaseCalculationLineFormSet(forms.BaseFormSet):
         """Initial rows from a run's or recipe's lines, with raw norms shown per 1000 l."""
         rows = []
         for line in lines:
+            if line.material.kind == Material.Kind.SERVICE:  # shown apart: the product's services, priced by tariff
+                continue
             norm = line.quantity_per_unit
             if line.material.kind == Material.Kind.RAW:
                 norm = (norm * 1000 / product.volume).quantize(Decimal("0.0000001"), rounding=ROUND_HALF_UP)
@@ -698,6 +809,20 @@ class ImportForm(BootstrapFormMixin, forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["stock_date"].initial = timezone.localdate()
+
+
+class LocalReceiptsUploadForm(BootstrapFormMixin, forms.Form):
+    """The local receipts journal kept from 1C: the «Местный» sheet of «БАЛАНС», or a 1C export with its headings."""
+
+    file = WorkbookField(label=_("Local receipts journal (.xlsx)"))
+    month = forms.DateField(
+        label=_("Month"),
+        required=False,
+        widget=forms.DateInput(attrs={"type": "month"}, format="%Y-%m"),
+        input_formats=["%Y-%m", "%Y-%m-%d"],
+        help_text=_("Only this month's invoices. Empty: every month in the file."),
+    )
+    dry_run = forms.BooleanField(label=_("Only check, don't save"), required=False, initial=True)
 
 
 class RecipeUploadForm(BootstrapFormMixin, forms.Form):
@@ -855,12 +980,23 @@ class ProductOpeningForm(BootstrapFormMixin, forms.Form):
                 label=product.name, required=False, min_value=0,
                 widget=forms.NumberInput(attrs={"inputmode": "numeric", "data-counted": product.pk}),
             )  # fmt: skip
+            # What a unit of it cost to make, in USD (it was made before any batch here): the stock
+            # report and the margin value it with this until the first batch.
+            self.fields[f"cost_{product.pk}"] = forms.DecimalField(
+                label=product.name, required=False, min_value=0, max_digits=12, decimal_places=4,
+                initial=product.opening_cost,
+                widget=forms.TextInput(attrs={"inputmode": "decimal", "placeholder": "0.0000"}),
+            )  # fmt: skip
 
     def rows(self):
         return [
-            (product, self.books.get(product.pk, 0), self[f"counted_{product.pk}"], self[f"opening_{product.pk}"])
+            (product, self.books.get(product.pk, 0), self[f"counted_{product.pk}"], self[f"opening_{product.pk}"],
+             self[f"cost_{product.pk}"])
             for product in self.products
-        ]
+        ]  # fmt: skip
+
+    def costs(self) -> dict:
+        return {product: self.cleaned_data.get(f"cost_{product.pk}") for product in self.products}
 
     def clean(self):
         cleaned = super().clean()
@@ -880,3 +1016,221 @@ class ProductOpeningForm(BootstrapFormMixin, forms.Form):
 
     def quantities(self) -> dict:
         return {product: self.cleaned_data.get(f"opening_{product.pk}") or 0 for product in self.products}
+
+
+QUANTITY_BASED = {LandedCost.Kind.AIR, LandedCost.Kind.TRANSPORT_LOCAL}  # by the piece, as the «Импорт» sheet
+
+
+class LandedHeaderForm(OpenPeriodFormMixin, BootstrapFormMixin, forms.Form):
+    """What the costs typed below have in common: the day, the rate, the ГТД, and the receipts they belong to."""
+
+    date = forms.DateField(label=_("Date"), widget=DATE_WIDGET)
+    rate = QuantityField(
+        label=_("USD rate"), required=False, min_value=Decimal("0.0001"),
+        widget=forms.TextInput(attrs={"data-number": "4", "data-landed-rate": ""}),
+        help_text=_("UZS per USD, for the costs in USD. Empty: the rate of the date."),
+    )  # fmt: skip
+    gtd_number = forms.CharField(label=_("ГТД number"), max_length=60, required=False)
+    gtd_date = forms.DateField(label=_("ГТД date"), required=False, widget=DATE_WIDGET)
+    receipts = forms.ModelMultipleChoiceField(
+        label=_("Which deliveries the costs are for"), queryset=MaterialReceipt.objects.none(),
+        widget=forms.CheckboxSelectMultiple(attrs={"data-landed-receipt": ""}),
+    )  # fmt: skip
+
+    def __init__(self, *args, chosen=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.initial["date"] = self.initial.get("date") or timezone.localdate()
+        # The receipts of the last half year, and those chosen already.
+        since = timezone.localdate() - datetime.timedelta(days=183)
+        self.fields["receipts"].queryset = (
+            MaterialReceipt.objects.posted().filter(Q(date__gte=since) | Q(pk__in=list(chosen)))
+            .select_related("supplier").order_by("-date", "-id")
+        )  # fmt: skip
+
+
+class LandedRowForm(BootstrapFormMixin, forms.Form):
+    """One cost: its kind, amount and currency, whom it is owed and how it is shared out. Empty: skipped."""
+
+    kind = forms.ChoiceField(label=_("Cost"), choices=[("", "—"), *LandedCost.Kind.choices], required=False,
+                             widget=forms.Select(attrs={"data-landed": "kind"}))  # fmt: skip
+    amount = MoneyField(label=_("Amount"), required=False, widget=forms.TextInput(attrs={"data-landed": "amount"}))
+    currency = forms.ChoiceField(label=_("Currency"), choices=[("USD", "USD"), ("UZS", "UZS")], initial="USD",
+                                 widget=forms.Select(attrs={"data-landed": "currency"}))  # fmt: skip
+    basis = forms.ChoiceField(
+        label=_("Shared out"), choices=LandedCost.Basis.choices, initial=LandedCost.Basis.VALUE,
+        widget=forms.Select(attrs={"data-landed": "basis"}),
+    )  # fmt: skip
+    company = forms.ModelChoiceField(label=_("Paid to"), queryset=Company.objects.none(), required=False,
+                                     widget=forms.Select(attrs=SEARCHABLE))  # fmt: skip
+    note = forms.CharField(label=_("Note"), max_length=255, required=False)
+
+    def __init__(self, *args, automatic=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        # A kind counted from «Оборот» (LandedRule) isn't offered: typed too, it would count twice. A saved cost
+        # of that kind, being edited, keeps it.
+        self.automatic = set(automatic) - {self.initial.get("kind")}
+        self.fields["kind"].choices = [(value, label) for value, label in self.fields["kind"].choices
+                                       if value not in self.automatic]  # fmt: skip
+        field = self.fields["company"]
+        field.queryset = Company.objects.filter(is_own=False).order_by("name")
+        # The list of companies is long: the page sends it once (landed.js fills each row's select from it);
+        # a row renders only its own choice. The queryset still checks what is posted.
+        chosen = self.data.get(self.add_prefix("company")) if self.is_bound else self.initial.get("company")
+        company = Company.objects.filter(pk=chosen).first() if str(chosen or "").isdigit() else None
+        choices = [("", "—")] + ([(company.pk, company.name)] if company else [])
+        field.widget = forms.Select(attrs={**SEARCHABLE, "data-landed-company": ""}, choices=choices)
+
+    @property
+    def filled(self) -> bool:
+        return bool(self.is_valid() and self.cleaned_data.get("kind") and self.cleaned_data.get("amount"))
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("kind") and not cleaned.get("amount"):
+            self.add_error("amount", _("Type the amount."))
+        if cleaned.get("amount") and not cleaned.get("kind"):
+            self.add_error("kind", _("Choose what the cost is."))
+        return cleaned
+
+
+class BaseLandedRowFormSet(forms.BaseFormSet):
+    def clean(self):
+        super().clean()
+        if not any(form.cleaned_data.get("kind") and form.cleaned_data.get("amount") for form in self.forms
+                   if hasattr(form, "cleaned_data")):  # fmt: skip
+            raise forms.ValidationError(_("Type at least one cost."))
+
+
+def landed_rows(extra: int):
+    return formset_factory(LandedRowForm, formset=BaseLandedRowFormSet, extra=extra, max_num=30)
+
+
+def automatic_kinds() -> set:
+    """The cost kinds counted from «Оборот» by an active LandedRule."""
+    return set(LandedRule.objects.filter(is_active=True).values_list("kind", flat=True))
+
+
+class ImportSheetUploadForm(BootstrapFormMixin, forms.Form):
+    """The «БАЛАНС» workbook with its «Импорт» sheet: the month's import invoices, costs and ГТД."""
+
+    file = WorkbookField(label=_("Balance workbook (.xlsx)"))
+    month = forms.DateField(
+        label=_("Month"), widget=forms.DateInput(attrs={"type": "month"}, format="%Y-%m"),
+        input_formats=["%Y-%m", "%Y-%m-%d"], help_text=_("The month the «Импорт» sheet is for."),
+    )  # fmt: skip
+    dry_run = forms.BooleanField(label=_("Only check, don't save"), required=False, initial=True)
+
+
+class ServiceTariffForm(BootstrapFormMixin, forms.ModelForm):
+    """A contractor's price per unit for a service, from a date (Production › Service tariffs)."""
+
+    price = MoneyField(label=_("Price per unit"), min_value=Decimal("0.0001"), decimal_places=4,
+                       help_text=_("With VAT, as invoiced, in the currency beside it."))  # fmt: skip
+
+    class Meta:
+        model = ServiceTariff
+        fields = ["contractor", "service", "price", "currency", "vat_rate", "valid_from", "note"]
+        widgets = {"valid_from": DATE_WIDGET}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        chosen = self.instance.contractor_id if self.instance.pk else None
+        self.fields["contractor"].queryset = Company.objects.filter(Q(is_own=False) | Q(pk=chosen)).order_by("name")
+        self.fields["contractor"].help_text = _("Who bottles or marks: the firm chosen on «Выпуск за день».")
+        self.fields["contractor"].widget.attrs.update(SEARCHABLE)  # hundreds of firms: type to find one
+        self.fields["service"].queryset = Material.objects.services().order_by("name")
+        if not self.instance.pk and not self.initial.get("valid_from"):
+            self.initial["valid_from"] = timezone.localdate().replace(day=1)
+
+
+class ServiceForm(BootstrapFormMixin, forms.ModelForm):
+    """A service bought per can — bottling, marking — and the products it is done for (Production › Services).
+
+    The products chosen get it in their recipe at ``norm`` per unit (usually 1): «Выпуск за день» writes it off with
+    the batch, the chosen contractor's tariff prices it. Unticking a product takes it out of that recipe; batches
+    already made keep theirs."""
+
+    products = forms.ModelMultipleChoiceField(
+        label=_("Products"), queryset=Product.objects.none(), required=False,
+        widget=forms.SelectMultiple(attrs=SEARCHABLE),
+        help_text=_("The products it is done for: it goes into their recipe."),
+    )  # fmt: skip
+    norm = NormField(label=_("Per unit"), min_value=Decimal("0.0000000001"), initial=1,
+                     help_text=_("How many per finished unit (can): usually 1."))  # fmt: skip
+
+    class Meta:
+        model = Material
+        fields = ["name", "unit", "report_code", "report_name", "is_active"]
+        help_texts = {"report_code": _("Its code in «БАЛАНС» › «Зона сборки», if it has a row there.")}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.kind = Material.Kind.SERVICE
+        used = RecipeLine.objects.filter(material=self.instance) if self.instance.pk else RecipeLine.objects.none()
+        chosen = list(used.values_list("product_id", flat=True))
+        self.fields["products"].queryset = Product.objects.filter(Q(is_active=True) | Q(pk__in=chosen)).order_by("name")
+        if self.instance.pk and not self.is_bound:
+            self.initial["products"] = chosen
+            norms = list(used.values_list("quantity_per_unit", flat=True))
+            if norms:
+                self.initial["norm"] = plain(max(set(norms), key=norms.count))  # the usual one
+        if not self.instance.pk:
+            self.initial.setdefault("unit", "шт")
+
+    def save(self, commit=True):
+        service = super().save()
+        wanted = set(self.cleaned_data["products"])
+        norm = self.cleaned_data["norm"]
+        RecipeLine.objects.filter(material=service).exclude(product__in=wanted).delete()
+        current = {line.product_id: line for line in RecipeLine.objects.filter(material=service)}
+        for product in wanted:
+            line = current.get(product.pk)
+            if line is None:
+                last = product.recipe.order_by("-position").values_list("position", flat=True).first() or 0
+                RecipeLine.objects.create(product=product, material=service, quantity_per_unit=norm,
+                                          allowed_loss=Decimal(0), position=last + 1)  # fmt: skip
+            elif line.quantity_per_unit != norm:
+                line.quantity_per_unit = norm
+                line.save(update_fields=["quantity_per_unit"])
+        return service
+
+
+class TransferPriceForm(BootstrapFormMixin, forms.ModelForm):
+    """A group distributor's price per unit of a product, from a date (Sales › Transfer prices)."""
+
+    price = MoneyField(label=_("Price per unit"), min_value=Decimal("0.01"), decimal_places=2,
+                       help_text=_("UZS with VAT, as billed."))  # fmt: skip
+
+    class Meta:
+        model = TransferPrice
+        fields = ["company", "product", "price", "valid_from", "note"]
+        widgets = {"valid_from": DATE_WIDGET}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        chosen = self.instance.company_id if self.instance.pk else None
+        self.fields["company"].queryset = Company.objects.filter(Q(is_own=False) | Q(pk=chosen)).order_by("name")
+        self.fields["company"].widget.attrs.update(SEARCHABLE)
+        self.fields["product"].queryset = Product.objects.order_by("-is_active", "name")
+        self.fields["product"].widget.attrs.update(SEARCHABLE)
+        if not self.instance.pk and not self.initial.get("valid_from"):
+            self.initial["valid_from"] = timezone.localdate().replace(day=1)
+
+
+class ProductPurchaseForm(OpenPeriodFormMixin, BootstrapFormMixin, forms.ModelForm):
+    """Goods bought for resale coming in (Production › Bought goods)."""
+
+    amount = MoneyField(label=_("Total with VAT"), min_value=Decimal(0), help_text=_("UZS, as invoiced."))
+
+    class Meta:
+        model = ProductPurchase
+        fields = ["date", "supplier", "number", "product", "quantity", "amount", "vat_rate", "note"]
+        widgets = {"date": DATE_WIDGET, "supplier": forms.Select(attrs=SEARCHABLE)}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        chosen = self.instance.product_id if self.instance.pk else None
+        self.fields["product"].queryset = Product.objects.filter(Q(is_bought=True) | Q(pk=chosen)).order_by("name")
+        self.fields["supplier"].queryset = Company.objects.filter(is_own=False).order_by("name")
+        if not self.instance.pk:
+            self.initial.setdefault("date", timezone.localdate())

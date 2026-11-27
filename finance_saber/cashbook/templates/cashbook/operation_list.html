@@ -26,10 +26,24 @@
         <span class="text-muted fs-2 text-nowrap">
           {% blocktranslate with date=filters.date_to|date:"SHORT_DATE_FORMAT" %}Balance on {{ date }}{% endblocktranslate %}
         </span>
-        {% for account in accounts %}
-          {% include "cashbook/_balance_card.html" with label=account.label value=ledger.closing|get:account.value color=account.color icon=account.icon currency=account.currency %}
+        {% for account in balance_accounts %}
+          {% if balance_accounts|length > 1 %}
+            {# A click shows only this account's operations; a second click shows all again #}
+            <a href="{{ account.url }}" class="ledger-account-link text-body rounded-3 px-2 py-1{% if account.active %} active{% endif %}"
+               title="{% if account.active %}{% translate "Show all accounts" %}{% else %}{% translate "Show only this account" %}{% endif %}"{% if account.active %} aria-current="true"{% endif %}>
+              {% include "cashbook/_balance_card.html" with label=account.label value=ledger.closing|get:account.value color=account.color icon=account.icon currency=account.currency money_in=ledger.income_total|get:account.value money_out=ledger.expense_total|get:account.value %}
+            </a>
+          {% else %}
+            {% include "cashbook/_balance_card.html" with label=account.label value=ledger.closing|get:account.value color=account.color icon=account.icon currency=account.currency %}
+          {% endif %}
         {% endfor %}
         <div class="ms-auto d-flex flex-wrap gap-2 ledger-toolbar">
+          {# One-click periods; the account and other filters stay #}
+          <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="{% translate "Period" %}">
+            {% for period in periods %}
+              <a href="{{ period.url }}" class="btn {% if period.active %}btn-primary{% else %}bg-primary-subtle text-primary{% endif %}"{% if period.active %} aria-current="true"{% endif %}>{{ period.label }}</a>
+            {% endfor %}
+          </div>
           {% if perms.cashbook.add_operation %}
             {# One workbook for every desk: see the "Upload Excel" page #}
             <a href="{% url 'cashbook:workbook_import' %}" class="btn btn-sm bg-primary-subtle text-primary">
@@ -39,6 +53,11 @@
           {% if desk.is_bank and perms.cashbook.add_operation %}
             <button type="button" class="btn btn-sm bg-primary-subtle text-primary" data-bs-toggle="collapse" data-bs-target="#panel-upload" aria-expanded="false" aria-controls="panel-upload">
               <iconify-icon icon="solar:upload-minimalistic-line-duotone"></iconify-icon>{% translate "Upload statement" %}
+            </button>
+          {% endif %}
+          {% if not desk.is_bank and "card" in desk.accounts and perms.cashbook.add_operation and perms.cashbook.change_operation %}
+            <button type="button" class="btn btn-sm bg-primary-subtle text-primary" data-bs-toggle="collapse" data-bs-target="#panel-fin-kassa" aria-expanded="false" aria-controls="panel-fin-kassa">
+              <iconify-icon icon="solar:upload-minimalistic-line-duotone"></iconify-icon>{% translate "Month from «Фин оборот»" %}
             </button>
           {% endif %}
           {% if perms.cashbook.add_operation %}
@@ -81,6 +100,46 @@
           <p class="text-muted fs-2 mb-0">
             {% translate "The bank's daily .xlsx export (columns Дата, Счет/ИНН, № док, Оборот Дебет, Оборот Кредит, Назначение платежа). Lines already recorded are skipped, and known counterparties are classified automatically." %}
           </p>
+          {# «Фин оборот»: the bank's sub-accounts (block, USD, export, RUB) and the months before this desk starts #}
+          <form method="post" action="{% url 'cashbook:fin_turnover_upload' desk=desk.slug %}" enctype="multipart/form-data"
+                class="row g-2 align-items-end form-compact mt-3 pt-3 border-top">
+            {% csrf_token %}
+            <div class="col-12 col-md">
+              <label class="form-label" for="fin-turnover-file">{% translate "«Фин оборот» workbook (.xlsx)" %}</label>
+              <input type="file" name="file" id="fin-turnover-file" accept=".xlsx" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-12 col-md-auto">
+              <button type="submit" class="btn btn-outline-primary btn-sm px-4 w-100">{% translate "Load" %}</button>
+            </div>
+          </form>
+          <p class="text-muted fs-2 mb-0 mt-2">
+            {% translate "Loads the sheets «Азия блок», «Азия USD», «Азия экспорт» and «RUBL»: reservations, conversions, payments to import suppliers and export proceeds. Each row's код picks its category and company. Rows already here are skipped, so load the file every month." %}
+          </p>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if not desk.is_bank and "card" in desk.accounts and perms.cashbook.add_operation and perms.cashbook.change_operation %}
+    {# A month from «Фин оборот»: its sheets «Касса» (cash) and «П-касса» (the card) replace the month here #}
+    <div class="collapse" id="panel-fin-kassa">
+      <div class="card mb-3">
+        <div class="card-body py-3 px-4">
+          <form method="post" action="{% url 'cashbook:fin_kassa_upload' desk=desk.slug %}" enctype="multipart/form-data" class="row g-2 align-items-end form-compact">
+            {% csrf_token %}
+            <div class="col-6 col-md-auto">
+              <label class="form-label" for="fin-kassa-month">{% translate "Month" %}</label>
+              <input type="month" name="month" id="fin-kassa-month" value="{{ filters.date_from|date:'Y-m' }}" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-12 col-md">
+              <label class="form-label" for="fin-kassa-file">{% translate "«Фин оборот» workbook (.xlsx)" %}</label>
+              <input type="file" name="file" id="fin-kassa-file" accept=".xlsx" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-12 col-md-auto">
+              <button type="submit" class="btn btn-primary btn-sm px-4 w-100" data-confirm="{% translate "The month's operations here are cancelled (kept, struck through, restorable) and replaced by the workbook's rows. Go on?" %}">{% translate "Load" %}</button>
+            </div>
+          </form>
+          <p class="text-muted fs-2 mb-0 mt-2">{% translate "«Касса» becomes the cash (UZS and dollars), «П-касса» the card; an exchange and money between cash and card become transfers; each row's код picks its category or company. The month's operations here are replaced; the balances at its end are checked against the workbook." %}</p>
         </div>
       </div>
     </div>
@@ -153,15 +212,24 @@
                 <th rowspan="2">{% translate "Note" %}</th>
               {% endif %}
               <th rowspan="2">{% translate "Status" %}</th>
-              {% include "cashbook/_group_header.html" with group="income" label=income_label span=accounts|length %}
-              {% include "cashbook/_group_header.html" with group="expense" label=expense_label span=accounts|length %}
-              {% include "cashbook/_group_header.html" with group="balance" label=balance_label span=accounts|length %}
+              {% if compact %}
+                {# Many accounts: one column each for in, out and balance, every amount with its account #}
+                <th rowspan="2" class="num ledger-income">{{ income_label }}</th>
+                <th rowspan="2" class="num ledger-expense">{{ expense_label }}</th>
+                <th rowspan="2" class="num ledger-balance">{{ balance_label }}</th>
+              {% else %}
+                {% include "cashbook/_group_header.html" with group="income" label=income_label span=accounts|length %}
+                {% include "cashbook/_group_header.html" with group="expense" label=expense_label span=accounts|length %}
+                {% include "cashbook/_group_header.html" with group="balance" label=balance_label span=accounts|length %}
+              {% endif %}
               <th rowspan="2"><span class="visually-hidden">{% translate "Actions" %}</span></th>
             </tr>
             <tr>
-              {% for account in accounts %}<th class="num ledger-income g-income">{{ account.short }}</th>{% endfor %}
-              {% for account in accounts %}<th class="num ledger-expense g-expense">{{ account.short }}</th>{% endfor %}
-              {% for account in accounts %}<th class="num ledger-balance g-balance">{{ account.short }}</th>{% endfor %}
+              {% if not compact %}
+                {% for account in accounts %}<th class="num ledger-income g-income">{{ account.short }}</th>{% endfor %}
+                {% for account in accounts %}<th class="num ledger-expense g-expense">{{ account.short }}</th>{% endfor %}
+                {% for account in accounts %}<th class="num ledger-balance g-balance">{{ account.short }}</th>{% endfor %}
+              {% endif %}
             </tr>
           </thead>
           <tbody>
@@ -174,9 +242,14 @@
                   {% translate "Balance carried over from the previous page" %}
                 {% endif %}
               </td>
-              {% include "cashbook/_amount_cells.html" with group="income" values=None %}
-              {% include "cashbook/_amount_cells.html" with group="expense" values=None %}
-              {% include "cashbook/_amount_cells.html" with group="balance" values=page_opening %}
+              {% if compact %}
+                <td></td><td></td>
+                <td class="num ledger-balance-cell">{% include "cashbook/_compact_cells.html" with values=page_opening only=None %}</td>
+              {% else %}
+                {% include "cashbook/_amount_cells.html" with group="income" values=None %}
+                {% include "cashbook/_amount_cells.html" with group="expense" values=None %}
+                {% include "cashbook/_amount_cells.html" with group="balance" values=page_opening %}
+              {% endif %}
               <td></td>
             </tr>
             {% for row in page.object_list %}
@@ -209,10 +282,18 @@
                     {% else %}
                       <span class="badge {% if op.kind == 'income' %}bg-success-subtle text-success{% elif op.kind == 'expense' %}bg-danger-subtle text-danger{% else %}bg-primary-subtle text-primary{% endif %}">{{ op.get_kind_display }}</span>
                     {% endif %}
+                    {% if compact %}<div class="fs-1 text-muted text-nowrap mt-1" title="{{ op.get_account_display }}{% if op.kind == "transfer" %} → {{ op.get_to_account_display }}{% endif %}">{{ op.account|account_short }}{% if op.kind == "transfer" %} → {{ op.to_account|account_short }}{% endif %}</div>{% endif %}
                   </td>
-                  {% include "cashbook/_amount_cells.html" with group="income" values=row.income %}
-                  {% include "cashbook/_amount_cells.html" with group="expense" values=row.expense %}
-                  {% include "cashbook/_amount_cells.html" with group="balance" values=row.balance %}
+                  {% if compact %}
+
+                    <td class="num text-success">{% include "cashbook/_compact_cells.html" with values=row.income only=None %}</td>
+                    <td class="num text-danger">{% include "cashbook/_compact_cells.html" with values=row.expense only=None %}</td>
+                    <td class="num ledger-balance-cell">{% include "cashbook/_compact_cells.html" with values=row.balance only=row.touched %}</td>
+                  {% else %}
+                    {% include "cashbook/_amount_cells.html" with group="income" values=row.income %}
+                    {% include "cashbook/_amount_cells.html" with group="expense" values=row.expense %}
+                    {% include "cashbook/_amount_cells.html" with group="balance" values=row.balance %}
+                  {% endif %}
                   <td class="text-end">
                     {% if perms.cashbook.change_operation %}
                     <div class="d-flex gap-1 justify-content-end">
@@ -248,9 +329,15 @@
             <tr class="fw-semibold">
               <td class="g-article"></td><td class="gp-article"></td>
               <td colspan="{% if desk.is_bank %}6{% else %}4{% endif %}">{% translate "Total for the period" %}</td>
-              {% include "cashbook/_amount_cells.html" with group="income" values=ledger.income_total %}
-              {% include "cashbook/_amount_cells.html" with group="expense" values=ledger.expense_total %}
-              {% include "cashbook/_amount_cells.html" with group="balance" values=ledger.closing %}
+              {% if compact %}
+                <td class="num text-success">{% include "cashbook/_compact_cells.html" with values=ledger.income_total only=None %}</td>
+                <td class="num text-danger">{% include "cashbook/_compact_cells.html" with values=ledger.expense_total only=None %}</td>
+                <td class="num">{% include "cashbook/_compact_cells.html" with values=ledger.closing only=None %}</td>
+              {% else %}
+                {% include "cashbook/_amount_cells.html" with group="income" values=ledger.income_total %}
+                {% include "cashbook/_amount_cells.html" with group="expense" values=ledger.expense_total %}
+                {% include "cashbook/_amount_cells.html" with group="balance" values=ledger.closing %}
+              {% endif %}
               <td></td>
             </tr>
           </tfoot>

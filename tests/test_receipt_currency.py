@@ -27,7 +27,7 @@ def post_receipt(client, setup, currency="", rate="", quantity="100", price="5",
         "rate": rate, "note": "",
         "lines-TOTAL_FORMS": "1", "lines-INITIAL_FORMS": "0", "lines-MIN_NUM_FORMS": "1", "lines-MAX_NUM_FORMS": "1000",
         "lines-0-material": setup["sugar"].pk, "lines-0-quantity": quantity, "lines-0-price": price,
-        "lines-0-amount": amount,
+        "lines-0-amount": amount, "lines-0-vat_rate": "0",  # the currency here, not VAT
     })  # fmt: skip
 
 

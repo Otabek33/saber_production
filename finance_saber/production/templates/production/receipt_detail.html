@@ -33,6 +33,8 @@
             <dt class="col-sm-4">{% translate "Registration number" %}</dt><dd class="col-sm-8">№ {{ receipt.number }}</dd>
             <dt class="col-sm-4">{% translate "Date" %}</dt><dd class="col-sm-8">{{ receipt.date|date:"d.m.Y" }}</dd>
             {% if receipt.in_foreign_currency %}<dt class="col-sm-4">{% translate "Currency" %}</dt><dd class="col-sm-8">{{ receipt.currency }} · {% translate "rate" %} {{ receipt.rate|floatformat:"-4g" }}</dd>{% endif %}
+            <dt class="col-sm-4">{% translate "VAT" %}</dt><dd class="col-sm-8">{% if receipt.vat_total %}{{ receipt.vat_total|floatformat:"2g" }} {% translate "UZS in the total" %}{% else %}{% translate "without VAT" %}{% endif %}</dd>
+            {% if receipt.usd_rate %}<dt class="col-sm-4">{% translate "USD rate for settlements" %}</dt><dd class="col-sm-8">{{ receipt.usd_rate|floatformat:"-4g" }}</dd>{% endif %}
             {% if receipt.note %}<dt class="col-sm-4">{% translate "Note" %}</dt><dd class="col-sm-8">{{ receipt.note }}</dd>{% endif %}
             <dt class="col-sm-4">{% translate "Author" %}</dt><dd class="col-sm-8 mb-0">{{ receipt.created_by|default:"—" }}, {{ receipt.created_at|date:"d.m.Y H:i" }}</dd>
           </dl>
@@ -45,9 +47,12 @@
                 <th>{% translate "Material" %}</th>
                 <th class="num">{% translate "Quantity" %}</th>
                 <th>{% translate "Unit" %}</th>
-                <th class="num">{% translate "Price" %}{% if receipt.in_foreign_currency %}, {{ receipt.currency }}{% endif %}</th>
                 {% if receipt.in_foreign_currency %}<th class="num">{% translate "Amount" %}, {{ receipt.currency }}</th>{% endif %}
-                <th class="num">{% translate "Amount" %}, UZS</th>
+                <th class="num">{% translate "Price without VAT" %}</th>
+                <th class="num">{% translate "Amount without VAT" %}</th>
+                <th class="num">{% translate "VAT, %" %}</th>
+                <th class="num">{% translate "VAT" %}</th>
+                <th class="num">{% translate "Total with VAT" %}, UZS</th>
                 <th>{% translate "Good until" %}</th>
               </tr>
             </thead>
@@ -58,21 +63,24 @@
                   <td>{{ line.material.name }}</td>
                   <td class="num fw-semibold">{{ line.quantity|floatformat:"-3g" }}</td>
                   <td class="text-muted">{{ line.material.unit }}</td>
-                  {% if receipt.in_foreign_currency %}
-                    <td class="num">{{ line.currency_price|floatformat:"-4g" }}</td>
-                    <td class="num">{{ line.currency_amount|floatformat:"2g" }}</td>
-                  {% else %}
-                    <td class="num">{{ line.price|floatformat:"2g" }}</td>
-                  {% endif %}
-                  <td class="num">{{ line.amount|floatformat:"2g" }}</td>
+                  {% if receipt.in_foreign_currency %}<td class="num">{{ line.currency_amount|floatformat:"2g" }}</td>{% endif %}
+                  <td class="num">{{ line.net_price|floatformat:"-4g" }}</td>
+                  <td class="num">{{ line.net|floatformat:"2g" }}</td>
+                  <td class="num text-muted">{{ line.vat_rate|floatformat:"-2" }}%</td>
+                  <td class="num">{{ line.vat|floatformat:"2g" }}</td>
+                  <td class="num fw-semibold">{{ line.amount|floatformat:"2g" }}</td>
                   <td class="text-nowrap">{{ line.best_before|date:"d.m.Y"|default:"—" }}</td>
                 </tr>
               {% endfor %}
             </tbody>
             <tfoot>
               <tr class="fw-semibold">
-                <td></td><td>{% translate "Total" %}</td><td></td><td></td><td></td>
+                <td></td><td>{% translate "Total" %}</td><td></td><td></td>
                 {% if receipt.in_foreign_currency %}<td class="num">{{ receipt.currency_total|floatformat:"2g" }}</td>{% endif %}
+                <td></td>
+                <td class="num">{{ receipt.net_total|floatformat:"2g" }}</td>
+                <td></td>
+                <td class="num">{{ receipt.vat_total|floatformat:"2g" }}</td>
                 <td class="num">{{ receipt.total|floatformat:"2g" }}</td>
                 <td></td>
               </tr>
@@ -102,6 +110,60 @@
       </div>
     </div>
   </div>
+
+  {# Landed costs: transport, customs… shared out among the lines (production/landed.py) #}
+  {% if costs or receipt.in_foreign_currency %}
+    <div class="card mt-4">
+      <div class="px-4 py-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <h5 class="card-title mb-0">{% translate "Landed costs" %}</h5>
+        {% if perms.production.add_materialreceipt and not receipt.is_cancelled %}
+          <a href="{% url 'production:landed_cost_add' %}?receipt={{ receipt.pk }}&next={{ request.path|urlencode }}" class="btn btn-sm bg-primary-subtle text-primary"><iconify-icon icon="solar:add-circle-line-duotone"></iconify-icon> {% translate "Add a cost" %}</a>
+        {% endif %}
+      </div>
+      {% if costs %}
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0 ledger-table">
+            <thead><tr><th>{% translate "Date" %}</th><th>{% translate "Kind" %}</th><th>{% translate "Paid to" %}</th><th>ГТД</th><th>{% translate "Shared out" %}</th><th class="num">{% translate "Amount" %}</th></tr></thead>
+            <tbody>
+              {% for cost in costs %}
+                <tr>
+                  <td class="text-nowrap">{{ cost.date|date:"d.m.Y" }}</td>
+                  <td>
+                    {% if cost.pk %}<a href="{% url 'production:landed_cost' cost.pk %}">{{ cost.get_kind_display }}</a>{% if cost.receipts.count > 1 %} <span class="text-muted fs-1">{% blocktranslate count counter=cost.receipts.count %}over {{ counter }} receipt{% plural %}over {{ counter }} receipts{% endblocktranslate %}</span>{% endif %}
+                    {% else %}{{ cost.get_kind_display }} <a href="{{ cost.url }}" class="badge bg-success-subtle text-success fw-normal" title="{% translate "Counted by itself from the money paid on this «Оборот» line in the month" %}">{% translate "from «Оборот»" %}: {{ cost.rule.line.name }}</a>{% endif %}
+                  </td>
+                  <td>{{ cost.company.name|default:"—" }}</td>
+                  <td class="text-nowrap">{{ cost.gtd_number|default:"" }}</td>
+                  <td class="text-muted">{{ cost.get_basis_display }}</td>
+                  <td class="num text-nowrap">{{ cost.amount|floatformat:"2g" }} {{ cost.currency }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="table-responsive border-top">
+          <table class="table table-sm align-middle mb-0 ledger-table">
+            <thead><tr><th>{% translate "Material" %}</th><th class="num">{% translate "Quantity" %}</th><th class="num">{% translate "Invoice, UZS" %}</th><th class="num">{% translate "Its costs, UZS" %}</th><th class="num">{% translate "Landed, UZS" %}</th><th class="num">{% translate "Per unit, UZS" %}</th></tr></thead>
+            <tbody>
+              {% for line in receipt.lines.all %}
+                <tr>
+                  <td>{{ line.material.name }}</td>
+                  <td class="num">{{ line.quantity|floatformat:"-3g" }} <span class="text-muted fs-1">{{ line.material.unit }}</span></td>
+                  <td class="num">{{ line.amount|floatformat:"2g" }}</td>
+                  <td class="num">{{ line.extra|floatformat:"2g" }}</td>
+                  <td class="num">{{ line.landed_total|floatformat:"2g" }}</td>
+                  <td class="num fw-semibold">{{ line.landed_price|floatformat:"-4g" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+            <tfoot><tr class="fw-semibold"><td colspan="2">{% translate "Total" %}</td><td class="num">{{ receipt.total|floatformat:"2g" }}</td><td class="num">{{ extras_total|floatformat:"2g" }}</td><td></td><td></td></tr></tfoot>
+          </table>
+        </div>
+      {% else %}
+        <div class="card-body px-4 py-3 text-muted">{% translate "No costs yet. Add the transport, the customs fee and duty, the declarant… as they come: each material then costs what it took to bring it in (Landed cost of imports)." %}</div>
+      {% endif %}
+    </div>
+  {% endif %}
 
   {# Forward tracing: where each line's material went, first in, first out (production/traceability.py) #}
   {% if uses %}

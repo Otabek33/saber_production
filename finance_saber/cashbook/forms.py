@@ -9,6 +9,7 @@ from django.utils.translation import gettext_lazy as _
 from finance_saber.core.forms import BootstrapFormMixin
 
 from .models import (
+    ACCOUNT_CURRENCY,
     Account,
     Article,
     ArticleKind,
@@ -106,7 +107,8 @@ class OperationForm(BootstrapFormMixin, forms.ModelForm):
         self.fields["account"].choices = desk.account_choices
         self.fields["to_account"].choices = [("", "—"), *desk.account_choices]
         self.show_account = len(desk.accounts) > 1
-        self.show_rate = Account.CASH_USD in desk.accounts  # the rate only matters where USD is kept
+        # The rate only matters where foreign currency is kept.
+        self.show_rate = any(ACCOUNT_CURRENCY[account] != "UZS" for account in desk.accounts)
         if desk.is_bank:
             self.fields["counterparty"].queryset = Counterparty.objects.select_related("article")
             self.fields["category"].label = _("Article")  # bank lines are classified by article
@@ -134,7 +136,7 @@ class CounterpartyForm(BootstrapFormMixin, forms.ModelForm):
 
     class Meta:
         model = Counterparty
-        fields = ["reference", "name", "inn", "account_number", "article", "region", "company"]
+        fields = ["reference", "name", "inn", "account_number", "article", "category", "region", "company"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -171,7 +173,7 @@ COMPANY_SECTIONS = [
         ["country", "area", "city", "district", "address", "postal_address", "landmark", "postal_code", "gps"],
     ),
     (_("Contacts and classification"), ["phone", "email", "group", "category", "kind", "work_zones"]),
-    (_("Codes"), ["smartup_id", "smartup_owner_id", "code", "barcode", "oked", "vat_number"]),
+    (_("Codes"), ["report_code", "smartup_id", "smartup_owner_id", "code", "barcode", "oked", "vat_number"]),
 ]
 
 
@@ -212,9 +214,9 @@ class RegionForm(BootstrapFormMixin, forms.ModelForm):
 
 class StatementUploadForm(BootstrapFormMixin, forms.Form):
     file = forms.FileField(
-        label=_("Bank statement (.xlsx)"),
-        validators=[FileExtensionValidator(["xlsx"])],
-        widget=forms.ClearableFileInput(attrs={"accept": ".xlsx"}),
+        label=_("Bank statement (.xlsx, or the bank's .xls of all accounts)"),
+        validators=[FileExtensionValidator(["xlsx", "xls"])],
+        widget=forms.ClearableFileInput(attrs={"accept": ".xlsx,.xls"}),
     )
 
     def clean_file(self):
@@ -282,7 +284,13 @@ class ArticleForm(BootstrapFormMixin, forms.ModelForm):
 class CategoryForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = Category
-        fields = ["article", "name", "is_active"]
+        fields = ["article", "name", "report_line", "is_active"]
+        widgets = {"report_line": forms.Select(attrs={"data-searchable": ""})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["report_line"].queryset = self.fields["report_line"].queryset.filter(is_active=True)
+        self.fields["report_line"].empty_label = _("Not linked yet")
 
 
 class LedgerFilterForm(BootstrapFormMixin, forms.Form):

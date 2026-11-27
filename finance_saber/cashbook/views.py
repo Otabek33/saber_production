@@ -1,4 +1,5 @@
 import datetime
+from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.contrib.messages.views import SuccessMessageMixin
@@ -6,7 +7,7 @@ from django.core.paginator import Paginator
 from django.db.models import Count, F, Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
-from django.utils import timezone
+from django.utils import formats, timezone
 from django.utils.functional import cached_property
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
@@ -15,7 +16,7 @@ from django.views.generic import CreateView, DetailView, ListView, TemplateView,
 
 from finance_saber.core.permissions import PermissionMixin, permission
 
-from . import bank, company_files, exports, handbooks, importer, workbook
+from . import bank, bank_report, company_files, exports, handbooks, importer, workbook
 from .forms import (
     ArticleForm,
     CategoryForm,
@@ -34,6 +35,7 @@ from .ledger import build_ledger
 from .models import (
     ACCOUNT_CURRENCY,
     ACCOUNT_DISPLAY,
+    Account,
     Article,
     ArticleKind,
     CashDesk,
@@ -81,6 +83,9 @@ class DeskMixin:
             kinds=Kind,
             **kwargs,
         )
+
+
+COMPACT_FROM = 3  # accounts shown as columns at most; more: one column with the account beside each amount
 
 
 class OperationListView(PermissionMixin, DeskMixin, TemplateView):
@@ -177,7 +182,7 @@ class OperationListView(PermissionMixin, DeskMixin, TemplateView):
         # is pressed, and opens again only after an operation was just added or the form has errors.
         entry_form = kwargs.get("entry_form")
         active_filters = self.count_active_filters(filters)
-        return super().get_context_data(
+        context = super().get_context_data(
             filter_form=filter_form,
             filters=filters,
             ledger=ledger,
@@ -187,8 +192,52 @@ class OperationListView(PermissionMixin, DeskMixin, TemplateView):
             entry_open="entry_kind" in self.request.GET or bool(entry_form and entry_form.is_bound),
             active_filters=active_filters,
             filters_open=bool(active_filters) or not filter_form.is_valid(),
+            periods=self.periods(filters),
             **kwargs,
         )
+        # Every account's balance on top, each a link to its own operations; the table shows only the
+        # chosen account's columns (a bank desk keeps five: main, block, USD, export, RUB).
+        chosen = filters.get("account") or ""
+        context["balance_accounts"] = [
+            {**account, "active": account["value"] == chosen,
+             "url": self.query(account=None if account["value"] == chosen else account["value"])}
+            for account in context["accounts"]
+        ]  # fmt: skip
+        if chosen:
+            context["accounts"] = [account for account in context["accounts"] if account["value"] == chosen]
+        # More than three accounts (the bank) don't fit as a column each: one column, the account beside it.
+        context["compact"] = len(context["accounts"]) > COMPACT_FROM
+        return context
+
+    def query(self, **changes) -> str:
+        """This page's query string with ``changes`` applied (None removes a key), back on the last page."""
+        query = self.request.GET.copy()
+        for name in ("page", "entry_date", "entry_kind", *changes):
+            query.pop(name, None)
+        for name, value in changes.items():
+            if value is not None:
+                query[name] = value
+        return f"?{query.urlencode()}" if query else "?"
+
+    def periods(self, filters) -> list[dict]:
+        """One-click periods for the toolbar: this month, last month, this quarter, this year, last year."""
+        today = timezone.localdate()
+        month = today.replace(day=1)
+        last_month_end = month - datetime.timedelta(days=1)
+        quarter = month.replace(month=(month.month - 1) // 3 * 3 + 1)
+        spans = [
+            (_("This month"), month, today),
+            (_("Last month"), last_month_end.replace(day=1), last_month_end),
+            (_("This quarter"), quarter, today),
+            (_("This year"), today.replace(month=1, day=1), today),
+            (_("Last year"), today.replace(year=today.year - 1, month=1, day=1),
+             today.replace(year=today.year - 1, month=12, day=31)),
+        ]  # fmt: skip
+        return [
+            {"label": label, "url": self.query(date_from=start.isoformat(), date_to=end.isoformat()),
+             "active": (filters.get("date_from"), filters.get("date_to")) == (start, end)}
+            for label, start, end in spans
+        ]  # fmt: skip
 
 
 class OperationUpdateView(PermissionMixin, DeskMixin, SuccessMessageMixin, UpdateView):
@@ -220,6 +269,10 @@ def upload_statement(request, desk):
         for error in form.errors.get("file", []):
             messages.error(request, error)
         return redirect(desk)
+    content = form.cleaned_data["file"].read()
+    if bank_report.is_report(content):  # the bank's statement of all our accounts (an HTML table named .xls)
+        return _record_bank_report(request, desk, content)
+    form.cleaned_data["file"].seek(0)
     try:
         lines = bank.read_statement(form.cleaned_data["file"])
     except bank.StatementError as error:
@@ -243,6 +296,173 @@ def upload_statement(request, desk):
         query = f"?date_from={min(dates).isoformat()}&date_to={max(dates).isoformat()}"
         return redirect(desk.get_absolute_url() + query)
     return redirect(desk)
+
+
+@require_POST
+@permission(change="cashbook.add_operation")
+def upload_fin_turnover(request, desk):
+    """Load «Фин оборот» onto a bank desk: the sub-accounts and the months before the desk starts."""
+    from . import fin_turnover
+
+    desk = get_object_or_404(CashDesk, slug=desk, is_active=True, kind="bank")
+    form = StatementUploadForm(request.POST, request.FILES)
+    if not form.is_valid():
+        for error in form.errors.get("file", []):
+            messages.error(request, error)
+        return redirect(desk)
+    try:
+        workbook = fin_turnover.read(form.cleaned_data["file"])
+    except fin_turnover.WorkbookError:
+        messages.error(request, _("This isn't the «Фин оборот» workbook: it needs the sheets «Asia» and «Азия блок»."))
+        return redirect(desk)
+    result = fin_turnover.load(workbook, desk, user=request.user)
+    messages.success(request, _(
+        "«Фин оборот» loaded: %(created)s operations added (%(transfers)s of them transfers between the bank's "
+        "accounts), %(converted)s bank lines turned into the transfers they were, %(duplicates)s already there."
+    ) % {"created": result.total, "transfers": result.created["transfers"], "converted": result.converted,
+         "duplicates": result.duplicates})  # fmt: skip
+    if result.rates:
+        messages.info(request, _("Exchange rates from its sheet «Курс»: %(days)s days added or corrected.") % {
+            "days": result.rates})  # fmt: skip
+    if result.learned and result.learned.matched:
+        messages.info(request, _(
+            "The bank's lines filed by the codes of «Asia»: %(matched)s found, %(changed)s filed differently now; "
+            "%(counterparties)s counterparties remember their category for the next statements."
+        ) % {"matched": result.learned.matched, "changed": result.learned.changed,
+             "counterparties": result.learned.counterparties})  # fmt: skip
+        if result.learned.missing_companies:
+            codes = ", ".join(str(code.normalize()) for code in sorted(result.learned.missing_companies))
+            text = _("No company has these codes, their bank lines stay as they were: %(codes)s.")
+            messages.warning(request, text % {"codes": codes})
+    if result.main_months:
+        months = ", ".join(formats.date_format(month, "F Y") for month in result.main_months)
+        messages.info(request, _("The main account's earlier months were loaded too: %(months)s.") % {"months": months})
+    if result.missing_codes:
+        codes = ", ".join(str(code.normalize()) for code in sorted(result.missing_codes))
+        messages.warning(request, _(
+            "No company has these codes yet, so those rows have no partner: %(codes)s. Give the companies "
+            "their code (Companies) and load the file again."
+        ) % {"codes": codes})  # fmt: skip
+    if result.unknown_codes:
+        codes = ", ".join(str(code.normalize()) for code in sorted(result.unknown_codes))
+        messages.warning(request, _("Codes that are no report line, filed as «Не распределено»: %(codes)s.") % {
+            "codes": codes})  # fmt: skip
+    for sheet, row, text in result.problems[:10]:
+        messages.warning(request, f"{sheet} {row}: {text}" if sheet else text)
+    if len(result.problems) > 10:
+        messages.warning(request, _("…and %(count)s more rows to check.") % {"count": len(result.problems) - 10})
+    return redirect(desk)
+
+
+def _record_bank_report(request, desk, content: bytes):
+    """Record «ABS/Клиент-Банк»'s statement of all accounts and say how each account compares."""
+    try:
+        sections = bank_report.read(content)
+    except bank_report.ReportError:
+        messages.error(request, _("Couldn't read the statement: it has no account sections («Cчет: …»)."))
+        return redirect(desk)
+    result = bank_report.record(sections, desk, user=request.user)
+    messages.success(request, _(
+        "Statement recorded: %(created)s operations added (%(transfers)s transfers and conversions), %(found)s "
+        "were in the books already, %(converted)s expenses turned into the transfers they were."
+    ) % {"created": result.total, "transfers": result.created["transfer"] + result.created["conversion"],
+         "found": result.duplicates + result.adopted, "converted": result.converted})  # fmt: skip
+    labels = dict(Account.choices)
+    for check in result.checks:
+        currency = ACCOUNT_CURRENCY[check.account]
+        if check.ok:
+            continue
+        if not check.period_difference:
+            messages.warning(request, _(
+                "%(account)s: the statement's period matches; the gap of %(difference)s %(currency)s comes from "
+                "before it (the books' opening is %(books)s, the bank's %(bank)s)."
+            ) % {"account": labels[check.account], "currency": currency,
+                 "difference": formats.number_format(check.difference, 2, force_grouping=True),
+                 "books": formats.number_format(check.books_opening, 2, force_grouping=True),
+                 "bank": formats.number_format(check.opening, 2, force_grouping=True)})  # fmt: skip
+        else:
+            messages.warning(request, _(
+                "%(account)s: the books close at %(books)s, the bank at %(bank)s %(currency)s — %(earlier)s of it "
+                "from before the statement's period, %(period)s within it."
+            ) % {"account": labels[check.account], "currency": currency,
+                 "books": formats.number_format(check.books_closing, 2, force_grouping=True),
+                 "bank": formats.number_format(check.closing, 2, force_grouping=True),
+                 "earlier": formats.number_format(check.opening_difference, 2, force_grouping=True),
+                 "period": formats.number_format(check.period_difference, 2, force_grouping=True)})  # fmt: skip
+    if result.extra:
+        listed = "; ".join(
+            f"{formats.date_format(operation.date, 'SHORT_DATE_FORMAT')} {operation.get_kind_display().lower()} "
+            f"{formats.number_format(operation.amount, 2, force_grouping=True)} {operation.counterparty or ''}".strip()
+            for operation in result.extra[:12]
+        )
+        messages.warning(request, _(
+            "In the books but not in the bank's statement (a duplicate of an earlier upload, or a payment the bank "
+            "didn't make) — check them and cancel what is wrong: %(listed)s%(more)s"
+        ) % {"listed": listed, "more": "…" if len(result.extra) > 12 else ""})  # fmt: skip
+    if result.skipped_accounts:
+        numbers = ", ".join(f"{number} ({count})" for number, count in result.skipped_accounts)
+        messages.warning(request, _("Accounts the bank desk doesn't keep, their lines left out: %(numbers)s.") % {
+            "numbers": numbers})  # fmt: skip
+    if result.unpaired:
+        messages.warning(request, _(
+            "%(count)s conversion lines without their other side: recorded under «Не распределено», check them."
+        ) % {"count": len(result.unpaired)})  # fmt: skip
+    if result.unclassified:
+        messages.warning(request, _("%(lines)s lines need an article: see Counterparties.") % {
+            "lines": result.unclassified})  # fmt: skip
+    if result.dates:
+        query = f"?date_from={min(result.dates).isoformat()}&date_to={max(result.dates).isoformat()}"
+        return redirect(desk.get_absolute_url() + query)
+    return redirect(desk)
+
+
+@require_POST
+@permission(change=("cashbook.add_operation", "cashbook.change_operation"))
+def upload_fin_kassa(request, desk):
+    """Replace a month of a cash desk with the sheets «Касса» and «П-касса» of «Фин оборот»."""
+    from . import fin_kassa, fin_turnover
+
+    desk = get_object_or_404(CashDesk, slug=desk, is_active=True, kind="cash")
+    from django.utils.dateparse import parse_date
+
+    month = parse_date((request.POST.get("month") or "") + "-01")
+    form = StatementUploadForm(request.POST, request.FILES)
+    if month is None or not form.is_valid() or Account.CARD not in desk.accounts:
+        messages.error(request, _("Choose the month and the «Фин оборот» workbook (.xlsx)."))
+        return redirect(desk)
+    try:
+        rows, balances = fin_kassa.read(form.cleaned_data["file"], month)
+    except fin_turnover.WorkbookError:
+        text = _("This isn't the «Фин оборот» workbook: it needs the sheets «Касса» and «П-касса».")
+        messages.error(request, text)
+        return redirect(desk)
+    result = fin_kassa.load(rows, balances, month, desk, user=request.user)
+    messages.success(request, _(
+        "%(month)s loaded from «Касса» and «П-касса»: %(created)s operations (%(exchanges)s exchanges, "
+        "%(transfers)s transfers between cash and card); %(duplicates)s that were there and the file repeats "
+        "removed as duplicates."
+    ) % {"month": formats.date_format(month, "F Y"), "created": result.total, "exchanges": result.created["exchange"],
+         "transfers": result.created["transfer"], "duplicates": result.duplicates})  # fmt: skip
+    if result.cancelled:
+        text = _(
+            "%(count)s operations that were there aren't in the file: kept cancelled (struck through), check them."
+        )
+        messages.warning(request, text % {"count": result.cancelled})
+    labels = dict(Account.choices)
+    for account, in_file, books in result.checks:
+        if in_file != books:
+            text = _("%(account)s at the month's end: the workbook %(workbook)s, the books %(books)s.")
+            messages.warning(request, text % {
+                "account": labels[account], "workbook": formats.number_format(in_file, 2, force_grouping=True),
+                "books": formats.number_format(books, 2, force_grouping=True)})  # fmt: skip
+    if result.unpaired:
+        listed = "; ".join(f"{formats.date_format(row.date, 'SHORT_DATE_FORMAT')} {row.sheet} {row.note[:40]}"
+                           for row in result.unpaired[:8])  # fmt: skip
+        text = _("Transfer rows without their other side, recorded as income or expense: %(rows)s.")
+        messages.warning(request, text % {"rows": listed})
+    first = month.replace(day=1)
+    last = (first + datetime.timedelta(days=32)).replace(day=1) - datetime.timedelta(days=1)
+    return redirect(f"{desk.get_absolute_url()}?date_from={first.isoformat()}&date_to={last.isoformat()}")
 
 
 # Session key holding the token of the workbook checked on the import page.
@@ -329,7 +549,7 @@ class HandbookView(PermissionMixin, ListView):
 
     def get_queryset(self):
         return Article.objects.prefetch_related(
-            Prefetch("categories", queryset=Category.objects.order_by("name")), "desks"
+            Prefetch("categories", queryset=Category.objects.select_related("report_line").order_by("name")), "desks"
         )
 
     def get_context_data(self, **kwargs):
@@ -455,7 +675,7 @@ def filter_counterparties(counterparties, params):
             Q(name__icontains=query) | Q(inn__icontains=query) | Q(account_number__icontains=query)
         )
     if params.get("status") == "unclassified":
-        counterparties = counterparties.filter(article__isnull=True)
+        counterparties = counterparties.filter(pk__in=bank.unclassified_counterparties())
     if params.get("region", "").isdigit():
         counterparties = counterparties.filter(region_id=params["region"])
     if params.get("company") == "none":
@@ -573,13 +793,25 @@ class CounterpartyUpdateView(CounterpartyFormMixin, UpdateView):
     extra_context = {"title": _("Edit counterparty"), "section_url": reverse_lazy("cashbook:counterparties")}
 
 
+def _is_code(text: str) -> bool:
+    """A «Фин оборот» code typed in the search: 82, 89.1."""
+    try:
+        Decimal(text.replace(",", "."))
+    except InvalidOperation:
+        return False
+    return text.replace(",", ".").replace(".", "", 1).isdigit()
+
+
 def filter_companies(companies, params):
     """Narrow companies by the list's filters: search, head companies or filials, region, category."""
     if query := params.get("q", "").strip():
-        companies = companies.filter(
+        found = (
             Q(name__icontains=query) | Q(short_name__icontains=query) | Q(inn__icontains=query)
             | Q(smartup_id=query) | Q(phone__icontains=query) | Q(address__icontains=query)
         )  # fmt: skip
+        if _is_code(query):  # a «Фин оборот» code: 82, 89.1
+            found |= Q(report_code=Decimal(query.replace(",", ".")))
+        companies = companies.filter(found)
     show = params.get("show", "" if query else "heads")
     if show == "heads":
         companies = companies.filter(parent__isnull=True)
@@ -665,6 +897,35 @@ def companies_seed(request):
     if response := company_files.seed_response():
         return response
     messages.error(request, _("The project has no such file yet. Write it with: manage.py export_companies --seed"))
+    return redirect("cashbook:companies")
+
+
+@require_POST
+@permission(view="cashbook.view_company", change="cashbook.change_company")
+def company_codes_import(request):
+    """Give companies their «Фин оборот» code from that workbook: by INN, else by name (company_codes.py)."""
+    import openpyxl
+
+    from . import company_codes
+    from .forms import MAX_WORKBOOK_SIZE
+
+    upload = request.FILES.get("file")
+    if upload is None or not upload.name.lower().endswith(".xlsx") or upload.size > MAX_WORKBOOK_SIZE:
+        messages.error(request, _("Choose the «Фин оборот» workbook as an .xlsx file (20 MB at most)."))
+        return redirect("cashbook:companies")
+    try:
+        workbook = openpyxl.load_workbook(upload, data_only=True, read_only=True)
+    except Exception:  # not a workbook openpyxl can read
+        messages.error(request, _("This file can't be read as an Excel workbook."))
+        return redirect("cashbook:companies")
+    result = company_codes.load(workbook)
+    messages.success(request, _(
+        "Codes loaded: %(inn)s companies by INN, %(name)s by name; %(kept)s kept their code."
+    ) % {"inn": len(result.by_inn), "name": len(result.by_name), "kept": len(result.kept)})  # fmt: skip
+    if result.not_found:
+        names = ", ".join(f"{name} ({code})" for name, code in result.not_found[:15])
+        messages.warning(request, _("Not found among the companies, give them a code by hand: %(names)s") % {
+            "names": names + ("…" if len(result.not_found) > 15 else "")})  # fmt: skip
     return redirect("cashbook:companies")
 
 

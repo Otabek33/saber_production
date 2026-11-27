@@ -86,9 +86,13 @@ class MenuEntry:
 # person only until they open the page. Add a page's url name here when it is added; move the date on.
 NEW_UNTIL = datetime.date(2026, 12, 4)
 NEW_PAGES = frozenset({
-    "production:index", "production:orders", "production:material_analysis", "production:suppliers",
-    "production:costs", "production:expiry", "production:losses", "production:close", "production:margin",
-    "settlements:balances", "purchases:vendors", "purchases:bills", "purchases:payments",
+    "production:index", "production:orders", "production:landed", "production:material_analysis",
+    "production:suppliers", "production:costs", "production:expiry", "production:losses", "production:close",
+    "production:margin", "production:service_tariffs", "production:services", "production:purchases",
+    "settlements:dtkt", "settlements:compensations", "purchases:vendors", "purchases:bills", "purchases:payments",
+    "reporting:expenses", "reporting:lines", "reporting:accruals", "reporting:stock_zone", "reporting:turnover",
+    "reporting:sales", "production:transfer_prices", "reporting:balance_sheet", "reporting:profit_and_loss",
+    "reporting:fixed_assets", "reporting:comparison",
 })  # fmt: skip
 
 # The money side of the menu (accounting, purchases, reports): for roles that see the cash desks.
@@ -97,11 +101,100 @@ MONEY = "cashbook.view_operation"
 NAVIGATION = (
     NavItem(_("Dashboard"), "core:home", icon="solar:widget-2-line-duotone"),
     NavItem(
-        _("Cash desk"),
+        # All the money: the cash desks and the bank, «Фин оборот» (the month's money by code, as the old
+        # workbook), planning, and the accounts and statements. Four groups: four short columns.
+        _("Finance"),
         icon="solar:wallet-2-line-duotone",
-        children_from=cash_desk_items,
         children=(
-            NavItem(_("Upload Excel"), "cashbook:workbook_import", permission="cashbook.add_operation"),
+            NavItem(
+                pgettext_lazy("menu group", "Cash desks and bank"),
+                children_from=cash_desk_items,
+                children=(
+                    NavItem(
+                        _("Turnover"),
+                        "reporting:turnover",
+                        also_active_on=("reporting:turnover_detail",),
+                        permission="reporting.view_reportline",
+                    ),
+                    NavItem(_("Upload Excel"), "cashbook:workbook_import", permission="cashbook.add_operation"),
+                ),
+            ),
+            NavItem(
+                pgettext_lazy("menu group", "Fin turnover"),
+                children=(
+                    NavItem(
+                        _("Expenses report"),
+                        "reporting:expenses",
+                        also_active_on=("reporting:expense_detail",),
+                        permission="reporting.view_reportline",
+                    ),
+                    NavItem(_("Accruals"), "reporting:accruals", permission="reporting.view_reportline"),
+                    NavItem(
+                        _("Settlements"),
+                        "settlements:dtkt",
+                        also_active_on=(
+                            "settlements:dtkt_row",
+                            "settlements:dtkt_row_add",
+                            "settlements:dtkt_row_edit",
+                            "settlements:dtkt_import",
+                            "settlements:balances",
+                            "settlements:statement",
+                        ),
+                        permission="settlements.view_openingbalance",
+                    ),
+                    NavItem(
+                        _("Distributor compensations"),
+                        "settlements:compensations",
+                        also_active_on=("settlements:compensation", "settlements:compensation_add"),
+                        permission="settlements.view_openingbalance",
+                    ),
+                    NavItem(
+                        pgettext_lazy("report", "Stock in USD"),
+                        "reporting:stock_zone",
+                        also_active_on=("reporting:stock_prices",),
+                        permission="production.view_costs",
+                    ),
+                    NavItem(
+                        pgettext_lazy("report", "Sales by organisation"),
+                        "reporting:sales",
+                        permission="production.view_costs",
+                    ),
+                    NavItem(
+                        _("Transfer prices"),
+                        "production:transfer_prices",
+                        permission="production.view_transferprice",
+                    ),
+                ),
+            ),
+            NavItem(
+                pgettext_lazy("menu group", "Planning"),
+                children=(
+                    NavItem(_("Weekly cash plan"), "planning:cash", permission="planning.view_cashplan"),
+                    NavItem(
+                        _("Collections by region"), "planning:collections", permission="planning.view_collectionplan"
+                    ),
+                ),
+            ),
+            NavItem(
+                pgettext_lazy("menu group", "Accounts and statements"),
+                children=(
+                    NavItem(_("Profit & loss"), "reporting:profit_and_loss", permission="reporting.view_reportline"),
+                    NavItem(_("Balance sheet"), "reporting:balance_sheet", permission="reporting.view_reportline"),
+                    NavItem(_("Comparative report"), "reporting:comparison", permission="reporting.view_reportline"),
+                    NavItem(_("Fixed assets"), "reporting:fixed_assets", permission="reporting.view_reportline"),
+                    NavItem(_("Cash flow"), "core:cash_flow", permission=MONEY),
+                    NavItem(_("Chart of accounts"), "core:accounts", permission=MONEY),
+                    NavItem(_("Journal entries"), "core:journal", permission=MONEY),
+                    NavItem(_("Bank & cash"), "core:banking", permission=MONEY),
+                ),
+            ),
+        ),
+    ),
+    NavItem(
+        # Every handbook in one place: what money is classified by, and who it is with.
+        _("Handbooks"),
+        icon="solar:document-text-line-duotone",
+        children=(
             NavItem(
                 _("Handbook"),
                 "cashbook:handbook",
@@ -113,6 +206,12 @@ NAVIGATION = (
                     "cashbook:handbook_import",
                 ),
                 permission="cashbook.view_article",
+            ),
+            NavItem(
+                _("Report lines"),
+                "reporting:lines",
+                also_active_on=("reporting:line_add", "reporting:line_edit", "reporting:mapping"),
+                permission="reporting.view_reportline",
             ),
             NavItem(
                 _("Counterparties"),
@@ -131,6 +230,7 @@ NAVIGATION = (
                 also_active_on=("cashbook:company_add", "cashbook:company_edit"),
                 permission="cashbook.view_company",
             ),
+            NavItem(_("Exchange rates"), "planning:rates", permission="cashbook.view_exchangerate"),
         ),
     ),
     NavItem(
@@ -173,6 +273,16 @@ NAVIGATION = (
                         permission="production.view_materialreceipt",
                     ),
                     NavItem(
+                        _("Landed cost of imports"),
+                        "production:landed",
+                        also_active_on=(
+                            "production:landed_cost",
+                            "production:landed_cost_add",
+                            "production:landed_import",
+                        ),
+                        permission="production.view_materialreceipt",
+                    ),
+                    NavItem(
                         _("Goods in transit"),
                         "production:orders",
                         also_active_on=("production:order_new", "production:order", "production:order_edit"),
@@ -195,6 +305,7 @@ NAVIGATION = (
                 pgettext_lazy("menu group", "Finished goods"),
                 children=(
                     NavItem(_("Finished goods"), "production:products", permission="production.view_product"),
+                    NavItem(_("Bought goods"), "production:purchases", permission="production.view_productmove"),
                     NavItem(_("Production cost"), "production:costs", permission="production.view_costs"),
                     NavItem(
                         pgettext_lazy("stock page", "Shelf life"),
@@ -222,6 +333,17 @@ NAVIGATION = (
                         ),
                         permission="production.view_recipeline",
                     ),
+                    NavItem(
+                        _("Services"),
+                        "production:services",
+                        also_active_on=("production:service_add", "production:service_edit"),
+                        permission="production.view_material",
+                    ),
+                    NavItem(
+                        _("Service tariffs"),
+                        "production:service_tariffs",
+                        permission="production.view_servicetariff",
+                    ),
                     NavItem(_("Losses against norms"), "production:losses", permission="production.view_materialmove"),
                     NavItem(
                         _("Stock movements"),
@@ -236,27 +358,9 @@ NAVIGATION = (
         ),
     ),
     NavItem(
-        _("Finance"),
-        icon="solar:wallet-money-line-duotone",
-        children=(
-            NavItem(_("Weekly cash plan"), "planning:cash", permission="planning.view_cashplan"),
-            NavItem(_("Collections by region"), "planning:collections", permission="planning.view_collectionplan"),
-            NavItem(_("Exchange rates"), "planning:rates", permission="cashbook.view_exchangerate"),
-            NavItem(_("Chart of accounts"), "core:accounts", permission=MONEY),
-            NavItem(_("Journal entries"), "core:journal", permission=MONEY),
-            NavItem(_("Bank & cash"), "core:banking", permission=MONEY),
-        ),
-    ),
-    NavItem(
         _("Sales"),
         icon="solar:cart-large-2-line-duotone",
         children=(
-            NavItem(
-                _("Settlements"),
-                "settlements:balances",
-                also_active_on=("settlements:statement",),
-                permission="settlements.view_openingbalance",
-            ),
             NavItem(_("Margin"), "production:margin", permission="production.view_costs"),
             NavItem(_("Sales plan"), "sales:plan", also_active_on=("sales:import",), permission="sales.view_plan"),
             NavItem(_("Invoices"), "core:invoices", permission=MONEY),
@@ -271,15 +375,6 @@ NAVIGATION = (
                 _("Bills"), "purchases:bills", also_active_on=("purchases:bill_new",), permission="purchases.view_bill"
             ),
             NavItem(_("Payments made"), "purchases:payments", permission="purchases.view_bill"),
-        ),
-    ),
-    NavItem(
-        _("Reports"),
-        icon="solar:chart-square-line-duotone",
-        children=(
-            NavItem(_("Profit & loss"), "core:profit_and_loss", permission=MONEY),
-            NavItem(_("Balance sheet"), "core:balance_sheet", permission=MONEY),
-            NavItem(_("Cash flow"), "core:cash_flow", permission=MONEY),
         ),
     ),
     NavItem(
@@ -299,6 +394,7 @@ NAVIGATION = (
                 permission="users.change_user",
             ),
             NavItem(_("Action log"), "audit:events", permission="audit.view_auditevent"),
+            NavItem(_("Setup transfer"), "core:setup_transfer", permission="users.change_user"),
         ),
     ),
 )

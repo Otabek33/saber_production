@@ -1,0 +1,128 @@
+{% extends "layouts/app.html" %}
+{% load i18n static %}
+{% comment %}
+  Landed costs (views.landed_cost, landed.py, landed.js): 1) the deliveries the costs are for, with their goods;
+  2) the costs — several at once, as row 1 of the «Импорт» sheet; 3) as they are typed, what each material gets
+  and what one unit comes to. Editing a saved cost shows it alone.
+{% endcomment %}
+
+{% block title %}{% translate "Landed costs" %}{% endblock %}
+
+{% block vendor_css %}
+  <link rel="stylesheet" href="{% static 'matdash/libs/select2/dist/css/select2.min.css' %}">
+{% endblock %}
+
+{% block page_header %}
+  {% if cost %}{% translate "Landed cost" as page_title %}{% else %}{% translate "Landed costs of a delivery" as page_title %}{% endif %}
+  {% translate "Landed cost of imports" as section %}
+  {% include "partials/_page_header.html" with title=page_title section=section %}
+{% endblock %}
+
+{% block content %}
+  <div class="alert alert-info py-2 fs-2">
+    {% translate "How it works: a cost (transport, customs fee, broker…) is a total for the whole delivery. Tick the deliveries it is for, type the costs; each one is shared out among the goods of those deliveries — by value (the dearer the goods, the bigger the part) or by quantity (the same per piece). The table at the bottom shows what each material gets and what one unit comes to." %}
+  </div>
+  {% if rules %}
+    <div class="alert alert-success py-2 fs-2">
+      {% translate "Counted by itself each month from «Оборот», over the month's import receipts — don't type these here:" %}
+      {% for rule in rules %}<b>{{ rule.get_kind_display }}</b> ← {{ rule.line.code }} {{ rule.line.name }}{% if not forloop.last %}; {% endif %}{% endfor %}.
+    </div>
+  {% endif %}
+  <form method="post" class="form-compact" data-landed-form>
+    {% csrf_token %}
+    {{ rows.management_form }}
+    {% if header.non_field_errors or rows.non_form_errors %}<div class="alert alert-danger py-2">{{ header.non_field_errors|join:" " }} {{ rows.non_form_errors|join:" " }}</div>{% endif %}
+
+    <div class="card mb-3">
+      <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0">1 · {% translate "The delivery: the supplier and its receipts" %}</h6></div>
+      <div class="card-body px-3 py-2">
+        <div class="row g-2 mb-2">
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="landed-supplier">{% translate "Supplier of the goods" %}</label>
+            <select id="landed-supplier" class="form-select" data-landed-supplier>
+              <option value=""{% if not current_supplier %} selected{% endif %}>— {% translate "Choose a supplier" %} —</option>
+              {% if import_suppliers %}<optgroup label="{% translate "Import suppliers" %}">{% for pk, name in import_suppliers %}<option value="{{ pk }}"{% if pk == current_supplier %} selected{% endif %}>{{ name }}</option>{% endfor %}</optgroup>{% endif %}
+              {% if local_suppliers %}<optgroup label="{% translate "Local suppliers" %}">{% for pk, name in local_suppliers %}<option value="{{ pk }}"{% if pk == current_supplier %} selected{% endif %}>{{ name }}</option>{% endfor %}</optgroup>{% endif %}
+              <option value="all">{% translate "All suppliers" %}</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-2">{% include "forms/_field.html" with field=header.date %}</div>
+          <div class="col-6 col-md-2">{% include "forms/_field.html" with field=header.rate %}</div>
+          <div class="col-6 col-md-2">{% include "forms/_field.html" with field=header.gtd_number %}</div>
+          <div class="col-6 col-md-2">{% include "forms/_field.html" with field=header.gtd_date %}</div>
+        </div>
+        <p class="text-muted fs-2 mb-1">{% translate "Tick the supplier's receipts the costs are for: they are shared out among these goods." %}</p>
+        {% for error in header.receipts.errors %}<div class="invalid-feedback d-block mb-1">{{ error }}</div>{% endfor %}
+        <div class="table-responsive border rounded">
+          <table class="table table-sm align-middle mb-0 ledger-table">
+            <thead><tr><th style="width: 40px"></th><th>{% translate "Receipt" %}</th><th>{% translate "Date" %}</th><th>{% translate "Supplier" %}</th><th>{% translate "Goods" %}</th><th class="num">{% translate "Amount" %}</th></tr></thead>
+            <tbody>
+              {% for pick in picks %}
+                <tr data-landed-pick data-supplier="{{ pick.receipt.supplier_id }}" data-label="№ {{ pick.receipt.number }}">
+                  <td>{{ pick.choice.tag }}</td>
+                  <td class="text-nowrap"><label for="{{ pick.choice.id_for_label }}" class="mb-0"><b>№ {{ pick.receipt.number }}</b></label></td>
+                  <td class="text-nowrap">{{ pick.receipt.date|date:"d.m.Y" }}</td>
+                  <td>{{ pick.receipt.supplier.name }}</td>
+                  <td class="fs-2">{% for line in pick.lines %}{{ line.material.name }} — {{ line.quantity|floatformat:"-3g" }} {{ line.material.unit }}{% if not forloop.last %}<br>{% endif %}{% empty %}—{% endfor %}</td>
+                  <td class="num text-nowrap">{{ pick.total|floatformat:"2g" }} {{ pick.currency }}</td>
+                </tr>
+              {% endfor %}
+              <tr data-landed-picks-empty hidden><td colspan="6" class="text-muted text-center py-3">{% translate "Choose the supplier: its receipts of the last half year show here." %}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0">2 · {% if cost %}{% translate "The cost" %}{% else %}{% translate "The costs (a row each; empty rows are skipped)" %}{% endif %}</h6></div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 ledger-table landed-rows">
+          <thead><tr><th>{% translate "Cost" %}</th><th class="num">{% translate "Amount" %}</th><th>{% translate "Currency" %}</th><th>{% translate "Shared out" %}</th><th title="{% translate "The carrier, the broker, the customs: not required" %}">{% translate "Paid to (not required)" %}</th><th>{% translate "Note" %}</th></tr></thead>
+          <tbody>
+            {% for row in rows %}
+              <tr data-landed-row>
+                <td>{{ row.kind }}{% for error in row.kind.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</td>
+                <td>{{ row.amount }}{% for error in row.amount.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</td>
+                <td>{{ row.currency }}</td>
+                <td>{{ row.basis }}</td>
+                <td>{{ row.company }}</td>
+                <td>{{ row.note }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="card-body py-2 px-3 border-top text-muted fs-2">{% translate "By value: each material's part of the deliveries' amount. By quantity: the same per piece (air freight, local transport). «Import VAT» isn't a cost of the goods: it goes to the VAT offset." %}</div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0">3 · {% translate "How it is shared out" %}</h6></div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 ledger-table">
+          <thead data-landed-preview-head></thead>
+          <tbody data-landed-preview><tr><td class="text-muted text-center py-3">{% translate "Tick the deliveries and type a cost: the parts show here." %}</td></tr></tbody>
+          <tfoot data-landed-preview-foot></tfoot>
+        </table>
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+      <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+      <a href="{% url 'production:landed' %}" class="btn bg-primary-subtle text-primary">{% translate "Landed cost of imports" %}</a>
+    </div>
+  </form>
+  {% if cost %}
+    <form method="post" action="{% url 'production:landed_cost_delete' cost.pk %}" class="mt-2">
+      {% csrf_token %}<button type="submit" class="btn btn-sm bg-danger-subtle text-danger" data-confirm="{% translate "Delete this cost? The materials' cost goes back to without it." %}">{% translate "Delete" %}</button>
+    </form>
+  {% endif %}
+  {{ landed_data|json_script:"landed-data" }}
+  <select hidden data-landed-companies aria-hidden="true" tabindex="-1">{% for pk, name in companies %}<option value="{{ pk }}">{{ name }}</option>{% endfor %}</select>
+  <span hidden data-landed-labels data-material="{% translate "Material" %}" data-receipt="{% translate "Receipt" %}" data-quantity="{% translate "Quantity" %}" data-invoice="{% translate "Invoice, USD" %}" data-total="{% translate "Total, USD" %}" data-unit-usd="{% translate "Per unit, USD" %}" data-unit-uzs="{% translate "Per unit, UZS" %}" data-sum="{% translate "Total" %}"></span>
+{% endblock %}
+
+{% block scripts %}
+  {% include "production/_select2_scripts.html" %}
+  <script src="{% static 'js/landed.js' %}"></script>
+{% endblock %}

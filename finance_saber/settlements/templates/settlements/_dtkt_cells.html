@@ -1,0 +1,7 @@
+{# A line's (or a section's) figures on «Дт-Кт»: opening, the month (exchange difference included), closing #}
+<td class="num">{% if line.opening_debit %}{{ line.opening_debit|floatformat:"2g" }}{% endif %}</td>
+<td class="num">{% if line.opening_credit %}{{ line.opening_credit|floatformat:"2g" }}{% endif %}</td>
+<td class="num">{% if line.month_debit %}{{ line.month_debit|floatformat:"2g" }}{% endif %}</td>
+<td class="num">{% if line.month_credit %}{{ line.month_credit|floatformat:"2g" }}{% endif %}</td>
+<td class="num tv-total">{% if line.closing_debit %}{{ line.closing_debit|floatformat:"2g" }}{% endif %}</td>
+<td class="num tv-total">{% if line.closing_credit %}{{ line.closing_credit|floatformat:"2g" }}{% endif %}</td>

@@ -31,31 +31,51 @@ def test_each_cash_desk_has_its_own_menu_item(client, user, desk):
     client.force_login(user)
     url = reverse("cashbook:operations", kwargs={"desk": desk})
     response = client.get(url)
-    cash_section = next(entry for entry in response.context["nav_menu"] if entry.url == "" and entry.active)
-    assert [child.url for child in cash_section.children] == [
+    finance = next(entry for entry in response.context["nav_menu"] if entry.url == "" and entry.active)
+    assert finance.label == "Финансы"
+    groups = {str(group.label): [child.url for child in group.children] for group in finance.children}
+    assert list(groups) == ["Кассы и банк", "Фин оборот", "Планирование", "Учёт и отчёты"]
+    assert groups["Кассы и банк"] == [
         "/cash/bon/",
         "/cash/inkassa/",
         "/cash/bank/",
+        "/reports/turnover/",
         "/cash/import/",
-        "/cash/handbook/",
-        "/cash/counterparties/",
-        "/cash/companies/",
     ]
-    assert [child.url for child in cash_section.children if child.active] == [url]
+    assert groups["Фин оборот"][:2] == ["/reports/expenses/", "/reports/accruals/"]
+    active = [child.url for group in finance.children for child in group.children if child.active]
+    assert active == [url]
+
+
+def test_the_handbooks_are_together(client, user):
+    client.force_login(user)
+    response = client.get(reverse("cashbook:handbook"))
+    active = next(entry for entry in response.context["nav_menu"] if entry.active)
+    assert active.label == "Справочники"
+    assert [child.url for child in active.children] == [
+        "/cash/handbook/", "/reports/lines/", "/cash/counterparties/", "/cash/companies/", "/planning/rates/",
+    ]  # fmt: skip
 
 
 def test_sales_pages_are_in_the_sales_section(client, user):
     client.force_login(user)
-    response = client.get(reverse("settlements:balances"))
+    response = client.get(reverse("sales:plan"))
     active = [entry for entry in response.context["nav_menu"] if entry.active]
     assert [entry.label for entry in active] == ["Продажи"]
-    assert [child.url for child in active[0].children][:3] == [
-        reverse("settlements:balances"),
-        reverse("production:margin"),
-        reverse("sales:plan"),
-    ]
+    assert [child.url for child in active[0].children][:2] == [reverse("production:margin"), reverse("sales:plan")]
     production = next(entry for entry in response.context["nav_menu"] if entry.label == "Производство")
     assert not any(child.url.startswith("/sales/") for child in production.links)
+
+
+def test_settlements_are_in_fin_turnover(client, user):
+    client.force_login(user)
+    response = client.get(reverse("settlements:balances"))
+    active = [entry for entry in response.context["nav_menu"] if entry.active]
+    assert [entry.label for entry in active] == ["Финансы"]
+    groups = {str(group.label): [child.url for child in group.children] for group in active[0].children}
+    assert reverse("settlements:dtkt") in groups["Фин оборот"]  # «Дт-Кт», active on the акты сверки too
+    sales = next(entry for entry in response.context["nav_menu"] if entry.label == "Продажи")
+    assert reverse("settlements:dtkt") not in [child.url for child in sales.links]
 
 
 def test_production_is_split_into_four_groups(client, superuser):
@@ -66,10 +86,19 @@ def test_production_is_split_into_four_groups(client, superuser):
     groups = {str(group.label): [str(page.label) for page in group.children] for group in production.children}
     assert groups == {
         "Выпуск": ["Обзор", "Выпуск за день", "Журнал выпуска", "Партии выпуска"],
-        "Сырьё": ["Сырьё на складе", "Поступления сырья", "Товары в пути", "Поставщики", "Анализ сырья"],
-        "Продукция": ["Готовая продукция", "Себестоимость", "Сроки годности", "Отгрузки"],
+        "Сырьё": [
+            "Сырьё на складе",
+            "Поступления сырья",
+            "Себестоимость импорта",
+            "Товары в пути",
+            "Поставщики",
+            "Анализ сырья",
+        ],
+        "Продукция": ["Готовая продукция", "Покупные товары", "Себестоимость", "Сроки годности", "Отгрузки"],
         "Нормы и учёт": [
             "Рецептуры и нормы",
+            "Услуги",
+            "Тарифы на услуги",
             "Нормы и потери",
             "Движения склада",
             "Закрытие периода",
@@ -79,7 +108,7 @@ def test_production_is_split_into_four_groups(client, superuser):
     assert [page.url for page in production.links if page.active] == [reverse("production:orders")]
     content = response.content.decode()
     assert 'class="collapse first-level nav-groups"' in content
-    assert content.count('class="nav-group-title"') == 4
+    assert content.count('class="nav-group-title"') == 8  # Производство's four, and Финансы' four
 
 
 def test_a_group_the_user_cannot_open_is_left_out(client, operator):

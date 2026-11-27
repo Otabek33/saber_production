@@ -1,0 +1,94 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{% comment %}
+  What a «Зона сборки» opening load did (views.stock_opening, balance_opening.py): each material's opening on the
+  month's first day at its price, the usage and corrections entered on the count's day, and what was reconciled.
+{% endcomment %}
+
+{% block title %}{% translate "Opening from «БАЛАНС»" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Opening from «БАЛАНС»" as page_title %}
+  {% translate "Reports" as section %}
+  {% include "partials/_page_header.html" with title=page_title section=section %}
+{% endblock %}
+
+{% block content %}
+  <div class="alert {% if result.saved %}alert-success{% else %}alert-info{% endif %}">
+    {% if result.saved %}{% translate "Loaded." %}{% else %}{% translate "Checked, nothing was saved." %}{% endif %}
+    {% blocktranslate with month=result.month|date:"F Y" count=result.rows|length products=result.products|length %}{{ month }}: {{ count }} materials, {{ products }} products.{% endblocktranslate %}
+    {% if result.count_day %}{% blocktranslate with day=result.count_day|date:"d.m.Y" cancelled=result.cancelled %}The count of {{ day }}: {{ cancelled }} opening entries cancelled (kept in the history).{% endblocktranslate %}{% endif %}
+    {% blocktranslate with receipts=result.receipts_rebuilt %}The month's receipts made Приход: {{ receipts }}.{% endblocktranslate %}
+    <a href="{{ back }}" class="ms-2">{% translate "Stock in USD" context "report" %} ›</a>
+  </div>
+  {% if result.not_found %}
+    <div class="alert alert-warning">{% translate "Rows that match nothing here (left out): set the material's code in the report, or the product's alias." %}
+      <ul class="mb-0">{% for item in result.not_found %}<li>{{ item.names.2|default:item.names.0 }} ({% translate "row" %} {{ item.number }})</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+  {% if result.duplicates %}
+    <div class="alert alert-warning">{% translate "Rows that match the same item as another row (left out; the busier row is loaded):" %}
+      <ul class="mb-0">{% for left, kept in result.duplicates %}<li>{% translate "row" %} {{ left.number }} «{{ left.names.2|default:left.names.0 }}» → {{ kept.item.name }} ({% translate "loaded from row" %} {{ kept.number }})</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+  <div class="card mb-3">
+    <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0">{% translate "Materials" %}</h6></div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0 ledger-table">
+        <thead>
+          <tr>
+            <th>{% translate "Material" %}</th>
+            <th class="num">{% translate "Opening" context "stock zone" %}</th>
+            <th class="num">{% translate "Used (by the norms)" %}</th>
+            <th class="num">{% translate "Other receipt" %}</th>
+            <th class="num">{% translate "Other issue" %}</th>
+            <th class="num">{% translate "Reconciled with the count" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for line in result.rows %}
+            <tr>
+              <td>{{ line.sheet.item.name }} <span class="text-muted fs-1">{{ line.sheet.item.unit }}</span></td>
+              <td class="num">{{ line.opening|floatformat:"-3g" }}</td>
+              <td class="num">{% if line.out %}{{ line.out|floatformat:"-3g" }}{% endif %}</td>
+              <td class="num">{% if line.other_in %}{{ line.other_in|floatformat:"-3g" }}{% endif %}</td>
+              <td class="num">{% if line.other_out %}{{ line.other_out|floatformat:"-3g" }}{% endif %}</td>
+              <td class="num{% if line.gap %} text-warning fw-semibold{% endif %}">{% if line.gap %}{{ line.gap|floatformat:"-3g" }}{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0">{% translate "Finished goods" %}</h6></div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0 ledger-table">
+        <thead>
+          <tr>
+            <th>{% translate "Product" %}</th>
+            <th class="num">{% translate "Opening" context "stock zone" %}</th>
+            <th class="num">{% translate "Produced (besides the system's)" %}</th>
+            <th class="num">{% translate "Shipped (besides the system's)" %}</th>
+            <th class="num">{% translate "Other receipt" %}</th>
+            <th class="num">{% translate "Other issue" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for line in result.products %}
+            <tr>
+              <td>{{ line.sheet.item.name }}</td>
+              <td class="num">{{ line.opening|floatformat:"-3g" }}</td>
+              <td class="num">{% if line.made %}{{ line.made|floatformat:"-3g" }}{% endif %}</td>
+              <td class="num">{% if line.out %}{{ line.out|floatformat:"-3g" }}{% endif %}</td>
+              <td class="num">{% if line.other_in %}{{ line.other_in|floatformat:"-3g" }}{% endif %}</td>
+              <td class="num">{% if line.other_out %}{{ line.other_out|floatformat:"-3g" }}{% endif %}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="text-muted text-center py-3">—</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

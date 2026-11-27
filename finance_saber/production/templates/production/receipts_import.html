@@ -1,0 +1,102 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{% comment %}
+  Local receipts from the journal kept from 1C (production/local_receipts.py): the «Местный» sheet of
+  «БАЛАНС», or a 1C export with its headings. Each invoice becomes a material receipt with its VAT rate
+  and the rate it was kept at, so Settlements («Дт-Кт») counts the warehouse and the VAT offset as the
+  sheet did. Check first (nothing saved), then load.
+{% endcomment %}
+
+{% block title %}{% translate "Load local receipts" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Load local receipts" as page_title %}
+  {% translate "Material receipts" as section %}
+  {% include "partials/_page_header.html" with title=page_title section=section %}
+{% endblock %}
+
+{% block content %}
+  <div class="row">
+    <div class="col-xl-7">
+      <div class="card">
+        <div class="card-body p-4">
+          <form method="post" enctype="multipart/form-data" class="row g-2 align-items-end form-compact">
+            {% csrf_token %}
+            {% if form.non_field_errors %}<div class="col-12 alert alert-danger py-2 mb-2">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+            <div class="col-12">{% include "forms/_field.html" with field=form.file %}</div>
+            <div class="col-6 col-md-4">{% include "forms/_field.html" with field=form.month %}</div>
+            <div class="col-6 col-md-auto"><div class="form-check mb-2">{{ form.dry_run }} <label class="form-check-label" for="{{ form.dry_run.id_for_label }}">{{ form.dry_run.label }}</label></div></div>
+            <div class="col-12 col-md-auto"><button type="submit" class="btn btn-sm btn-primary mb-2">{% translate "Load" %}</button></div>
+          </form>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-5">
+      <div class="card"><div class="card-body p-4 text-muted fs-2">
+        <p>{% translate "The journal of local receipts as you keep it from 1C: the «Местный» sheet of the «БАЛАНС» workbook, or a 1C export with the same headings (Дата, № С/Ф, Поставщик, Код, Наименование, Кол-во, Сумма, Сумма НДС, Сумма с НДС, Курс)." %}</p>
+        <p>{% translate "Each invoice becomes a material receipt: materials are found by their code in «Зона сборки», else by name; the amount is with VAT; the VAT rate and the USD rate are the invoice's." %}</p>
+        <p class="mb-0">{% translate "In Settlements («Дт-Кт») a receipt counts without VAT as the supplier's warehouse credit and its VAT as the VAT offset, in USD at that rate. An invoice already in the system is left as it is." %}</p>
+      </div></div>
+    </div>
+  </div>
+
+  {% if result %}
+    <div class="alert {% if result.saved %}alert-success{% else %}alert-info{% endif %}">
+      {% if result.saved %}{% translate "Loaded." %}{% else %}{% translate "Checked, nothing was saved." %}{% endif %}
+      {% blocktranslate with created=result.created|length existing=result.existing|length %}New receipts: {{ created }}; already in the system: {{ existing }}.{% endblocktranslate %}
+      {% if result.skipped %}{% blocktranslate with skipped=result.skipped %}Rows of other months: {{ skipped }}.{% endblocktranslate %}{% endif %}
+    </div>
+
+    {% if result.unknown_suppliers or result.unknown_materials %}
+      <div class="card border-warning">
+        <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0 text-warning">{% translate "Not loaded: not found in the system" %}</h6></div>
+        <div class="card-body py-2 px-3 fs-2">
+          {% if result.unknown_suppliers %}
+            <p class="mb-1 fw-semibold">{% translate "Suppliers (add them in Companies, or an alias):" %}</p>
+            <ul class="mb-2">{% for name, rows in result.unknown_suppliers.items %}<li>{{ name }} <span class="text-muted">({% blocktranslate count counter=rows|length %}{{ counter }} row{% plural %}{{ counter }} rows{% endblocktranslate %})</span></li>{% endfor %}</ul>
+          {% endif %}
+          {% if result.unknown_materials %}
+            <p class="mb-1 fw-semibold">{% translate "Materials (add them, or set their code in the report):" %}</p>
+            <ul class="mb-0">{% for key, rows in result.unknown_materials.items %}<li>{{ key.0 }}{% if key.1 %} — {{ key.1 }}{% endif %} <span class="text-muted">({% blocktranslate count counter=rows|length %}{{ counter }} row{% plural %}{{ counter }} rows{% endblocktranslate %})</span></li>{% endfor %}</ul>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+
+    {% if result.invoices %}
+      <div class="card">
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0 ledger-table">
+            <thead>
+              <tr>
+                <th>{% translate "Date" %}</th><th>{% translate "Invoice" %}</th><th>{% translate "Supplier" %}</th>
+                <th class="num">{% translate "Without VAT" %}, UZS</th><th class="num">{% translate "VAT" %}, UZS</th>
+                <th class="num">{% translate "Rate" %}</th><th class="num">{% translate "Without VAT" %}, USD</th><th class="num">{% translate "VAT" %}, USD</th>
+                <th>{% translate "Status" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for invoice in result.invoices %}
+                <tr>
+                  <td class="text-nowrap">{{ invoice.date|date:"d.m.Y" }}</td>
+                  <td>{% if result.saved and invoice.receipt %}<a href="{% url 'production:receipt' invoice.receipt.pk %}">№ {{ invoice.number }}</a>{% else %}№ {{ invoice.number }}{% endif %}</td>
+                  <td>{{ invoice.company.name }}</td>
+                  <td class="num">{{ invoice.net|floatformat:"2g" }}</td>
+                  <td class="num">{{ invoice.vat|floatformat:"2g" }}</td>
+                  <td class="num text-muted">{{ invoice.rate|default_if_none:"—"|floatformat:"-2g" }}</td>
+                  <td class="num">{% if invoice.rate %}{{ invoice.net_usd|floatformat:"2g" }}{% endif %}</td>
+                  <td class="num">{% if invoice.rate %}{{ invoice.vat_usd|floatformat:"2g" }}{% endif %}</td>
+                  <td>
+                    {% if invoice.status == "created" %}<span class="badge bg-success-subtle text-success">{% if result.saved %}{% translate "loaded" %}{% else %}{% translate "will be loaded" %}{% endif %}</span>
+                    {% elif invoice.status == "exists" %}<span class="badge bg-secondary-subtle text-secondary">{% translate "already in the system" %}</span>
+                    {% else %}<span class="text-danger fs-2">{{ invoice.status }}</span>{% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% endif %}
+  {% endif %}
+{% endblock %}

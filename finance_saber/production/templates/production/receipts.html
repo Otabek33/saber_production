@@ -69,6 +69,9 @@
             <a href="{% url 'production:material_receipt' %}" class="btn btn-sm bg-success-subtle text-success">
               <iconify-icon icon="solar:import-line-duotone"></iconify-icon> {% translate "New receipt" %}
             </a>
+            <a href="{% url 'production:receipts_import' %}" class="btn btn-sm bg-secondary-subtle text-secondary">
+              <iconify-icon icon="solar:upload-line-duotone"></iconify-icon> {% translate "Load local receipts" %}
+            </a>
           {% endif %}
         </div>
       </form>

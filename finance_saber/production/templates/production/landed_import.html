@@ -1,0 +1,92 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{% comment %}
+  Loading a month of imports from the «Импорт» sheet of «БАЛАНС» (views.landed_import, import_sheet.py): the
+  invoices become receipts in USD, the cost totals and the ГТД landed costs; then each material's cost per unit
+  beside the sheet's «С/С».
+{% endcomment %}
+
+{% block title %}{% translate "Load the «Импорт» sheet" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Load the «Импорт» sheet" as page_title %}
+  {% translate "Landed cost of imports" as section %}
+  {% include "partials/_page_header.html" with title=page_title section=section %}
+{% endblock %}
+
+{% block content %}
+  <div class="row">
+    <div class="col-xl-7">
+      <div class="card">
+        <div class="card-body p-4">
+          <form method="post" enctype="multipart/form-data" class="row g-2 align-items-end form-compact">
+            {% csrf_token %}
+            <div class="col-12">{% include "forms/_field.html" with field=form.file %}</div>
+            <div class="col-6 col-md-4">{% include "forms/_field.html" with field=form.month %}</div>
+            <div class="col-6 col-md-auto"><div class="form-check mb-2">{{ form.dry_run }} <label class="form-check-label" for="{{ form.dry_run.id_for_label }}">{{ form.dry_run.label }}</label></div></div>
+            <div class="col-12 col-md-auto"><button type="submit" class="btn btn-sm btn-primary mb-2">{% translate "Load" %}</button></div>
+          </form>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-5">
+      <div class="card"><div class="card-body p-4 text-muted fs-2">
+        <p>{% translate "From the «Импорт» sheet: each supplier's invoice (quantity, price and amount in USD) becomes a receipt in USD at the sheet's rate, without VAT; the cost totals of row 1 (commission, freight, services, transport) and each ГТД's fee, duty and excise become landed costs, its VAT the import VAT." %}</p>
+        <p>{% translate "Shared out as the sheet does: freight by air and local transport by quantity, the rest by value. «Транс имп» is shared out as its total in row 1 — the sheet's formula takes the ГТД total there instead, so its per-unit costs are lower by that." %}</p>
+        <p class="mb-0">{% translate "Stock isn't added for what the opening count already holds. Loading the month again replaces what was loaded for it." %}</p>
+      </div></div>
+    </div>
+  </div>
+
+  {% if result %}
+    <div class="alert {% if result.saved %}alert-success{% else %}alert-info{% endif %}">
+      {% if result.saved %}{% translate "Loaded." %}{% else %}{% translate "Checked, nothing was saved." %}{% endif %}
+      {% blocktranslate with month=result.month|date:"F Y" lines=result.lines|length declarations=result.declarations|length %}{{ month }}: {{ lines }} invoice lines, {{ declarations }} ГТД.{% endblocktranslate %}
+      {% if result.created_suppliers %}{% translate "Suppliers added:" %} {{ result.created_suppliers|join:", " }}.{% endif %}
+    </div>
+    {% if result.unknown_materials %}
+      <div class="alert alert-warning">{% translate "Materials not found (not loaded): add them, or set their code in the report." %}
+        <ul class="mb-0">{% for line in result.unknown_materials %}<li>{{ line.code }} — {{ line.name }} ({% translate "row" %} {{ line.row }})</li>{% endfor %}</ul>
+      </div>
+    {% endif %}
+
+    <div class="row">
+      {% translate "Supplier invoices" as k1 %}
+      {% include "core/_kpi.html" with label=k1 note="USD" icon="solar:document-text-line-duotone" tone="primary" value=result.invoice_usd|floatformat:"2g" unit="USD" %}
+      {% translate "Costs of row 1" as k2 %}
+      {% include "core/_kpi.html" with label=k2 note="USD" icon="solar:delivery-line-duotone" tone="warning" value=result.costs_usd|floatformat:"2g" unit="USD" %}
+      {% translate "ГТД: fee, duty, excise" as k3 %}{% translate "UZS" as uzs %}
+      {% include "core/_kpi.html" with label=k3 note=uzs icon="solar:shield-check-line-duotone" tone="info" value=result.customs_uzs|floatformat:"0g" %}
+      {% translate "Import VAT" as k4 %}{% translate "UZS, offset — not a cost" as k4n %}
+      {% include "core/_kpi.html" with label=k4 note=k4n icon="solar:scale-line-duotone" tone="secondary" value=result.import_vat_uzs|floatformat:"0g" %}
+    </div>
+
+    {% if rows %}
+      <div class="card">
+        <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0">{% translate "Cost per unit: the system and the sheet" %}</h6></div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0 ledger-table">
+            <thead><tr><th>{% translate "Supplier" %}</th><th>{% translate "Material" %}</th><th class="num">{% translate "Quantity" %}</th><th class="num">{% translate "Invoice, USD" %}</th><th class="num">{% translate "Total, USD" %}</th><th class="num tv-total">{% translate "Per unit, USD" %}</th><th class="num">{% translate "In the sheet («С/С»)" %}</th></tr></thead>
+            <tbody>
+              {% for row, sheet in rows %}
+                <tr>
+                  <td>{{ row.line.receipt.supplier.name }}</td>
+                  <td>{{ row.line.material.name }}</td>
+                  <td class="num">{{ row.line.quantity|floatformat:"-3g" }}</td>
+                  <td class="num">{{ row.invoice_usd|floatformat:"2g" }}</td>
+                  <td class="num">{{ row.total_usd|floatformat:"2g" }}</td>
+                  <td class="num tv-total fw-semibold">{{ row.unit_usd|floatformat:"-4g" }}</td>
+                  <td class="num text-muted">{{ sheet|floatformat:"-4g" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="card-body py-2 px-3 border-top d-flex flex-wrap gap-3 fs-2">
+          <span>{% translate "The sheet's «Итого»" %}: <b>{{ result.sheet_total|floatformat:"2g" }} USD</b></span>
+          <a href="{% url 'production:landed' %}?month={{ result.month|date:'Y-m' }}" class="ms-auto">{% translate "Landed cost of imports" %} ›</a>
+        </div>
+      </div>
+    {% endif %}
+  {% endif %}
+{% endblock %}

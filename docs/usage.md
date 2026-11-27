@@ -70,7 +70,7 @@ The `deploy/` folder has everything the server needs:
 | --- | --- |
 | `deploy/gunicorn.conf.py` | gunicorn: workers, timeouts, listens on `127.0.0.1:8000` |
 | `deploy/systemd/finance_saber.service` | runs the app, restarts it on failure |
-| `deploy/systemd/finance_saber-daily-reports.{service,timer}` | `send_daily_reports` every 5 minutes |
+| `deploy/systemd/finance_saber-daily-reports.{service,timer}` | `send_daily_reports` every 5 minutes: the Telegram reports, and the day's balance sheet and P&L once an hour |
 | `deploy/nginx/finance_saber.conf` | HTTPS, HTTP→HTTPS redirect, 25 MB uploads |
 | `deploy/deploy.sh` | one command for every release |
 | `deploy/setup_server.sh` | first install on a fresh server, all of the steps below in one command |
@@ -282,6 +282,40 @@ What the server needs:
 - The `import_production_xlsx` and `import_*_xlsx` management commands do the same
   from files on disk; use them when you have shell access and the files are copied
   to the server, e.g. for a first load.
+
+### Moving the setup and a month's data to the server
+
+The server has live data, so nothing is copied as a database dump. Two parts go over, in this order, after
+`deploy.sh` has migrated the server:
+
+1. **The setup**, in one file: report lines («Оборот») and the categories counted in them, articles, regions,
+   company codes, «our company» marks and short names, company aliases, counterparties with their article, category
+   and company, cash desk settings, materials (kind, «Зона сборки» code and name, origin, price), services in
+   product recipes, landed-cost rules, «Дт-Кт» rows (code, report line, firm, opening), service tariffs, transfer
+   prices (OU7) and the
+   distributors' compensation rows. Records are found by what names them — a report line by section and name, a
+   company by SmartUp id, INN or exact name, a material by name — and created or updated; nothing is deleted, and
+   loading the same file again changes nothing. A reference that can't be found (a company not on the server) is
+   listed as skipped, never guessed.
+   - In the app (superuser): **Administration › Setup transfer** — *Download the setup* on the local copy, then on
+     the server choose the file, load it with *Dry run* ticked, read what would change, untick it and load again.
+   - Or from a shell: `manage.py export_setup` writes `seed/setup.json` locally; on the server
+     `manage.py load_setup seed/setup.json --dry-run`, then without `--dry-run`.
+2. **A month's documents and figures**, from their Excel files, on their pages (each shows what it would change
+   first and doesn't add twice):
+   - **Cash › Bank › Upload «Fin оборот»** and **Cash › Касса БОН › Upload «Fin касса»**: the finance workbook's
+     «Оборот» and «Касса» sheets — bank and cash operations of the month.
+   - **Production › Material receipts › Import the local receipts journal**, then **Production › Landed cost of
+     imports › Load the «Импорт» sheet**: the month's deliveries, their VAT, transport and customs.
+   - **Reports › Stock in USD › Upload «Зона сборки»** (sheet of «БАЛАНС»): the opening stock with prices, the
+     month's production, shipments and other movements, and the stock count.
+   - **Settlements › Дт-Кт › Upload «БАЛАНС»**: the month's entries of every row.
+   - **Settlements › Compensations**, if the month's sheet wasn't in the setup.
+
+Changes made by hand on the local copy that are about one month's documents are not part of the setup — on the
+local copy for October 2026: two empty test material receipts cancelled, Tropical's count of 22.10 restored and its
+write-off of 29.10 cancelled, and duplicate cash operations removed after reloading «Fin оборот». Check them on the
+server's own documents and make the same change there by hand if the server has them.
 
 ### Users and roles
 

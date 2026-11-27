@@ -33,8 +33,9 @@
           <div class="col-md-6">{% include "forms/_field.html" with field=form.customer %}</div>
           <div class="col-6 col-md-3">{% include "forms/_field.html" with field=form.number %}</div>
           <div class="col-6 col-md-3">{% include "forms/_field.html" with field=form.date %}</div>
-          <div class="col-md-9">{% include "forms/_field.html" with field=form.note %}</div>
-          <div class="col-md-3 d-flex align-items-center">{% include "forms/_field.html" with field=form.is_return %}</div>
+          <div class="col-md-6">{% include "forms/_field.html" with field=form.note %}</div>
+          <div class="col-6 col-md-3 d-flex align-items-center">{% include "forms/_field.html" with field=form.is_return %}</div>
+          <div class="col-6 col-md-3 d-flex align-items-center">{% include "forms/_field.html" with field=form.is_export %}</div>
         </div>
         <p class="text-muted fs-2 mb-0">{% translate "Leave the waybill number empty to number it automatically." %}</p>
       </div>

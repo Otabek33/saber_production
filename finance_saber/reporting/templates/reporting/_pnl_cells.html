@@ -1,0 +1,18 @@
+{% comment %}
+  One period's two cells of a Form №2 line (include with line=… value=…): «Доходы» and «Расходы» — the figure in its
+  own column, «Х» in the other (a result line leaves it empty); 220 / 230 as «долг» and «предоплата». The figure
+  rounded as the workbook shows it, to the cent on hover, a link to the page behind it (url=…); nothing for a period
+  without a figure.
+{% endcomment %}
+{% if value is None %}
+  <td class="num pnl-form"></td><td class="num pnl-form"></td>
+{% elif line.column == "owed" %}
+  <td class="num pnl-form" title="{{ value|floatformat:'2g' }}">{% if value > 0 %}{% if url %}<a href="{{ url }}">{{ value|floatformat:"0g" }}</a>{% else %}{{ value|floatformat:"0g" }}{% endif %}{% else %}–{% endif %}</td>
+  <td class="num pnl-form" title="{{ value|floatformat:'2g' }}">{% if value < 0 %}{% widthratio value 1 -1 as prepaid %}{% if url %}<a href="{{ url }}">{{ prepaid|floatformat:"0g" }}</a>{% else %}{{ prepaid|floatformat:"0g" }}{% endif %}{% else %}–{% endif %}</td>
+{% elif line.column == "income" %}
+  <td class="num pnl-form{% if value < 0 %} text-danger{% endif %}" title="{{ value|floatformat:'2g' }}">{% if value|floatformat:0 == "0" or value|floatformat:0 == "-0" %}–{% elif url %}<a href="{{ url }}">{{ value|floatformat:"0g" }}</a>{% else %}{{ value|floatformat:"0g" }}{% endif %}</td>
+  <td class="num pnl-form text-muted">{% if not line.result %}Х{% endif %}</td>
+{% else %}
+  <td class="num pnl-form text-muted">Х</td>
+  <td class="num pnl-form" title="{{ value|floatformat:'2g' }}">{% if value|floatformat:0 == "0" or value|floatformat:0 == "-0" %}–{% elif url %}<a href="{{ url }}">{{ value|floatformat:"0g" }}</a>{% else %}{{ value|floatformat:"0g" }}{% endif %}</td>
+{% endif %}

@@ -24,6 +24,7 @@
             <span class="text-muted fs-2">{% translate "INN" %} {{ shipment.customer.inn }}</span>
           </div>
           {% if shipment.is_return %}<span class="badge bg-info-subtle text-info">{% translate "Customer return" %}</span>{% endif %}
+          {% if shipment.is_export %}<span class="badge bg-primary-subtle text-primary" title="{% translate "No VAT; billed in the price list's currency" %}">{% translate "Export" %}</span>{% endif %}
           {% if shipment.is_cancelled %}
             <span class="badge bg-danger-subtle text-danger">{% translate "Cancelled" %}</span>
           {% else %}
@@ -35,6 +36,7 @@
             <dt class="col-sm-4">{% translate "Waybill number" %}</dt><dd class="col-sm-8">№ {{ shipment.number }}</dd>
             <dt class="col-sm-4">{% translate "Date" %}</dt><dd class="col-sm-8">{{ shipment.date|date:"d.m.Y" }}</dd>
             {% if shipment.channel %}<dt class="col-sm-4">{% translate "Project" %}</dt><dd class="col-sm-8">{{ shipment.channel }}</dd>{% endif %}
+            {% if shipment.price_list %}<dt class="col-sm-4">{% translate "Price list" %}</dt><dd class="col-sm-8">{{ shipment.price_list }}</dd>{% endif %}
             <dt class="col-sm-4">{% translate "Source" %}</dt><dd class="col-sm-8">{{ shipment.get_source_display }}</dd>
             {% if shipment.note %}<dt class="col-sm-4">{% translate "Note" %}</dt><dd class="col-sm-8">{{ shipment.note }}</dd>{% endif %}
             <dt class="col-sm-4">{% translate "Author" %}</dt><dd class="col-sm-8 mb-0">{{ shipment.created_by|default:"—" }}, {{ shipment.created_at|date:"d.m.Y H:i" }}</dd>
@@ -59,7 +61,7 @@
                   <td>{{ line.product.name }}</td>
                   <td class="num fw-semibold">{{ line.quantity|floatformat:"0g" }}</td>
                   <td class="num">{{ line.price|floatformat:"2g" }}</td>
-                  <td class="num">{{ line.amount|floatformat:"2g" }}</td>
+                  <td class="num">{{ line.amount|floatformat:"2g" }}{% if line.usd_amount is not None %}<div class="fs-1 text-muted">$ {{ line.usd_amount|floatformat:"2g" }}</div>{% endif %}</td>
                   {% if not shipment.is_return %}<td>
                     {% for piece in pieces %}
                       <span class="d-block">

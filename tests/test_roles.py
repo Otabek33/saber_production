@@ -61,12 +61,17 @@ def test_every_role_permission_exists(db):
 def test_nobody_but_the_superuser_deletes(db):
     # Whatever access the superuser gives a role, no section grants deleting records.
     # Exceptions: recipe lines (editing a recipe), plans (drafts, cleared by emptying a cell) and
-    # products (only one entered by mistake: any with production, stock or shipments is protected).
+    # products (only one entered by mistake: any with production, stock or shipments is protected) and
+    # accruals (a month's charge, cleared by emptying its cell) and service tariffs (a price typed by mistake;
+    # batches then take the previous one).
     allowed = {
+        "production.delete_servicetariff",
+        "production.delete_transferprice",
         "production.delete_recipeline",
         "production.delete_product",
         "planning.delete_cashplan",
         "planning.delete_collectionplan",
+        "reporting.delete_accrual",
     }
     grantable = {perm for area in AREAS if area.editable for perm in area.permissions("edit")}
     assert not {perm for perm in grantable if ".delete_" in perm} - allowed
@@ -93,7 +98,7 @@ def test_finance_sees_production_read_only(client, finance):
     client.force_login(finance)
     response = client.get(reverse("production:daily"))
     assert not response.context["can_edit"]
-    assert all(field.field.disabled for _product, field, _possible in response.context["rows"])
+    assert all(field.field.disabled for _product, field, _contractor, _possible in response.context["rows"])
     assert "Сохранить" not in response.content.decode()
 
 

@@ -1,0 +1,65 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{% comment %}What loading the balance workbook into «Дт-Кт» did, or would do (views.dtkt_import).{% endcomment %}
+
+{% block title %}{% translate "Load from Excel" %} · Дт-Кт{% endblock %}
+
+{% block page_header %}
+  {% translate "Load from Excel" as page_title %}
+  {% translate "Settlements" as section %}
+  {% include "partials/_page_header.html" with title=page_title section=section %}
+{% endblock %}
+
+{% block content %}
+  <div class="alert {% if result.saved %}alert-success{% else %}alert-info{% endif %}">
+    {% if result.saved %}
+      {% blocktranslate with month=result.month|date:"F Y" count=result.loaded|length %}Loaded {{ count }} rows for {{ month }}.{% endblocktranslate %}
+    {% else %}
+      {% blocktranslate with month=result.month|date:"F Y" count=result.loaded|length %}Checked, nothing was saved: {{ count }} rows for {{ month }}.{% endblocktranslate %}
+    {% endif %}
+    {% blocktranslate with created=result.created %}New firms: {{ created }}.{% endblocktranslate %}
+    {% if result.differences %}{% blocktranslate count counter=result.differences|length %}{{ counter }} row's money differs from the cash desks and the bank.{% plural %}{{ counter }} rows' money differs from the cash desks and the bank.{% endblocktranslate %}
+    {% else %}{% translate "Every row's money is the same as in the cash desks and the bank." %}{% endif %}
+  </div>
+
+  <div class="d-flex gap-2 mb-3">
+    <a href="{% url 'settlements:dtkt' %}?month={{ result.month|date:'Y-m' }}" class="btn btn-sm btn-primary">{% translate "Open the report" %}</a>
+  </div>
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0 ledger-table">
+        <thead>
+          <tr>
+            <th>{% translate "Row on the sheet" %}</th>
+            <th>{% translate "Name" %}</th>
+            <th>{% translate "Money from" %}</th>
+            <th class="num">{% translate "Opening balance" %}</th>
+            <th class="num">{% translate "Closing balance" %}</th>
+            <th class="num">{% translate "Cash and transfers on the sheet" %}</th>
+            <th class="num">{% translate "In the system" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in result.loaded %}
+            {% ifchanged item.sheet_row.section %}<tr class="ledger-opening"><td colspan="7" class="fw-semibold">{{ item.row.get_section_display }}</td></tr>{% endifchanged %}
+            <tr{% if item.money_differs %} class="table-danger"{% endif %}>
+              <td class="text-muted">{{ item.sheet_row.number }}</td>
+              <td>{% if result.saved and item.row.pk %}<a href="{% url 'settlements:dtkt_row' item.row.pk %}?month={{ result.month|date:'Y-m' }}">{{ item.sheet_row.name }}</a>{% else %}{{ item.sheet_row.name }}{% endif %}{% if item.created %} <span class="badge bg-success-subtle text-success">{% translate "new" %}</span>{% endif %}</td>
+              <td>
+                {% if item.source_label %}{{ item.source_label }}
+                  <span class="text-muted fs-1">({% if item.matched_by == "money" %}{% translate "by its money" %}{% elif item.matched_by == "name" %}{% translate "by name" %}{% else %}{% translate "as before" %}{% endif %})</span>
+                {% elif item.row.source %}<span class="text-muted">{{ item.row.source }}</span>
+                {% else %}<span class="text-warning">{% translate "not linked" %}</span>{% endif %}
+              </td>
+              <td class="num">{{ item.sheet_row.opening|floatformat:"2g" }}</td>
+              <td class="num">{{ item.sheet_row.closing|floatformat:"2g" }}</td>
+              <td class="num text-nowrap">{% for figure in item.money_file %}{% if figure %}{{ figure|floatformat:"2g" }} {% endif %}{% endfor %}</td>
+              <td class="num text-nowrap">{% for figure in item.money_system %}{% if figure %}{{ figure|floatformat:"2g" }} {% endif %}{% endfor %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

@@ -24,7 +24,7 @@ from django.utils.translation import gettext as _
 
 from .context import client_ip, current
 
-TRACKED_APPS = {"cashbook", "production", "sales", "planning", "settlements", "purchases", "users"}
+TRACKED_APPS = {"cashbook", "production", "sales", "planning", "settlements", "purchases", "users", "reporting"}
 SKIPPED_MODELS = {
     "users.telegramlinktoken",
     "users.passwordresetcode",

@@ -1,0 +1,90 @@
+{% extends "layouts/app.html" %}
+{% load i18n static %}
+{% comment %}
+  Transfer prices (views.transfer_prices, revenue.py): what a group distributor (OU7) is billed per unit of each
+  product, from a date. Its sales count at these prices in «Продажа», margin and «Дт-Кт», not at SmartUp's amounts.
+  Left: the prices by organisation; right: the form.
+{% endcomment %}
+
+{% block title %}{% translate "Transfer prices" %}{% endblock %}
+
+{% block vendor_css %}
+  <link rel="stylesheet" href="{% static 'matdash/libs/select2/dist/css/select2.min.css' %}">
+{% endblock %}
+
+{% block page_header %}
+  {% translate "Finance" as section %}
+  {% translate "Transfer prices" as title %}
+  {% include "partials/_page_header.html" with section=section title=title %}
+{% endblock %}
+
+{% block content %}
+  <div class="row g-3">
+    <div class="col-xl-8">
+      {% for company, rows in groups %}
+        <div class="card mb-3">
+          <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2 border-bottom">
+            <h6 class="mb-0">{{ company.name }}</h6>
+            {% if company.report_code is not None %}<span class="badge bg-secondary-subtle text-secondary">{% translate "code" %} {{ company.report_code|floatformat:"-1" }}</span>{% endif %}
+            {% if can_edit %}<a href="?company={{ company.pk }}" class="btn btn-sm bg-primary-subtle text-primary ms-auto">+ {% translate "New price" %}</a>{% endif %}
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0 ledger-table">
+              <thead><tr><th>{% translate "Product" %}</th><th>{% translate "Valid from" %}</th><th class="num">{% translate "Price with VAT, UZS" %}</th><th>{% translate "Note" %}</th><th></th></tr></thead>
+              <tbody>
+                {% for price in rows %}
+                  <tr{% if not price.in_force and not price.ahead %} class="text-muted"{% endif %}>
+                    <td>{{ price.product.name }}</td>
+                    <td class="text-nowrap">{{ price.valid_from|date:"d.m.Y" }}
+                      {% if price.in_force %}<span class="badge bg-success-subtle text-success ms-1">{% translate "in force" %}</span>{% elif price.ahead %}<span class="badge bg-info-subtle text-info ms-1">{% translate "upcoming" %}</span>{% endif %}
+                    </td>
+                    <td class="num fw-semibold">{{ price.price|floatformat:"2g" }}</td>
+                    <td class="fs-2">{{ price.note }}</td>
+                    <td class="text-end text-nowrap">
+                      {% if perms.production.change_transferprice %}<a href="?edit={{ price.pk }}" class="btn btn-sm bg-secondary-subtle text-secondary" aria-label="{% translate "Edit" %}"><iconify-icon icon="solar:pen-2-line-duotone"></iconify-icon></a>{% endif %}
+                      {% if perms.production.delete_transferprice %}
+                        <form method="post" action="{% url 'production:transfer_price_delete' price.pk %}" class="d-inline">
+                          {% csrf_token %}<button type="submit" class="btn btn-sm bg-danger-subtle text-danger" data-confirm="{% translate "Delete this price? Sales of its dates take the previous one." %}" aria-label="{% translate "Delete" %}"><iconify-icon icon="solar:trash-bin-minimalistic-line-duotone"></iconify-icon></button>
+                        </form>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      {% empty %}
+        <div class="card"><div class="card-body text-muted text-center py-4">{% translate "No transfer prices yet." %}</div></div>
+      {% endfor %}
+    </div>
+    <div class="col-xl-4">
+      {% if can_edit %}
+        <div class="card">
+          <div class="card-body p-4">
+            <h5 class="card-title mb-3">{% if editing %}{% translate "Edit the price" %}{% else %}{% translate "New price" %}{% endif %}</h5>
+            <form method="post" novalidate class="form-compact">
+              {% csrf_token %}
+              {% include "forms/_fields.html" %}
+              <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+                {% if editing %}<a href="{% url 'production:transfer_prices' %}" class="btn bg-danger-subtle text-danger">{% translate "Cancel" %}</a>{% endif %}
+              </div>
+            </form>
+          </div>
+        </div>
+      {% endif %}
+      <div class="card bg-info-subtle shadow-none">
+        <div class="card-body p-4 fs-3">
+          <p>{% translate "Revenue is what SmartUp shows the customer was invoiced. A transfer price is for a product an organisation is billed at a set price that SmartUp doesn't show: its sales then count at it." %}</p>
+          <p>{% translate "They count in «Продажа», margin and the distributor's warehouse debit in «Дт-Кт». All the firms with its company code count as it." %}</p>
+          <p class="mb-0">{% translate "A product without a price here keeps SmartUp's amount. A new price is a new row from its date." %}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  {% include "production/_select2_scripts.html" %}
+{% endblock %}

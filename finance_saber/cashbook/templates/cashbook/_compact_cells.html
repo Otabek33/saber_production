@@ -1,0 +1,16 @@
+{% load cashbook %}
+{% comment %}
+  A desk with many accounts (the bank: main, block, USD, export, RUB), one cell for them all: each
+  amount on its own line with its account, instead of a column per account (which would not fit).
+  Usage: {% include "cashbook/_compact_cells.html" with values=row.income only=None %} — ``only``:
+  a dict whose accounts alone are shown (the row's own, for its balance).
+{% endcomment %}
+{% for account in accounts %}
+  {% with value=values|get:account.value %}
+    {% if only %}
+      {% if account.value in only %}<div class="text-nowrap">{{ value|floatformat:"-2g" }} <span class="text-muted fs-1">{{ account.short }}</span></div>{% endif %}
+    {% elif value %}
+      <div class="text-nowrap">{{ value|floatformat:"-2g" }} <span class="text-muted fs-1">{{ account.short }}</span></div>
+    {% endif %}
+  {% endwith %}
+{% endfor %}

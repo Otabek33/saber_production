@@ -203,8 +203,10 @@ def test_production_roles_see_only_production(request, client, role_fixture):
     production = next(entry for entry in menu if str(entry.label) == "Производство")
     assert [str(child.label) for child in production.links] == [
         "Обзор", "Выпуск за день", "Журнал выпуска", "Партии выпуска", "Сырьё на складе", "Поступления сырья",
-        "Товары в пути", "Поставщики", "Анализ сырья",
-        "Готовая продукция", "Сроки годности", "Отгрузки", "Рецептуры и нормы", "Нормы и потери",
+        "Себестоимость импорта", "Товары в пути", "Поставщики", "Анализ сырья",
+        "Готовая продукция", "Покупные товары", "Сроки годности", "Отгрузки", "Рецептуры и нормы", "Услуги",
+        "Тарифы на услуги",
+        "Нормы и потери",
         "Движения склада", "Закрытие периода",
     ]  # fmt: skip
 
@@ -212,7 +214,8 @@ def test_production_roles_see_only_production(request, client, role_fixture):
 def test_finance_menu_has_the_money_sections(client, finance):
     client.force_login(finance)
     sections = {str(entry.label) for entry in client.get(reverse("core:home")).context["nav_menu"]}
-    assert {"Касса", "Финансы", "Продажи", "Закупки", "Отчёты"} <= sections
+    assert {"Финансы", "Справочники", "Продажи", "Закупки"} <= sections
+    assert not {"Фин оборот", "Отчёты", "Касса"} & sections  # all in «Финансы» now
     assert "Администрирование" not in sections
 
 
@@ -221,9 +224,9 @@ def test_operator_enters_sales_and_sees_nothing_else(client, operator):
     client.force_login(operator)
     menu = client.get(reverse("core:home")).context["nav_menu"]
     sections = {str(entry.label): [str(child.label) for child in entry.links] for entry in menu}
-    assert set(sections) == {"Главная", "Производство", "Продажи"}
+    assert set(sections) == {"Главная", "Производство", "Финансы"}
     assert sections["Производство"] == ["Отгрузки"]
-    assert sections["Продажи"] == ["Взаиморасчёты"]
+    assert sections["Финансы"] == ["Взаиморасчёты", "Компенсации дистрибьюторам"]  # in «Фин оборот»
     assert client.get(reverse("production:shipments")).status_code == 200
     assert client.get(reverse("production:shipments_import")).status_code == 200
     assert client.get(reverse("settlements:balances")).status_code == 200

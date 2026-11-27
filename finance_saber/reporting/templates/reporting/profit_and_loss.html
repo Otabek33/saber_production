@@ -1,0 +1,166 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{% comment %}
+  «ОФР», Form №2 (views.profit_and_loss_page, pnl.py): a month's P&L from the system in USD, laid out as the
+  workbook's, each line opened into its report lines (paid / charged) and the «Дт-Кт» rows behind a charge; beside
+  the workbook's «ОФР»; and what is owed to the founders, against the balance sheet's line 650.
+{% endcomment %}
+
+{% block title %}{% translate "Profit & loss" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Finance" as section %}
+  {% translate "Profit & loss" as title %}
+  {% include "partials/_page_header.html" with section=section title=title %}
+{% endblock %}
+
+{% block content %}
+  {% with lines=statement.by_code %}
+    <div class="card mb-3">
+      <div class="card-body py-3 px-4 d-flex flex-wrap align-items-center gap-2">
+        <a href="?month={{ previous_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Previous month" %}">‹</a>
+        <span class="fs-5 fw-semibold text-capitalize">{{ month|date:"F Y" }}</span>
+        <a href="?month={{ next_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Next month" %}">›</a>
+        <span class="text-muted fs-2 ms-2">{% if statement.rate %}{% blocktranslate with rate=statement.rate|floatformat:"2g" %}USD at {{ rate }} UZS (the month's last rate){% endblocktranslate %}{% endif %}</span>
+        <div class="ms-auto d-flex flex-wrap gap-2">
+          <a href="{% url 'reporting:balance_sheet' %}?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-secondary-subtle text-secondary">{% translate "Balance sheet" %}</a>
+          <a href="{% url 'reporting:expenses' %}?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-secondary-subtle text-secondary">{% translate "Expenses report" %}</a>
+          <a href="{% url 'reporting:sales' %}?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-secondary-subtle text-secondary">{% translate "Sales by organisation" context "report" %}</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+      <div class="col-6 col-xl-3"><div class="card h-100 mb-0"><div class="card-body p-3">
+        <div class="text-muted fs-2">{% translate "Revenue" %}</div>
+        <div class="fs-6 fw-semibold">$ {{ lines.10.amount|floatformat:"0g" }}</div>
+      </div></div></div>
+      <div class="col-6 col-xl-3"><div class="card h-100 mb-0"><div class="card-body p-3">
+        <div class="text-muted fs-2">{% translate "Gross profit" %}</div>
+        <div class="fs-6 fw-semibold">$ {{ lines.30.amount|floatformat:"0g" }}</div>
+      </div></div></div>
+      <div class="col-6 col-xl-3"><div class="card h-100 mb-0"><div class="card-body p-3">
+        <div class="text-muted fs-2">{% translate "Operating profit" %}</div>
+        <div class="fs-6 fw-semibold{% if lines.90.amount < 0 %} text-danger{% endif %}">$ {{ lines.90.amount|floatformat:"0g" }}</div>
+      </div></div></div>
+      <div class="col-6 col-xl-3"><div class="card h-100 mb-0 border-primary"><div class="card-body p-3">
+        <div class="text-muted fs-2">{% translate "Net profit" %}</div>
+        <div class="fs-6 fw-semibold{% if lines.200.amount < 0 %} text-danger{% else %} text-primary{% endif %}">$ {{ lines.200.amount|floatformat:"0g" }}</div>
+      </div></div></div>
+    </div>
+
+    {% if statement.unassigned %}
+      <div class="card mb-3 border-warning">
+        <div class="card-body py-2 px-3 fs-3">
+          <div class="fw-semibold text-warning mb-1"><iconify-icon icon="solar:danger-triangle-line-duotone"></iconify-icon> {% translate "Credits of «Дт-Кт» not in the P&L" %}</div>
+          <div class="text-muted fs-2 mb-1">{% translate "These rows' «Услуги» / «Прочие» credit of the month goes to no P&L line. If it is an expense, open the row, choose «Относится на (ОФР)» and save; if not (goods, a fixed asset, a loan), leave it." %}</div>
+          {% for row, amount in statement.unassigned %}<a href="{% url 'settlements:dtkt_row_edit' row.pk %}?month={{ month|date:'Y-m' }}">{{ row.name|truncatechars:45 }}</a> {{ amount|floatformat:"2g" }}{% if not forloop.last %} · {% endif %}{% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    {% if statement.owed_difference is not None %}
+      <div class="card mb-3 {% if statement.owed_difference|floatformat:0 == '0' %}border-success{% else %}border-warning{% endif %}">
+        <div class="card-body py-2 px-3 fs-3">
+          <b>{% translate "Owed to the founders" %}:</b>
+          {% translate "by the P&L" %} (230) <b>{{ lines.230.amount|floatformat:"2g" }}</b> ·
+          {% translate "by the balance sheet" %} (650) <b>{{ statement.balance_owed|floatformat:"2g" }}</b> ·
+          {% translate "difference" %} <b class="{% if statement.owed_difference > 0 %}text-success{% else %}text-danger{% endif %}">{{ statement.owed_difference|floatformat:"2g" }}</b>
+          <div class="text-muted fs-2">{% translate "The balance sheet's 650 balances it; the P&L's comes from the month's result. They differ by what the P&L doesn't see: stock valued otherwise than the workbook, stock counts and other receipts / issues not charged to the P&L." %}</div>
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-body py-2 px-3 border-bottom text-center">
+        <div class="fw-semibold">ОТЧЕТ О ФИНАНСОВЫХ РЕЗУЛЬТАТАХ — Форма № 2</div>
+        <div class="text-muted fs-2 text-capitalize">{{ month|date:"F Y" }} · USD</div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-bordered align-middle mb-0 ledger-table pnl-form-table">
+          <thead class="text-center align-middle">
+            <tr>
+              <th rowspan="2" style="width: 36px">№</th>
+              <th rowspan="2">Показатели</th>
+              <th rowspan="2" style="width: 60px">Код строки</th>
+              <th colspan="2">За отчетный период<div class="fs-1 fw-normal text-muted">{% translate "system" %}</div></th>
+              {% if statement.has_previous %}
+                <th colspan="2">За соответствующий период прошлого месяца<div class="fs-1 fw-normal text-muted">{% if statement.previous_from == "workbook" %}{% translate "workbook (no full month in the system)" %}{% else %}{% translate "system" %}{% endif %}</div></th>
+                <th rowspan="2" class="num">{% translate "Change" %}<div class="fs-1 fw-normal text-muted">{% translate "to the previous month" %}</div></th>
+              {% endif %}
+              {% if statement.has_workbook %}
+                <th rowspan="2" class="num">{% translate "workbook" %}<div class="fs-1 fw-normal text-muted text-capitalize">{{ month|date:"F Y" }}</div></th>
+                <th rowspan="2" class="num">{% translate "Difference" %}<div class="fs-1 fw-normal text-muted">{% translate "system − workbook" %}</div></th>
+              {% endif %}
+            </tr>
+            <tr>
+              <th class="num">Доходы (прибыль)</th><th class="num">Расходы (убытки)</th>
+              {% if statement.has_previous %}<th class="num">Доходы (прибыль)</th><th class="num">Расходы (убытки)</th>{% endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for line in statement.lines %}
+              {% if line.code == "220" %}
+                <tr class="text-center text-muted fs-2">
+                  <td>{{ line.number|add:"-1" }}</td><td></td><td></td>
+                  <td>долг</td><td>предоплата</td>
+                  {% if statement.has_previous %}<td>долг</td><td>предоплата</td><td></td>{% endif %}
+                  {% if statement.has_workbook %}<td></td><td></td>{% endif %}
+                </tr>
+              {% endif %}
+              <tr class="{% if line.subtotal %}fw-semibold ledger-opening{% endif %}{% if line.code == '200' %} fw-bold{% endif %}"{% if line.parts %} role="button" data-bs-toggle="collapse" data-bs-target=".pnl-{{ line.code }}"{% endif %}>
+                <td class="text-muted text-center">{{ line.number }}</td>
+                <td>{% if line.parts %}<iconify-icon icon="solar:alt-arrow-down-line-duotone" class="text-muted"></iconify-icon> {% endif %}{{ line.label }}{% if line.formula %} <span class="text-muted fw-normal fs-1">= {{ line.formula }}</span>{% endif %}</td>
+                <td class="text-muted text-center">{{ line.code }}</td>
+                {% include "reporting/_pnl_cells.html" with value=line.amount url=line.url %}
+                {% if statement.has_previous %}
+                  {% include "reporting/_pnl_cells.html" with value=line.previous url=line.previous_url %}
+                  <td class="num">{% if line.change %}<span class="{% if line.favourable %}text-success{% else %}text-danger{% endif %}">{% if line.change > 0 %}+{% endif %}{{ line.change|floatformat:"2g" }}</span>{% if line.change_percent is not None %}<div class="fs-1 text-muted">{% if line.change_percent > 0 %}+{% endif %}{{ line.change_percent|floatformat:"1" }} %</div>{% endif %}{% endif %}</td>
+                {% endif %}
+                {% if statement.has_workbook %}
+                  <td class="num text-muted">{% if line.workbook is not None %}{{ line.workbook|floatformat:"2g" }}{% endif %}</td>
+                  <td class="num">{% if line.difference %}<span class="badge {% if line.subtotal %}bg-secondary-subtle text-secondary{% else %}bg-warning-subtle text-warning{% endif %}">{{ line.difference|floatformat:"2g" }}</span>{% elif line.workbook is not None %}<span class="text-success">✓</span>{% endif %}</td>
+                {% endif %}
+              </tr>
+              {% for part in line.parts %}
+                <tr class="collapse pnl-{{ line.code }} text-muted fs-3">
+                  <td></td>
+                  <td class="ps-4" colspan="2">
+                    {% if part.url %}<a href="{{ part.url }}">{{ part.label }}</a>{% else %}{{ part.label }}{% endif %}
+                    {% if part.note %}<span class="fs-1">· {{ part.note }}</span>{% endif %}
+                    {% if part.paid and part.charged %}<span class="fs-1">· {% translate "paid" %} {{ part.paid|floatformat:"2g" }} + {% translate "charged" %} {{ part.charged|floatformat:"2g" }}</span>{% endif %}
+                    {% if part.source == "typed" %}<span class="badge bg-secondary-subtle text-secondary fs-1">{% translate "typed on «Начисления»" %}</span>{% elif part.source == "balance" %}<span class="badge bg-secondary-subtle text-secondary fs-1">{% translate "balance sheet, line 110" %}</span>{% elif part.source == "register" %}<span class="badge bg-info-subtle text-info fs-1">{% translate "the «ОС» register" %}</span>{% elif part.source == "dtkt" %}<span class="badge bg-info-subtle text-info fs-1">«Дт-Кт»</span>{% endif %}
+                    {% if part.rows %}<div class="fs-1">{% for row, amount in part.rows %}<a href="{% url 'settlements:dtkt_row' row.pk %}?month={{ month|date:'Y-m' }}">{{ row.name|truncatechars:40 }}</a> {{ amount|floatformat:"2g" }}{% if not forloop.last %}; {% endif %}{% endfor %}</div>{% endif %}
+                  </td>
+                  {% if line.column == "income" %}<td class="num">{{ part.total|floatformat:"2g" }}</td><td></td>{% else %}<td></td><td class="num">{{ part.total|floatformat:"2g" }}</td>{% endif %}
+                  {% if statement.has_previous %}<td></td><td></td><td></td>{% endif %}
+                  {% if statement.has_workbook %}<td></td><td></td>{% endif %}
+                </tr>
+              {% endfor %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="px-3 py-2 border-top text-muted fs-2">
+        {% translate "USD. Revenue: «Продажа» with VAT, its VAT a tax (160). Cost of sales: the units at the month's average price, plus production expenses. Expenses: «Отчёт по затратам» paid by cash and bank (a line paid with VAT: the bank part without its 12 %), plus what is charged without money — typed on «Начисления», else the «Дт-Кт» rows charged to the line (salaries, SmartUp, rent, excise, the distributors' services); depreciation from the balance sheet; exchange differences from «Дт-Кт». Click a line to open it." %}
+      </div>
+    </div>
+
+    {% include "reporting/_daily_history.html" %}
+
+    {% if can_edit %}
+      <div class="card mt-3">
+        <div class="card-body py-3 px-4">
+          <form method="post" enctype="multipart/form-data" class="row g-2 align-items-end form-compact">
+            {% csrf_token %}
+            <div class="col-md-6">
+              <label class="form-label mb-1" for="pnl-file">{% blocktranslate with month=month|date:"F Y" %}The workbook «БАЛАНС» of {{ month }}, to compare{% endblocktranslate %}</label>
+              <input type="file" id="pnl-file" name="file" accept=".xlsx" class="form-control" required>
+            </div>
+            <div class="col-md-auto"><button type="submit" class="btn bg-primary-subtle text-primary">{% translate "Load its «ОФР» and «Баланс»" %}</button></div>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+  {% endwith %}
+{% endblock %}

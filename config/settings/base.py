@@ -94,6 +94,7 @@ LOCAL_APPS = [
     "finance_saber.planning",
     "finance_saber.settlements",
     "finance_saber.purchases",
+    "finance_saber.reporting",
     "finance_saber.audit",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS

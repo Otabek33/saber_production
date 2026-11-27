@@ -36,6 +36,11 @@ class LedgerRow:
     balance_before: dict[str, Decimal] = field(default_factory=dict)
     balance: dict[str, Decimal] = field(default_factory=dict)
 
+    @property
+    def touched(self) -> dict:
+        """The accounts this row moved (for showing only their balance on a many-account desk)."""
+        return {**self.income, **self.expense}
+
 
 @dataclass
 class Ledger:

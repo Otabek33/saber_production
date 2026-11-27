@@ -1,0 +1,48 @@
+{% load i18n %}
+{% comment %}
+  The month day by day (reporting/daily.py): the balance sheet and the P&L the system works out automatically —
+  today's once an hour, each day keeping its last figures — with what changed from the day before.
+  Include with history=… month=…
+{% endcomment %}
+<div class="card mt-3">
+  <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2" role="button" data-bs-toggle="collapse" data-bs-target="#daily-history" aria-expanded="false" aria-controls="daily-history">
+    <iconify-icon icon="solar:calendar-line-duotone" class="text-primary"></iconify-icon>
+    <span class="fw-semibold">{% translate "Day by day" %}</span>
+    {% if history %}
+      <span class="text-muted fs-2">{% blocktranslate with when=history.0.built_at|date:"d.m.Y H:i" %}worked out automatically every hour · last {{ when }}{% endblocktranslate %}</span>
+    {% else %}
+      <span class="text-muted fs-2">{% translate "worked out automatically every hour: no day of this month yet" %}</span>
+    {% endif %}
+    <iconify-icon icon="solar:alt-arrow-down-line-duotone" class="text-muted ms-auto"></iconify-icon>
+  </div>
+  <div class="collapse" id="daily-history">
+    {% if history %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 ledger-table">
+          <thead>
+            <tr>
+              <th>{% translate "Day" %}</th>
+              <th class="num">{% translate "Total assets" %} (430)</th>
+              <th class="num">{% translate "Owed to the founders" %} (650)</th>
+              <th class="num">{% translate "Revenue" %} (10)<div class="fs-1 fw-normal text-muted">{% translate "month to the day" %}</div></th>
+              <th class="num">{% translate "Net profit" %} (200)<div class="fs-1 fw-normal text-muted">{% translate "month to the day" %}</div></th>
+              <th class="text-muted fs-1">{% translate "worked out" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in history %}
+              <tr>
+                <td><a href="{% url 'reporting:balance_sheet' %}?date={{ row.day|date:'Y-m-d' }}">{{ row.day|date:"d.m.Y, D" }}</a></td>
+                <td class="num">{{ row.assets|floatformat:"0g" }}{% if row.change.assets %}<div class="fs-1 {% if row.change.assets > 0 %}text-success{% else %}text-danger{% endif %}">{% if row.change.assets > 0 %}+{% endif %}{{ row.change.assets|floatformat:"0g" }}</div>{% endif %}</td>
+                <td class="num">{{ row.owed|floatformat:"0g" }}{% if row.change.owed %}<div class="fs-1 text-muted">{% if row.change.owed > 0 %}+{% endif %}{{ row.change.owed|floatformat:"0g" }}</div>{% endif %}</td>
+                <td class="num">{{ row.revenue|floatformat:"0g" }}{% if row.change.revenue %}<div class="fs-1 {% if row.change.revenue > 0 %}text-success{% else %}text-danger{% endif %}">{% if row.change.revenue > 0 %}+{% endif %}{{ row.change.revenue|floatformat:"0g" }}</div>{% endif %}</td>
+                <td class="num{% if row.profit < 0 %} text-danger{% endif %}">{{ row.profit|floatformat:"0g" }}{% if row.change.profit %}<div class="fs-1 {% if row.change.profit > 0 %}text-success{% else %}text-danger{% endif %}">{% if row.change.profit > 0 %}+{% endif %}{{ row.change.profit|floatformat:"0g" }}</div>{% endif %}</td>
+                <td class="text-muted fs-1">{{ row.built_at|date:"d.m H:i" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
+</div>

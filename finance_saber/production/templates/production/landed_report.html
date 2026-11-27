@@ -1,0 +1,127 @@
+{% extends "layouts/app.html" %}
+{% load i18n landed %}
+{% comment %}
+  «Себестоимость импорта» (views.landed_report, landed.py): the month's imported deliveries line by line — the
+  invoice, its part of every landed cost (commission, freight, customs fee and duty, the declarant…) and what one
+  unit came to, in USD and UZS — as the «Импорт» sheet of the «БАЛАНС» workbook.
+{% endcomment %}
+
+{% block title %}{% translate "Landed cost of imports" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Landed cost of imports" as page_title %}
+  {% translate "Raw materials" as section %}
+  {% include "partials/_page_header.html" with title=page_title section=section %}
+{% endblock %}
+
+{% block content %}
+  <div class="card mb-3">
+    <div class="card-body py-3 px-4">
+      <form method="get" class="d-flex flex-wrap align-items-end gap-2 form-compact">
+        <a href="?month={{ previous_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Previous month" %}">‹</a>
+        <div><input type="month" name="month" value="{{ month|date:'Y-m' }}" class="form-control form-control-sm" aria-label="{% translate "Month" %}"></div>
+        <a href="?month={{ next_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Next month" %}">›</a>
+        <span class="ms-1 me-2 fs-5 fw-semibold text-capitalize">{{ month|date:"F Y" }}</span>
+        <div>
+          <select name="supplier" class="form-select form-select-sm" aria-label="{% translate "Supplier" %}">
+            <option value="">{% translate "All suppliers" %}</option>
+            {% for supplier in suppliers %}<option value="{{ supplier.pk }}"{% if request.GET.supplier == supplier.pk|stringformat:"s" %} selected{% endif %}>{{ supplier.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div><input type="search" name="gtd" value="{{ request.GET.gtd }}" class="form-control form-control-sm" placeholder="{% translate "ГТД number" %}" aria-label="{% translate "ГТД number" %}"></div>
+        <button type="submit" class="btn btn-sm btn-primary">{% translate "Apply" %}</button>
+        <div class="ms-auto d-flex gap-2">
+          <a href="?{{ request.GET.urlencode }}{% if request.GET %}&{% endif %}export=xlsx" class="btn btn-sm bg-success-subtle text-success"><iconify-icon icon="solar:file-download-line-duotone"></iconify-icon> {% translate "Download Excel" %}</a>
+          {% if perms.production.add_materialreceipt %}<a href="{% url 'production:landed_import' %}?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-secondary-subtle text-secondary"><iconify-icon icon="solar:upload-line-duotone"></iconify-icon> {% translate "Load the «Импорт» sheet" %}</a>{% endif %}
+          {% if perms.production.add_materialreceipt %}<a href="{% url 'production:landed_cost_add' %}" class="btn btn-sm bg-primary-subtle text-primary"><iconify-icon icon="solar:add-circle-line-duotone"></iconify-icon> {% translate "Add a cost" %}</a>{% endif %}
+        </div>
+      </form>
+      <details class="tv-help mt-2">
+        <summary class="text-muted fs-2">{% translate "How it is counted" %}</summary>
+        <p class="text-muted fs-2 mb-0 mt-1">{% translate "The month's receipts in a foreign currency, or with landed costs. Each cost (on a receipt's page: Add a cost) is shared out among the lines of its receipts — by value or by quantity, as chosen — and adds to what the material cost. Per unit = (invoice + its costs) / quantity; production cost takes it. The VAT paid at customs isn't a cost: it is offset." %}</p>
+      </details>
+    </div>
+  </div>
+
+  <div class="row">
+    {% translate "Supplier invoices" as k1 %}{% translate "USD, as invoiced" as k1n %}
+    {% include "core/_kpi.html" with label=k1 note=k1n icon="solar:document-text-line-duotone" tone="primary" value=report.invoice_usd|floatformat:"2g" unit="USD" %}
+    {% translate "Landed costs" as k2 %}{% translate "Transport, customs, services" as k2n %}
+    {% include "core/_kpi.html" with label=k2 note=k2n icon="solar:delivery-line-duotone" tone="warning" value=report.extra_usd|floatformat:"2g" unit="USD" %}
+    {% translate "Landed total" as k3 %}{% translate "What the materials came to" as k3n %}
+    {% include "core/_kpi.html" with label=k3 note=k3n icon="solar:wallet-money-line-duotone" tone="success" value=report.total_usd|floatformat:"2g" unit="USD" %}
+    {% translate "Import VAT" as k4 %}{% translate "UZS, offset — not a cost" as k4n %}
+    {% include "core/_kpi.html" with label=k4 note=k4n icon="solar:scale-line-duotone" tone="info" value=report.import_vat_uzs|floatformat:"0g" %}
+  </div>
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0 ledger-table">
+        <thead>
+          <tr>
+            <th>{% translate "Receipt" %}</th>
+            <th>{% translate "Material" %}</th>
+            <th class="num">{% translate "Quantity" %}</th>
+            <th class="num">{% translate "Invoice price" %}</th>
+            <th class="num">{% translate "Invoice, USD" %}</th>
+            {% for kind in report.kinds %}<th class="num">{{ kind_labels|get_item:kind }}</th>{% endfor %}
+            <th class="num">{% translate "Total" %}</th>
+            <th class="num tv-total">{% translate "Per unit, USD" %}</th>
+            <th class="num">{% translate "Per unit, UZS" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in report.rows %}
+            <tr>
+              <td class="text-nowrap"><a href="{% url 'production:receipt' row.line.receipt.pk %}">№ {{ row.line.receipt.number }}</a><div class="text-muted fs-1">{{ row.line.receipt.date|date:"d.m.Y" }} · {{ row.line.receipt.supplier.name }}</div></td>
+              <td>{{ row.line.material.name }}</td>
+              <td class="num text-nowrap">{{ row.line.quantity|floatformat:"-3g" }} <span class="text-muted fs-1">{{ row.line.material.unit }}</span></td>
+              <td class="num">{{ row.invoice_price_usd|floatformat:"-4g" }}</td>
+              <td class="num">{{ row.invoice_usd|floatformat:"2g" }}</td>
+              {% for kind in report.kinds %}<td class="num">{% with value=row.costs_usd|get_item:kind %}{% if value %}{{ value|floatformat:"2g" }}{% endif %}{% endwith %}</td>{% endfor %}
+              <td class="num fw-semibold">{{ row.total_usd|floatformat:"2g" }}</td>
+              <td class="num tv-total fw-semibold">{{ row.unit_usd|floatformat:"-4g" }}</td>
+              <td class="num">{{ row.unit_uzs|floatformat:"-2g" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="{{ report.kinds|length|add:8 }}" class="text-muted text-center py-5">{% translate "No imported deliveries this month: a receipt in a foreign currency, or one with landed costs, shows here." %}</td></tr>
+          {% endfor %}
+        </tbody>
+        {% if report.rows %}
+          <tfoot>
+            <tr class="fw-semibold">
+              <td colspan="4">{% translate "Total" %}</td>
+              <td class="num">{{ report.invoice_usd|floatformat:"2g" }}</td>
+              {% for kind in report.kinds %}<td class="num">{{ report|landed_total:kind|floatformat:"2g" }}</td>{% endfor %}
+              <td class="num">{{ report.total_usd|floatformat:"2g" }}</td>
+              <td colspan="2"></td>
+            </tr>
+          </tfoot>
+        {% endif %}
+      </table>
+    </div>
+  </div>
+
+  {% if report.costs %}
+    <div class="card mt-3">
+      <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0">{% translate "Landed costs" %}</h6></div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 ledger-table">
+          <thead><tr><th>{% translate "Date" %}</th><th>{% translate "Kind" %}</th><th>{% translate "Paid to" %}</th><th>ГТД</th><th>{% translate "Shared out" %}</th><th class="num">{% translate "Amount" %}</th></tr></thead>
+          <tbody>
+            {% for cost in report.costs %}
+              <tr>
+                <td class="text-nowrap">{{ cost.date|date:"d.m.Y" }}</td>
+                <td>{% if cost.pk %}<a href="{% url 'production:landed_cost' cost.pk %}">{{ cost.get_kind_display }}</a>{% else %}{{ cost.get_kind_display }} <a href="{{ cost.url }}" class="badge bg-success-subtle text-success fw-normal" title="{% translate "Counted by itself from the money paid on this «Оборот» line in the month" %}">{% translate "from «Оборот»" %}: {{ cost.rule.line.name }}</a>{% endif %}</td>
+                <td>{{ cost.company.name|default:"—" }}</td>
+                <td class="text-nowrap">{{ cost.gtd_number }}{% if cost.gtd_date %} <span class="text-muted fs-1">{{ cost.gtd_date|date:"d.m.Y" }}</span>{% endif %}</td>
+                <td class="text-muted">{{ cost.get_basis_display }}</td>
+                <td class="num text-nowrap">{{ cost.amount|floatformat:"2g" }} {{ cost.currency }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}

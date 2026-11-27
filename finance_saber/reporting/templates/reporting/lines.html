@@ -1,0 +1,47 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{# The report lines by section, with how many cash-book categories each has #}
+
+{% block title %}{% translate "Report lines" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Report lines" as page_title %}
+  {% translate "Reports" as section %}
+  {% include "partials/_page_header.html" with title=page_title section=section %}
+{% endblock %}
+
+{% block content %}
+  <div class="card mb-3">
+    <div class="card-body py-3 px-4 d-flex flex-wrap align-items-center gap-2">
+      <span class="text-muted fs-2 me-auto">{% translate "Each cash-book category (Касса › Справочник) is linked to one report line: its operations go there in the expenses report and the ОФР. P&L sections are expenses and income; the others are balance movements." %}</span>
+      {% if perms.cashbook.change_category %}
+        <a href="{% url 'reporting:mapping' %}" class="btn btn-sm {% if unlinked %}btn-warning{% else %}bg-primary-subtle text-primary{% endif %}">
+          {% translate "Link categories" %}{% if unlinked %} <span class="badge bg-white text-warning ms-1">{{ unlinked }}</span>{% endif %}
+        </a>
+      {% endif %}
+      {% if perms.reporting.add_reportline %}<a href="{% url 'reporting:line_add' %}" class="btn btn-sm bg-success-subtle text-success">{% translate "New line" %}</a>{% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0 ledger-table">
+        <thead><tr><th style="width: 60px">{% translate "Code" %}</th><th>{% translate "Line" %}</th><th>{% translate "Group" %}</th><th class="num">{% translate "Categories" %}</th><th></th></tr></thead>
+        <tbody>
+          {% for section, label, section_lines in sections %}
+            <tr class="ledger-opening"><td colspan="5" class="fw-semibold">{{ label }}</td></tr>
+            {% for line in section_lines %}
+              <tr{% if not line.is_active %} class="text-muted"{% endif %}>
+                <td class="text-muted">{{ line.code|default:"" }}</td>
+                <td>{{ line.name }}{% if not line.is_active %} <span class="badge bg-secondary-subtle text-secondary">{% translate "inactive" %}</span>{% endif %}</td>
+                <td class="text-muted fs-2">{{ line.group }}</td>
+                <td class="num">{% if line.category_count %}{{ line.category_count }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                <td class="text-end">{% if perms.reporting.change_reportline %}<a href="{% url 'reporting:line_edit' line.pk %}" class="btn btn-sm bg-primary-subtle text-primary ledger-action" aria-label="{% translate "Edit" %}"><iconify-icon icon="solar:pen-2-line-duotone"></iconify-icon></a>{% endif %}</td>
+              </tr>
+            {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

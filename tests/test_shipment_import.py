@@ -115,7 +115,7 @@ def test_load_makes_one_document_per_day_customer_project_and_direction(client, 
     client.force_login(technologist)
     assert upload(client, ROWS)["Location"] == REVIEW
     review = client.get(REVIEW)
-    assert review.context["counts"] == {"new": 3, "changed": 0, "same": 0, "cancelled": 0}
+    assert review.context["counts"] == {"new": 3, "changed": 0, "same": 0, "cancelled": 0, "gone": 0}
     response = client.post(REVIEW, {"load": "1"})
     assert response["Location"] == reverse("production:shipments") + "?from=2026-10-26&to=2026-10-30"
 
@@ -141,7 +141,7 @@ def test_loading_the_report_again_updates_instead_of_doubling(client, technologi
     upload(client, ROWS)
     client.post(REVIEW, {"load": "1"})
     upload(client, ROWS)
-    assert client.get(REVIEW).context["counts"] == {"new": 0, "changed": 0, "same": 3, "cancelled": 0}
+    assert client.get(REVIEW).context["counts"] == {"new": 0, "changed": 0, "same": 3, "cancelled": 0, "gone": 0}
 
     corrected = [ROWS[0], ROWS[1][:4] + (180, 948060.0), *ROWS[2:]]
     upload(client, corrected)
@@ -246,3 +246,56 @@ def test_an_unfinished_upload_is_pointed_out_until_it_is_loaded(client, technolo
     products = {row["product"]: row for row in client.get(reverse("production:products")).context["rows"]}
     assert products[tea]["stock"] == 750
     assert products[juice]["stock"] == 410
+
+
+def test_a_document_smartup_no_longer_has_is_cancelled_when_asked(client, technologist, goods, shops):
+    """Loaded every day: the next report of the same days lacks Baraka's Key Account document (deleted in SmartUp).
+    It is shown, and cancelled on loading unless unticked; a document outside the report's days is left alone."""
+    from finance_saber.production import shipment_import
+
+    tea, _juice = goods
+    client.force_login(technologist)
+    upload(client, ROWS)
+    client.post(REVIEW, {"load": "1"})
+    later = ProductShipment.objects.create(
+        date=datetime.date(2026, 11, 2), customer=shops[0], channel="Другие",
+        source=ProductShipment.Source.SMARTUP, external_key="smartup:later",
+    )  # fmt: skip
+    without_key_account = [row for row in ROWS if row[1] != "Key Account"]
+    upload(client, without_key_account)
+    review = client.get(REVIEW)
+    gone = review.context["plan"].gone
+    assert [shipment.channel for shipment in gone] == ["Key Account"] and review.context["counts"]["gone"] == 1
+    assert review.context["plan"].period == (datetime.date(2026, 10, 26), datetime.date(2026, 10, 31))
+    stock = product_stock()[tea.pk]
+    client.post(REVIEW, {"load": "1", "cancel_gone": "1"})
+    gone[0].refresh_from_db()
+    assert gone[0].is_cancelled and "26.10.2026" in gone[0].note
+    assert product_stock()[tea.pk] == stock + 50  # its tea comes back
+    later.refresh_from_db()
+    assert not later.is_cancelled
+    # Unticked: nothing is cancelled.
+    upload(client, ROWS[:1])
+    client.post(REVIEW, {"load": "1"})
+    assert ProductShipment.objects.filter(is_cancelled=False, channel="Первичные отгрузки").count() == 1
+    assert shipment_import.period([], []) is None
+
+
+def test_a_history_record_of_a_counted_day_moves_stock_once_reloaded(client, technologist, goods, shops):
+    """A shipment the old Sales module left without stock movements, of a day the warehouse is counted for (its
+    opening is on or before it), moves stock once SmartUp's report loads it again."""
+    tea, _juice = goods
+    ProductMove.objects.create(product=tea, date=datetime.date(2026, 10, 1), kind=ProductMove.Kind.OPENING,
+                               quantity=D(1))  # fmt: skip
+    client.force_login(technologist)
+    upload(client, ROWS)
+    client.post(REVIEW, {"load": "1"})
+    old = ProductShipment.objects.get(customer=shops[0], channel="Первичные отгрузки")
+    old.affects_stock = False
+    old.save(update_fields=["affects_stock"])
+    old.rebuild_moves()
+    old.lines.filter(product=tea).update(quantity=199)  # so the report changes it
+    upload(client, ROWS)
+    client.post(REVIEW, {"load": "1"})
+    old.refresh_from_db()
+    assert old.affects_stock and old.moves().exists()

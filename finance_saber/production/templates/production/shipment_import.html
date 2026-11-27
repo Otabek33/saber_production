@@ -129,37 +129,68 @@
       </form>
     {% else %}
       {# Not loaded yet: say so at the top, with the button, so the step isn't missed #}
-      {% if counts.new or counts.changed %}
+      {% if counts.new or counts.changed or counts.gone %}
         <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-3">
           <div>
             <p class="fw-semibold mb-1">{% translate "The report isn't loaded yet." %}</p>
             <span>{% translate "Check the documents below, then load them: only then do the products leave the warehouse." %}</span>
           </div>
-          <form method="post" class="d-flex gap-2">
-            {% csrf_token %}
-            <button type="submit" name="load" class="btn btn-primary">
+          <div class="d-flex gap-2">
+            <button type="submit" name="load" form="shipments-load" class="btn btn-primary">
               {% blocktranslate count counter=counts.new|add:counts.changed %}Load {{ counter }} document{% plural %}Load {{ counter }} documents{% endblocktranslate %}
             </button>
-            <button type="submit" name="discard" class="btn bg-danger-subtle text-danger">{% translate "Cancel" %}</button>
-          </form>
+            <button type="submit" name="discard" form="shipments-load" class="btn bg-danger-subtle text-danger">{% translate "Cancel" %}</button>
+          </div>
         </div>
       {% endif %}
 
       {# The documents the report makes, compared with what is loaded already #}
       <div class="row g-3 mb-3">
-        <div class="col-6 col-md-3"><div class="card mb-0"><div class="card-body p-3">
+        <div class="col-6 col-md"><div class="card mb-0"><div class="card-body p-3">
           <span class="text-muted fs-2">{% translate "New documents" %}</span><h4 class="mb-0 text-success">{{ counts.new }}</h4>
         </div></div></div>
-        <div class="col-6 col-md-3"><div class="card mb-0"><div class="card-body p-3">
+        <div class="col-6 col-md"><div class="card mb-0"><div class="card-body p-3">
           <span class="text-muted fs-2">{% translate "To update" %}</span><h4 class="mb-0 text-warning">{{ counts.changed }}</h4>
         </div></div></div>
-        <div class="col-6 col-md-3"><div class="card mb-0"><div class="card-body p-3">
+        <div class="col-6 col-md"><div class="card mb-0"><div class="card-body p-3">
           <span class="text-muted fs-2">{% translate "Already loaded" %}</span><h4 class="mb-0">{{ counts.same }}</h4>
         </div></div></div>
-        <div class="col-6 col-md-3"><div class="card mb-0"><div class="card-body p-3">
+        <div class="col-6 col-md"><div class="card mb-0"><div class="card-body p-3">
           <span class="text-muted fs-2">{% translate "Cancelled here, left alone" %}</span><h4 class="mb-0 text-muted">{{ counts.cancelled }}</h4>
         </div></div></div>
+        <div class="col-6 col-md"><div class="card mb-0"><div class="card-body p-3">
+          <span class="text-muted fs-2">{% translate "No longer in SmartUp" %}</span><h4 class="mb-0{% if counts.gone %} text-danger{% endif %}">{{ counts.gone }}</h4>
+        </div></div></div>
       </div>
+
+      {# SmartUp documents of the report's days it no longer has: deleted or moved in SmartUp #}
+      {% if plan.gone %}
+        <div class="card border border-danger">
+          <div class="px-4 py-3 border-bottom">
+            <h5 class="card-title mb-1 text-danger">{% translate "No longer in SmartUp" %}</h5>
+            <p class="text-muted fs-2 mb-2">{% blocktranslate with first=plan.period.0|date:"d.m.Y" last=plan.period.1|date:"d.m.Y" %}The report covers {{ first }}–{{ last }}, and these documents loaded before for those days are not in it: deleted or moved to another day in SmartUp. Cancelled, they stop counting in stock and sales (kept, struck through, restorable). If the report was downloaded with a filter — one project, one client — untick this.{% endblocktranslate %}</p>
+            <div class="form-check mb-0">
+              <input type="checkbox" name="cancel_gone" value="1" id="cancel-gone" form="shipments-load" class="form-check-input" checked>
+              <label for="cancel-gone" class="form-check-label fw-semibold">{% blocktranslate count counter=plan.gone|length %}Cancel {{ counter }} document when loading{% plural %}Cancel {{ counter }} documents when loading{% endblocktranslate %}</label>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 ledger-table">
+              <thead><tr><th>{% translate "Date" %}</th><th>{% translate "Document" %}</th><th>{% translate "Customer" %}</th><th>{% translate "Products" %}</th></tr></thead>
+              <tbody>
+                {% for shipment in plan.gone %}
+                  <tr>
+                    <td class="text-nowrap">{{ shipment.date|date:"d.m.Y" }}</td>
+                    <td><a href="{% url 'production:shipment_detail' shipment.pk %}">№ {{ shipment.number }}</a>{% if shipment.is_return %} <span class="badge bg-info-subtle text-info fs-1">{% translate "Return" %}</span>{% endif %}</td>
+                    <td class="ledger-counterparty">{{ shipment.customer.name }}</td>
+                    <td class="fs-2">{% for line in shipment.lines.all %}<span class="d-block">{{ line.product.name }} — {{ line.quantity|floatformat:"0g" }}</span>{% endfor %}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      {% endif %}
 
       {% if short %}
         <div class="card border border-warning">
@@ -212,6 +243,7 @@
                   <td>
                     {% if document.status == "new" %}<span class="badge bg-success-subtle text-success">{% translate "New document" %}</span>
                     {% elif document.status == "changed" %}<a href="{% url 'production:shipment_detail' document.existing.pk %}" class="badge bg-warning-subtle text-warning">{% translate "Will be updated" %}</a>
+                    {% elif document.status == "closed" %}<span class="badge bg-secondary-subtle text-secondary" title="{% translate "The month is closed: its documents stay as they were." %}"><iconify-icon icon="solar:lock-keyhole-minimalistic-line-duotone"></iconify-icon> {% translate "Month closed" %}</span>
                     {% elif document.status == "same" %}<a href="{% url 'production:shipment_detail' document.existing.pk %}" class="badge bg-body-tertiary text-body-emphasis">{% translate "Loaded already" %}</a>
                     {% else %}<a href="{% url 'production:shipment_detail' document.existing.pk %}" class="badge bg-danger-subtle text-danger">{% translate "Cancelled here" %}</a>{% endif %}
                   </td>
@@ -220,9 +252,9 @@
             </tbody>
           </table>
         </div>
-        <form method="post" class="d-flex flex-wrap gap-2 px-4 py-3 border-top">
+        <form method="post" id="shipments-load" class="d-flex flex-wrap gap-2 px-4 py-3 border-top">
           {% csrf_token %}
-          {% if counts.new or counts.changed %}
+          {% if counts.new or counts.changed or counts.gone %}
             <button type="submit" name="load" class="btn btn-primary">
               {% blocktranslate count counter=counts.new|add:counts.changed %}Load {{ counter }} document{% plural %}Load {{ counter }} documents{% endblocktranslate %}
             </button>

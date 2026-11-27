@@ -1,0 +1,152 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{% comment %}
+  The expenses report of a month (reporting/expenses.py), laid out like the old «Расходы» sheet:
+  each report line in USD, from the cash desks (CASH), the bank and supplier bills (Прочие).
+  Every figure opens the operations it is made of. Below: balance movements, and what isn't linked.
+{% endcomment %}
+
+{% block title %}{% translate "Expenses report" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Expenses report" as page_title %}
+  {% translate "Reports" as section %}
+  {% include "partials/_page_header.html" with title=page_title section=section %}
+{% endblock %}
+
+{% block content %}
+  <div class="card mb-3">
+    <div class="card-body py-3 px-4">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="?month={{ previous_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Previous month" %}">‹</a>
+        <form method="get" class="form-compact">
+          <input type="month" name="month" value="{{ month|date:'Y-m' }}" class="form-control form-control-sm" aria-label="{% translate "Month" %}" data-autosubmit>
+        </form>
+        <a href="?month={{ next_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Next month" %}">›</a>
+        <span class="ms-2 fs-5 fw-semibold text-capitalize">{{ month|date:"F Y" }}</span>
+        <span class="ms-auto d-flex flex-wrap gap-2">
+          <a href="{% url 'reporting:mapping' %}?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary">{% translate "Link categories" %}</a>
+          <a href="?month={{ month|date:'Y-m' }}&export=xlsx" class="btn btn-sm bg-success-subtle text-success">
+            <iconify-icon icon="solar:download-minimalistic-line-duotone"></iconify-icon> Excel
+          </a>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  {% if report.unlinked %}
+    <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2">
+      <span class="me-auto">{% blocktranslate count counter=report.unlinked|length with amount=report.unlinked_total|floatformat:"0g" %}{{ counter }} cash-book category isn't linked to a report line yet ($ {{ amount }} this month): it is listed at the bottom, not in the expenses.{% plural %}{{ counter }} cash-book categories aren't linked to a report line yet ($ {{ amount }} this month): they are listed at the bottom, not in the expenses.{% endblocktranslate %}</span>
+      {% if perms.cashbook.change_category %}<a href="{% url 'reporting:mapping' %}?month={{ month|date:'Y-m' }}" class="btn btn-sm btn-warning">{% translate "Link them" %}</a>{% endif %}
+    </div>
+  {% endif %}
+  {% if report.no_rate %}
+    <div class="alert alert-danger py-2 fs-2">{% blocktranslate count counter=report.no_rate %}{{ counter }} operation in UZS has no exchange rate for its day and is left out: add the rate under Финансы › Курсы валют.{% plural %}{{ counter }} operations in UZS have no exchange rate for their day and are left out: add the rates under Финансы › Курсы валют.{% endblocktranslate %}</div>
+  {% endif %}
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0 ledger-table">
+        <thead>
+          <tr>
+            <th style="width: 50px">{% translate "Code" %}</th>
+            <th>{% translate "Expenses, USD" %}</th>
+            <th class="num">CASH</th>
+            <th class="num">{% translate "Bank" %}</th>
+            <th class="num" title="{% translate "Supplier bills: costs charged this month" %}">{% translate "Other" context "expenses column" %}</th>
+            <th class="num">{% translate "Total" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for block in report.expenses %}{% include "reporting/_expense_block.html" %}{% endfor %}
+        </tbody>
+        <tfoot>
+          <tr class="fw-bold">
+            <td></td><td>{% translate "Total expenses" %}</td>
+            {% for column, value in report.expense_total.items %}<td class="num">{{ value|floatformat:"2g" }}</td>{% endfor %}
+            <td class="num">{{ report.expense_sum|floatformat:"2g" }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    <div class="px-4 py-2 border-top text-muted fs-2">{% translate "Each operation goes to its category's report line; UZS at the operation's own rate, else the day's rate. Money coming back on an expense line counts against it. Click a figure to see its operations." %}</div>
+  </div>
+
+  <div class="row">
+    <div class="col-xl-6">
+      <div class="card">
+        <div class="px-4 py-3 border-bottom"><h5 class="card-title mb-0">{% translate "Other income" %}</h5></div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0 ledger-table">
+            <tbody>{% for block in report.income %}{% include "reporting/_expense_block.html" with compact=True %}{% endfor %}</tbody>
+          </table>
+        </div>
+      </div>
+      {% if report.unlinked %}
+        <div class="card border-warning-subtle">
+          <div class="px-4 py-3 border-bottom"><h5 class="card-title mb-0 text-warning">{% translate "Not linked yet" %}</h5></div>
+          <ul class="list-group list-group-flush">
+            {% for row in report.unlinked %}
+              <li class="list-group-item px-4 py-2 d-flex justify-content-between gap-2">
+                <a href="{% url 'reporting:expense_detail' %}?month={{ month|date:'Y-m' }}&categories={{ row.category_ids|join:',' }}" class="text-body">{{ row.label }}</a>
+                <span class="text-nowrap">{{ row.total|floatformat:"2g" }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+          <div class="px-4 py-2 border-top text-muted fs-2">{% translate "Paid out minus received, USD." %}</div>
+        </div>
+      {% endif %}
+    </div>
+    <div class="col-xl-6">
+      <div class="card">
+        <div class="px-4 py-3 border-bottom">
+          <h5 class="card-title mb-1">{% translate "Balance movements" %}</h5>
+          <span class="text-muted fs-2">{% translate "Not income or expense: money from customers, to suppliers, to the founders, between our accounts. Shown so the cash adds up." %}</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0 ledger-table">
+            <thead><tr><th>{% translate "Line" %}</th><th class="num">{% translate "In" %}</th><th class="num">{% translate "Out" %}</th></tr></thead>
+            <tbody>
+              {% for block in report.balance %}
+                {% for row in block.rows %}
+                  {% if row.inflow or row.outflow %}
+                    {% ifchanged block.section %}<tr class="ledger-opening"><td colspan="3" class="fw-semibold">{{ block.label }}</td></tr>{% endifchanged %}
+                    <tr>
+                      <td><a href="{% url 'reporting:expense_detail' %}?month={{ month|date:'Y-m' }}&line={{ row.line.pk }}" class="text-body">{{ row.label }}</a></td>
+                      <td class="num text-success">{% if row.inflow %}{{ row.inflow|floatformat:"2g" }}{% endif %}</td>
+                      <td class="num text-danger">{% if row.outflow %}{{ row.outflow|floatformat:"2g" }}{% endif %}</td>
+                    </tr>
+                    {# Customers and group companies: by company, with its «Фин оборот» code #}
+                    {% for company, code, money_in, money_out in row.by_company %}
+                      <tr class="fs-2">
+                        <td class="ps-4">
+                          <span class="text-muted me-1">{% if code is not None %}{{ code|floatformat:"-1" }}{% else %}—{% endif %}</span>
+                          {% if company %}<a href="{{ company.get_absolute_url }}" class="text-body">{{ company.name }}</a>{% else %}<span class="text-warning">{% translate "No company on the operation" %}</span>{% endif %}
+                        </td>
+                        <td class="num text-success">{% if money_in %}{{ money_in|floatformat:"2g" }}{% endif %}</td>
+                        <td class="num text-danger">{% if money_out %}{{ money_out|floatformat:"2g" }}{% endif %}</td>
+                      </tr>
+                    {% endfor %}
+                  {% endif %}
+                {% endfor %}
+              {% empty %}
+                <tr><td colspan="3" class="text-muted text-center py-4">—</td></tr>
+              {% endfor %}
+              {% if report.paid_on_accruals %}
+                {# Lines counted as charged: what was paid on them settles the charge #}
+                <tr class="ledger-opening"><td colspan="3" class="fw-semibold" title="{% translate "Salaries and taxes count as charged (Начисления); paying them settles the charge" %}">{% translate "Paid against accruals" %}</td></tr>
+                {% for row in report.paid_on_accruals %}
+                  <tr>
+                    <td><a href="{% url 'reporting:expense_detail' %}?month={{ month|date:'Y-m' }}&line={{ row.line.pk }}&column=cash" class="text-body">{{ row.label }}</a></td>
+                    <td class="num"></td>
+                    <td class="num text-danger">{{ row.paid|floatformat:"2g" }}</td>
+                  </tr>
+                {% endfor %}
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

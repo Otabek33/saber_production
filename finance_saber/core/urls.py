@@ -6,6 +6,7 @@ app_name = "core"
 urlpatterns = [
     path("", views.home, name="home"),
     path("health/", views.health, name="health"),
+    path("setup-transfer/", views.setup_transfer_page, name="setup_transfer"),
 ]
 
 # Placeholder pages for ERP modules that are not built yet. As each module is
@@ -16,8 +17,6 @@ COMING_SOON = [
     ("finance/journal/", "journal"),
     ("finance/banking/", "banking"),
     ("sales/invoices/", "invoices"),
-    ("reports/profit-and-loss/", "profit_and_loss"),
-    ("reports/balance-sheet/", "balance_sheet"),
     ("reports/cash-flow/", "cash_flow"),
 ]
 urlpatterns += [path(route, views.ComingSoonView.as_view(), name=name) for route, name in COMING_SOON]

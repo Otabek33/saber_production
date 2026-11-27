@@ -49,15 +49,40 @@ class Account(models.TextChoices):
     CASH_USD = "cash_usd", _("Cash USD")
     CARD = "card", _("Card")
     BANK = "bank", _("Bank account")
+    # The bank's other accounts, as in «Фин оборот»: UZS put aside for a conversion («Азия блок»), the
+    # currency accounts it lands on («Азия USD», «RUBL»), and the export proceeds account («Азия экспорт»).
+    # Money moves between them by transfers; import suppliers are paid from the currency accounts.
+    BANK_BLOCK = "bank_block", _("Conversion block (UZS)")
+    BANK_USD = "bank_usd", _("Currency account USD")
+    BANK_EXPORT = "bank_exp", _("Export account USD")
+    BANK_RUB = "bank_rub", _("Currency account RUB")
 
 
-ACCOUNT_CURRENCY = {Account.CASH_UZS: "UZS", Account.CASH_USD: "USD", Account.CARD: "UZS", Account.BANK: "UZS"}
+ACCOUNT_CURRENCY = {
+    Account.CASH_UZS: "UZS",
+    Account.CASH_USD: "USD",
+    Account.CARD: "UZS",
+    Account.BANK: "UZS",
+    Account.BANK_BLOCK: "UZS",
+    Account.BANK_USD: "USD",
+    Account.BANK_EXPORT: "USD",
+    Account.BANK_RUB: "RUB",
+}
+BANK_SUB_ACCOUNTS = [Account.BANK_BLOCK, Account.BANK_USD, Account.BANK_EXPORT, Account.BANK_RUB]
 # How each account appears on the cash desk page: column header, balance icon and colour.
 ACCOUNT_DISPLAY = {
     Account.CASH_UZS: {"short": "UZS", "icon": "solar:wallet-money-line-duotone", "color": "primary"},
     Account.CASH_USD: {"short": "USD", "icon": "solar:dollar-minimalistic-line-duotone", "color": "success"},
     Account.CARD: {"short": _("Card"), "icon": "solar:card-line-duotone", "color": "warning"},
     Account.BANK: {"short": "UZS", "icon": "solar:buildings-2-line-duotone", "color": "info"},
+    Account.BANK_BLOCK: {
+        "short": _("Block"),
+        "icon": "solar:lock-keyhole-minimalistic-line-duotone",
+        "color": "secondary",
+    },
+    Account.BANK_USD: {"short": "USD", "icon": "solar:dollar-minimalistic-line-duotone", "color": "success"},
+    Account.BANK_EXPORT: {"short": _("Export"), "icon": "solar:global-line-duotone", "color": "primary"},
+    Account.BANK_RUB: {"short": "RUB", "icon": "solar:wallet-money-line-duotone", "color": "warning"},
 }
 
 
@@ -89,6 +114,12 @@ class CashDesk(models.Model):
         help_text=_("Which accounts this desk keeps, e.g. only UZS cash."),
     )
     position = models.PositiveSmallIntegerField(_("position"), default=0, help_text=_("Order in lists and reports."))
+    # A desk of another organisation (Инкасса & Розница) is kept here but isn't BON's money: off.
+    in_fin_turnover = models.BooleanField(
+        _("in «Фин оборот»"),
+        default=True,
+        help_text=_("Off for a desk of another organisation: its money stays out of «Оборот» and the expenses report."),
+    )
     is_active = models.BooleanField(_("active"), default=True)
 
     class Meta:
@@ -183,6 +214,16 @@ class Category(models.Model):
 
     article = models.ForeignKey(Article, models.PROTECT, related_name="categories", verbose_name=_("article"))
     name = models.CharField(_("name"), max_length=100)
+    # Where its operations go in the financial reports (reporting.ReportLine). Empty: not yet linked.
+    report_line = models.ForeignKey(
+        "reporting.ReportLine",
+        models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="categories",
+        verbose_name=_("report line"),
+        help_text=_("Where its operations go in the expenses report and the ОФР."),
+    )
     is_active = models.BooleanField(_("active"), default=True)
 
     objects = CategoryQuerySet.as_manager()
@@ -280,6 +321,17 @@ class Company(models.Model):
     email = models.CharField(_("email"), max_length=254, blank=True)
     gps = models.CharField(_("GPS coordinates"), max_length=100, blank=True)
     work_zones = models.CharField(_("work zones"), max_length=255, blank=True)
+    # Its code in the old «Фин оборот» workbook (81 HAVAS FOOD, 82.1…): the reports show it, and its
+    # rows load onto this company (cashbook/company_codes.py). Several companies may share a group's code.
+    report_code = models.DecimalField(
+        _("«Фин оборот» code"),
+        max_digits=6,
+        decimal_places=1,
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text=_("The company's code in «Фин оборот», e.g. 82 or 89.1."),
+    )
     created_at = models.DateTimeField(_("created"), auto_now_add=True)
 
     objects = CompanyQuerySet.as_manager()
@@ -315,6 +367,13 @@ class Company(models.Model):
 
     def get_absolute_url(self):
         return reverse("cashbook:company", args=[self.pk])
+
+    @property
+    def fin_code(self) -> Decimal | None:
+        """Its «Фин оборот» code, or its head company's for a filial without one."""
+        if self.report_code is not None:
+            return self.report_code
+        return self.parent.report_code if self.parent_id and self.parent else None
 
     @property
     def is_filial(self) -> bool:
@@ -415,6 +474,16 @@ class Counterparty(models.Model):
         verbose_name=_("article"),
         help_text=_("Used for this counterparty's bank lines."),
     )
+    # Finer than the article: the category its lines go to (learned from «Фин оборот»'s codes, or chosen).
+    category = models.ForeignKey(
+        "Category",
+        models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="counterparties",
+        verbose_name=_("category"),
+        help_text=_("Its bank lines go here; empty: the article's own category."),
+    )
     region = models.ForeignKey(
         Region, models.PROTECT, null=True, blank=True, related_name="counterparties", verbose_name=_("region")
     )
@@ -474,7 +543,7 @@ class Operation(models.Model):
         validators=POSITIVE,
         null=True,
         blank=True,
-        help_text=_("UZS per 1 USD."),
+        help_text=_("UZS per 1 USD (on a RUB account: UZS per 1 RUB)."),
     )
     note = models.CharField(_("note"), max_length=500, blank=True)
     # Bank desks: who paid or was paid, and the bank's document number.

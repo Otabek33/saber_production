@@ -1,0 +1,159 @@
+{% extends "layouts/app.html" %}
+{% load i18n static cashbook dtkt %}
+{% comment %}
+  «Дт-Кт» (views.dtkt_page, dtkt.py): every firm's balance for a month in USD, as the workbook's
+  «ДтКт-Сырье» and «Дт-Кт Внутр.Гр.» sheets. Money comes from the cash desks and the bank by itself;
+  warehouse, services, VAT, other and the exchange difference are the month's entries. Sections fold
+  (turnover.js, remembered under «dtkt»). Each firm shows its opening, the month and its
+  closing; the month by kind (cash, transfers, warehouse…) is on the firm's page.
+{% endcomment %}
+
+{% block title %}{% translate "Settlements" %} · Дт-Кт{% endblock %}
+
+{% block page_header %}
+  {% translate "Settlements" as page_title %}
+  {% translate "Fin turnover" as section %}
+  {% include "partials/_page_header.html" with title=page_title section=section %}
+{% endblock %}
+
+{% block content %}
+  <div class="card mb-3">
+    <div class="card-body py-3 px-4">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="?month={{ previous_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Previous month" %}">‹</a>
+        <form method="get" class="form-compact"><input type="month" name="month" value="{{ month|date:'Y-m' }}" class="form-control form-control-sm" aria-label="{% translate "Month" %}" data-autosubmit></form>
+        <a href="?month={{ next_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Next month" %}">›</a>
+        <span class="ms-2 fs-5 fw-semibold text-capitalize">{{ month|date:"F Y" }}</span>
+        <div class="ms-auto d-flex flex-wrap gap-2">
+          {% if perms.settlements.add_openingbalance %}
+            <a href="{% url 'settlements:dtkt_row_add' %}?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary"><iconify-icon icon="solar:add-circle-line-duotone"></iconify-icon> {% translate "Add a firm" %}</a>
+            <button type="button" class="btn btn-sm bg-secondary-subtle text-secondary" data-bs-toggle="collapse" data-bs-target="#dtkt-upload" aria-expanded="false"><iconify-icon icon="solar:upload-line-duotone"></iconify-icon> {% translate "Load from Excel" %}</button>
+          {% endif %}
+          <a href="{% url 'settlements:balances' %}" class="btn btn-sm bg-secondary-subtle text-secondary">{% translate "Reconciliation statements" %}</a>
+          <a href="?month={{ month|date:'Y-m' }}&export=xlsx" class="btn btn-sm bg-success-subtle text-success"><iconify-icon icon="solar:file-download-line-duotone"></iconify-icon> {% translate "Download Excel" %}</a>
+        </div>
+      </div>
+      {% if perms.settlements.add_openingbalance %}
+        <div class="collapse{% if not has_rows %} show{% endif %}" id="dtkt-upload">
+          <form method="post" action="{% url 'settlements:dtkt_import' %}" enctype="multipart/form-data" class="row g-2 align-items-end mt-2 form-compact">
+            {% csrf_token %}
+            <div class="col-12 col-md">
+              <label class="form-label" for="{{ upload_form.file.id_for_label }}">{{ upload_form.file.label }}</label>
+              {{ upload_form.file }}
+            </div>
+            <div class="col-6 col-md-auto">
+              <label class="form-label" for="{{ upload_form.month.id_for_label }}">{{ upload_form.month.label }}</label>
+              {{ upload_form.month }}
+            </div>
+            <div class="col-6 col-md-auto">
+              <div class="form-check mb-2">{{ upload_form.dry_run }} <label class="form-check-label" for="{{ upload_form.dry_run.id_for_label }}">{{ upload_form.dry_run.label }}</label></div>
+            </div>
+            <div class="col-12 col-md-auto"><button type="submit" class="btn btn-sm btn-primary">{% translate "Load" %}</button></div>
+            <p class="text-muted fs-2 mb-0">{% translate "The month's balance workbook with its «ДтКт-Сырье» and «Дт-Кт Внутр.Гр.» sheets: each firm's opening balance and the month's warehouse, services, VAT, other items and exchange difference. Money isn't loaded: it comes from the cash desks and the bank, and is compared with the sheets. The month becomes where counting starts." %}</p>
+          </form>
+        </div>
+      {% endif %}
+      <details class="tv-help mt-2">
+        <summary class="text-muted fs-2">{% translate "How to read this report" %}</summary>
+        <p class="text-muted fs-2 mb-0 mt-1">{% translate "As the «Дт-Кт» sheets of the balance workbook, in USD. Debit: what makes a firm owe us more — money we paid it, our shipments to it. Credit: what makes it owe us less — money it paid us, what it supplied us, services. Cash and transfers come from the cash desks and the bank by themselves; open a firm to see its operations or type its month's warehouse, services, VAT and other items. For a supplier, a debit balance is our prepayment, a credit balance our debt. Closing = opening + debit − credit − exchange difference." %}</p>
+      </details>
+    </div>
+  </div>
+
+  <div class="row">
+    {% translate "They owe us" as recv_label %}
+    {% translate "Debit balances at the month's end" as recv_note %}
+    {% include "core/_kpi.html" with label=recv_label note=recv_note icon="solar:arrow-down-line-duotone" tone="success" value=report.receivable|floatformat:"2g" unit="USD" %}
+    {% translate "We owe" as pay_label %}
+    {% translate "Credit balances at the month's end" as pay_note %}
+    {% include "core/_kpi.html" with label=pay_label note=pay_note icon="solar:arrow-up-line-duotone" tone="danger" value=report.payable|floatformat:"2g" unit="USD" %}
+    {% translate "Net" as net_label %}
+    {% translate "They owe us minus we owe" as net_note %}
+    {% include "core/_kpi.html" with label=net_label note=net_note icon="solar:dollar-minimalistic-line-duotone" tone="primary" value=report.net|floatformat:"2g" unit="USD" %}
+    {% translate "Firms" as count_label %}
+    {% translate "With movement this month / all" as count_note %}
+    {% include "core/_kpi.html" with label=count_label note=count_note icon="solar:checklist-minimalistic-line-duotone" tone="info" value=report.moved_label %}
+  </div>
+
+  <div class="card tv-card" data-turnover data-store="dtkt">
+    <div class="card-body py-2 px-3 border-bottom d-flex flex-wrap align-items-center gap-2 tv-toolbar">
+      <div class="tv-search">
+        <input type="search" class="form-control form-control-sm" placeholder="{% translate "Find a firm" %}" aria-label="{% translate "Find a firm" %}" data-found="{% translate "Rows found:" %}" data-tv-search>
+      </div>
+      <div class="btn-group btn-group-sm" role="group" aria-label="{% translate "Groups" %}">
+        <button type="button" class="btn btn-outline-secondary" data-tv-expand><iconify-icon icon="solar:arrow-down-line-duotone"></iconify-icon> {% translate "Expand all" %}</button>
+        <button type="button" class="btn btn-outline-secondary" data-tv-collapse><iconify-icon icon="solar:arrow-up-line-duotone"></iconify-icon> {% translate "Collapse all" %}</button>
+      </div>
+      <div class="form-check form-switch mb-0 ms-sm-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="dk-hide-empty" data-tv-hide-empty>
+        <label class="form-check-label fs-2" for="dk-hide-empty">{% translate "Hide empty rows" %}</label>
+      </div>
+      <span class="ms-auto text-muted fs-2" data-tv-count hidden></span>
+    </div>
+
+    <div class="tv-scroll">
+      <table class="table table-sm align-middle mb-0 ledger-table turnover-table dtkt-table dtkt-compact">
+        <thead>
+          <tr>
+            <th class="num tv-code" rowspan="2">{% translate "Code" %}</th>
+            <th class="tv-name" rowspan="2">{% translate "Name" %}</th>
+            <th class="text-center tv-desk" colspan="2">{% translate "Opening balance" %}</th>
+            <th class="text-center tv-desk" colspan="2" title="{% translate "Everything of the month: money, warehouse, services, VAT, other and the exchange difference. Open a firm for the details." %}">{% translate "Turnover for the month" %}</th>
+            <th class="text-center tv-desk tv-total" colspan="2">{% translate "Closing balance" %}</th>
+          </tr>
+          <tr>
+            <th class="num">{% translate "Dt" %}</th><th class="num">{% translate "Ct" %}</th>
+            <th class="num">{% translate "Dt" %}</th><th class="num">{% translate "Ct" %}</th>
+            <th class="num tv-total">{% translate "Dt" %}</th><th class="num tv-total">{% translate "Ct" %}</th>
+          </tr>
+        </thead>
+        {% for part in report.parts %}
+          <tbody class="tv-section collapsed" data-label="{{ part.label }}">
+            <tr class="tv-group">
+              <td class="tv-code"></td>
+              <td class="tv-name">
+                <button type="button" class="tv-toggle" aria-expanded="false" data-tv-toggle>
+                  <iconify-icon icon="solar:alt-arrow-right-line-duotone" class="tv-chevron" aria-hidden="true"></iconify-icon>
+                  <span class="tv-group-label">{{ part.label }}</span>
+                  <span class="badge rounded-pill bg-secondary-subtle text-secondary fw-normal" title="{% translate "With movement this month / all" %}">{{ part.filled }} / {{ part.lines|length }}</span>
+                </button>
+              </td>
+              {% include "settlements/_dtkt_cells.html" with line=part %}
+            </tr>
+            {% if part.is_supplier %}<tr class="tv-row tv-sub" data-search=""><td class="tv-code"></td><td class="tv-name">{% translate "Dt — our prepayment, Ct — our debt" %}</td><td colspan="6"></td></tr>{% endif %}
+            {% for line in part.lines %}
+              <tr class="tv-row{% if line.empty %} tv-zero{% endif %}" data-search="{{ line.row.company_code|default_if_none:''|floatformat:'-1' }} {{ line.row.name|lower }} {{ line.row.short_name|lower }}">
+                <td class="num text-muted tv-code">{% if line.row.company_code is not None %}{{ line.row.company_code|floatformat:"-1" }}{% elif line.row.line %}{{ line.row.line.code|default_if_none:"" }}{% endif %}</td>
+                <td class="tv-name">
+                  <a href="{% url 'settlements:dtkt_row' line.row.pk %}?month={{ month|date:'Y-m' }}" class="tv-link" title="{{ line.row.name }}">{{ line.row.name }}</a>
+                  {% if not line.row.source %}<span class="text-warning ms-1" title="{% translate "Not linked to the cash desks and the bank: its money isn't counted" %}">•</span>{% endif %}
+                </td>
+                {% include "settlements/_dtkt_cells.html" %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        {% empty %}
+          <tbody><tr><td colspan="8" class="text-muted text-center py-5">{% translate "No firms yet: load the month's balance workbook (Load from Excel) or add a firm." %}</td></tr></tbody>
+        {% endfor %}
+        <tbody class="tv-empty" hidden><tr><td colspan="8" class="text-muted text-center py-4">{% translate "Nothing matches the search." %}</td></tr></tbody>
+        {% if report.parts %}
+          <tfoot>
+            <tr class="fw-semibold tv-closing">
+              <td class="tv-code"></td><td class="tv-name">{% translate "Total" %}</td>
+              <td class="num">{{ report|dtkt_total:"opening_debit"|floatformat:"2g" }}</td>
+              <td class="num">{{ report|dtkt_total:"opening_credit"|floatformat:"2g" }}</td>
+              <td class="num">{{ report|dtkt_total:"month_debit"|floatformat:"2g" }}</td>
+              <td class="num">{{ report|dtkt_total:"month_credit"|floatformat:"2g" }}</td>
+              <td class="num tv-total">{{ report.receivable|floatformat:"2g" }}</td>
+              <td class="num tv-total">{{ report.payable|floatformat:"2g" }}</td>
+            </tr>
+          </tfoot>
+        {% endif %}
+      </table>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/turnover.js' %}"></script>
+{% endblock %}

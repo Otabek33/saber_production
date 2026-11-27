@@ -33,6 +33,16 @@ class Bill(models.Model):
     supplier = models.ForeignKey("cashbook.Company", models.PROTECT, related_name="bills", verbose_name=_("supplier"))
     number = models.CharField(_("bill number"), max_length=50, help_text=_("The number on the supplier's bill."))
     description = models.CharField(_("what for"), max_length=255, help_text=_("e.g. transport, rent, repairs."))
+    # Where the bill goes in the expenses report: its «Прочие» column (a cost not paid in that month).
+    report_line = models.ForeignKey(
+        "reporting.ReportLine",
+        models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="bills",
+        verbose_name=_("report line"),
+        help_text=_("Where the bill goes in the expenses report, e.g. «Транспортные услуги по доставке»."),
+    )
     amount = models.DecimalField(
         _("amount"), **MONEY, validators=[MinValueValidator(Decimal("0.01"))], help_text=_("With VAT, in UZS.")
     )

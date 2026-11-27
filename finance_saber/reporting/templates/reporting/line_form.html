@@ -1,0 +1,24 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+
+{% block title %}{% if line %}{{ line.name }}{% else %}{% translate "New line" %}{% endif %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Report lines" as section %}
+  {% if line %}{% include "partials/_page_header.html" with title=line.name section=section %}{% else %}{% translate "New line" as page_title %}{% include "partials/_page_header.html" with title=page_title section=section %}{% endif %}
+{% endblock %}
+
+{% block content %}
+  <div class="row"><div class="col-lg-7">
+    <div class="card"><div class="card-body p-4">
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "forms/_fields.html" with form=form %}
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+          <a href="{% url 'reporting:lines' %}" class="btn bg-primary-subtle text-primary">{% translate "Cancel" %}</a>
+        </div>
+      </form>
+    </div></div>
+  </div></div>
+{% endblock %}

@@ -1,0 +1,8 @@
+{% comment %}The figures of a row of «Продажа» (sales.Figures): include with f=… (skip_units=True when shown before).{% endcomment %}
+{% if not skip_units %}<td class="num">{{ f.units|floatformat:"0g" }}</td>{% endif %}
+<td class="num">{{ f.price|floatformat:"4" }}</td>
+<td class="num">{{ f.revenue_vat|floatformat:"2g" }}</td>
+<td class="num">{{ f.revenue|floatformat:"2g" }}</td>
+<td class="num">{{ f.cost|floatformat:"2g" }}{% if f.uncosted %} <span class="text-warning" title="{{ f.uncosted }}">≈</span>{% endif %}</td>
+<td class="num{% if f.margin < 0 %} text-danger{% endif %}">{{ f.margin|floatformat:"2g" }}</td>
+<td class="num">{{ f.percent|floatformat:"1" }}</td>

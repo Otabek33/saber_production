@@ -32,6 +32,13 @@ class Command(BaseCommand):
                             self.stdout.write(f"  sent {sent} daily report(s)")
                     except Exception as error:  # keep listening; the next check tries again
                         self.stderr.write(f"  daily reports failed: {error}")
+                    try:
+                        from finance_saber.reporting import daily
+
+                        if built := daily.build_due():  # the day's balance sheet and P&L, once an hour
+                            self.stdout.write(f"  balance sheet and P&L worked out: {len(built)} day(s)")
+                    except Exception as error:
+                        self.stderr.write(f"  daily balance sheet failed: {error}")
                 updates = telegram.get_updates(offset)
                 for update in updates:
                     offset = update["update_id"] + 1

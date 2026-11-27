@@ -15,6 +15,7 @@ the next report is matched by itself.
 """
 
 import datetime
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
@@ -36,7 +37,11 @@ COLUMNS = {  # field -> header prefixes (as matching keys)
     "customer": ("клиент",),
     "quantity": ("количество",),
     "amount": ("сумма",),
+    "price_list": ("типцены",),  # «экспорт USA», «KORZINKA», «21%»: in some layouts only
+    "price": ("цена",),  # the price list's price: USD for an export one
 }
+OPTIONAL = ("channel", "price_list", "price")
+EXPORT = ("экспорт", "export")
 TOTAL = key("ИТОГО")
 
 
@@ -52,14 +57,33 @@ class ReportRow:
     product: str
     customer: str
     quantity: int
-    amount: Decimal
+    amount: Decimal  # UZS: SmartUp's «в базовой валюте», an export line's too (at SmartUp's rate)
+    price_list: str = ""
+    price: Decimal | None = None
+
+    @property
+    def is_export(self) -> bool:
+        """Sold abroad: an export price list («экспорт USA», «экспорт в Кыргызстан»), or — a layout without the price
+        list — a customer SmartUp names as export («… (Экспорт в Америку)»)."""
+        text = (self.price_list or self.customer).casefold()
+        return any(word in text for word in EXPORT)
+
+    @property
+    def usd_amount(self) -> Decimal | None:
+        """An export line's amount in dollars: its price list's price × quantity (the price is in USD)."""
+        if not self.is_export or not self.price_list or self.price is None:
+            return None
+        return (self.price * abs(self.quantity)).quantize(Decimal("0.0001"))
 
     def to_json(self) -> dict:
-        return {**self.__dict__, "date": self.date.isoformat(), "amount": str(self.amount)}
+        return {**self.__dict__, "date": self.date.isoformat(), "amount": str(self.amount),
+                "price": None if self.price is None else str(self.price)}  # fmt: skip
 
     @classmethod
     def from_json(cls, data: dict) -> "ReportRow":
-        return cls(**{**data, "date": datetime.date.fromisoformat(data["date"]), "amount": Decimal(data["amount"])})
+        price = data.get("price")
+        return cls(**{**data, "date": datetime.date.fromisoformat(data["date"]), "amount": Decimal(data["amount"]),
+                      "price": None if price is None else Decimal(price)})  # fmt: skip
 
 
 @dataclass
@@ -95,7 +119,9 @@ def _columns(header) -> dict[str, int] | None:
             if name not in found and title_key and title_key.startswith(tuple(map(key, prefixes))):
                 found[name] = column
                 break
-    return found if len(found) == len(COLUMNS) else None
+    for name in OPTIONAL:  # «Название проекта», «Тип цены», «Цена» are left out of some layouts of the report
+        found.setdefault(name, None)
+    return found if all(name in found for name in COLUMNS) else None
 
 
 def _parse(rows) -> Report | None:
@@ -106,7 +132,8 @@ def _parse(rows) -> Report | None:
         return None
     report = Report(title=[clean(row[0]) for row in rows[:index] if row and clean(row[0])])
     for number, values in enumerate(rows[index + 1 :], start=index + 2):
-        cell = {name: values[column] if column < len(values) else None for name, column in columns.items()}
+        cell = {name: values[column] if column is not None and column < len(values) else None
+                for name, column in columns.items()}  # fmt: skip
         if not any(clean(value) for value in cell.values()) or key(cell["date"]) == TOTAL:
             continue
         date, quantity, amount = _date(cell["date"]), _number(cell["quantity"]), _number(cell["amount"])
@@ -129,6 +156,7 @@ def _parse(rows) -> Report | None:
             ReportRow(
                 row=number, date=date, channel=clean(cell["channel"]), product=clean(cell["product"]),
                 customer=clean(cell["customer"]), quantity=int(quantity), amount=amount.quantize(Decimal("0.01")),
+                price_list=clean(cell["price_list"]), price=_number(cell["price"]),
             )
         )  # fmt: skip
     return report
@@ -224,23 +252,32 @@ class Document:
     customer: Company
     channel: str
     is_return: bool
-    lines: dict[Product, list]  # product -> [quantity, amount], both positive
+    lines: dict[Product, list]  # product -> [quantity, amount (UZS), amount in USD or None], all positive
     existing: ProductShipment | None = None
-    status: str = "new"  # new, changed, same, cancelled (cancelled here: left alone)
+    is_export: bool = False
+    price_list: str = ""
+    status: str = "new"  # new, changed, same, cancelled (cancelled here: left alone), closed (a closed month)
 
     @property
     def quantity(self) -> int:
-        return sum(quantity for quantity, _amount in self.lines.values())
+        return sum(values[0] for values in self.lines.values())
 
     @property
     def amount(self) -> Decimal:
-        return sum((amount for _quantity, amount in self.lines.values()), Decimal(0))
+        return sum((values[1] for values in self.lines.values()), Decimal(0))
+
+    @property
+    def usd_amount(self) -> Decimal | None:
+        amounts = [values[2] for values in self.lines.values()]
+        return sum(amounts, Decimal(0)) if amounts and None not in amounts else None
 
 
 @dataclass
 class Plan:
     documents: list[Document]
     skipped_rows: int = 0  # rows of products that aren't ours
+    period: tuple | None = None  # (first, last day) the report covers
+    gone: list = field(default_factory=list)  # SmartUp documents of those days the report no longer has
 
     def count(self, status: str) -> int:
         return sum(document.status == status for document in self.documents)
@@ -252,12 +289,43 @@ class Plan:
             if document.status not in ("new", "changed"):
                 continue
             sign = -1 if document.is_return else 1
-            for product, (quantity, _amount) in document.lines.items():
+            for product, (quantity, _amount, _usd) in document.lines.items():
                 change[product.pk] += sign * quantity
             if document.existing:
                 for line in document.existing.lines.all():
                     change[line.product_id] -= sign * line.quantity
         return change
+
+
+PERIOD = re.compile(r"(\d{2}\.\d{2}\.\d{4})\s*-\s*(\d{2}\.\d{2}\.\d{4})")
+
+
+def period(title: list[str], rows: list[ReportRow]) -> tuple | None:
+    """The days the report covers: its title's date filter («Дата доставки: 26.10.2026-03.11.2026»), else the first
+    and last day it has rows for."""
+    for line in title:
+        found = PERIOD.search(line or "")
+        if found and "дата" in line.casefold():
+            try:
+                first, last = (datetime.datetime.strptime(value, "%d.%m.%Y").date() for value in found.groups())
+            except ValueError:
+                continue
+            return (first, last) if first <= last else (last, first)
+    dates = [row.date for row in rows]
+    return (min(dates), max(dates)) if dates else None
+
+
+def gone(grouped_keys, days: tuple | None) -> list:
+    """The SmartUp documents of these days that the report no longer has (deleted or moved in SmartUp)."""
+    if days is None:
+        return []
+    return list(
+        ProductShipment.objects.filter(
+            source=ProductShipment.Source.SMARTUP, is_cancelled=False, date__range=days,
+            external_key__startswith="smartup:",
+        ).exclude(external_key__in=list(grouped_keys)).select_related("customer").prefetch_related("lines__product")
+        .order_by("date", "customer__name")
+    )  # fmt: skip
 
 
 def document_key(row: ReportRow) -> str:
@@ -266,7 +334,7 @@ def document_key(row: ReportRow) -> str:
     return f"smartup:{row.date.isoformat()}:{key(row.customer)}:{key(row.channel)}{direction}"
 
 
-def plan(rows: list[ReportRow], matching: Matching) -> Plan:
+def plan(rows: list[ReportRow], matching: Matching, title: list[str] | None = None) -> Plan:
     """The documents the report makes and how each compares with what is already loaded."""
     grouped: dict[str, Document] = {}
     skipped = 0
@@ -280,30 +348,65 @@ def plan(rows: list[ReportRow], matching: Matching) -> Plan:
         if document is None:
             customer = matching.customers[row.customer]
             document = grouped[document_id] = Document(
-                document_id, row.date, customer, row.channel, row.quantity < 0, {}
-            )
-        line = document.lines.setdefault(product, [0, Decimal(0)])
+                document_id, row.date, customer, row.channel, row.quantity < 0, {}, is_export=row.is_export,
+                price_list=row.price_list,
+            )  # fmt: skip
+        line = document.lines.setdefault(product, [0, Decimal(0), Decimal(0)])
         line[0] += abs(row.quantity)
         line[1] += abs(row.amount)
+        usd = row.usd_amount
+        line[2] = None if usd is None or line[2] is None else line[2] + usd
     existing = ProductShipment.objects.filter(external_key__in=grouped).prefetch_related("lines")
     for shipment in existing:
         document = grouped[shipment.external_key]
         document.existing = shipment
-        loaded = {line.product_id: [line.quantity, line.amount] for line in shipment.lines.all()}
+        loaded = {line.product_id: [line.quantity, line.amount, line.usd_amount] for line in shipment.lines.all()}
         wanted = {product.pk: values for product, values in document.lines.items()}
+        same_header = (shipment.customer_id, shipment.date, shipment.is_export, shipment.price_list) == (
+            document.customer.pk,
+            document.date,
+            document.is_export,
+            document.price_list,
+        )
         if shipment.is_cancelled:
             document.status = "cancelled"
-        elif loaded == wanted and shipment.customer_id == document.customer.pk and shipment.date == document.date:
+        elif loaded == wanted and same_header:
             document.status = "same"
         else:
             document.status = "changed"
+    from . import periods
+
+    until = periods.closed_until()
+    for document in grouped.values():  # a closed month stays as it was closed: its documents are left alone
+        dates = [document.date] + ([document.existing.date] if document.existing else [])
+        if document.status in ("new", "changed") and any(periods.is_closed(date, until) for date in dates):
+            document.status = "closed"
     documents = sorted(grouped.values(), key=lambda document: (document.date, document.customer.name, document.channel))
-    return Plan(documents, skipped)
+    days = period(title or [], rows)
+    left = [shipment for shipment in gone(grouped, days) if not periods.is_closed(shipment.date, until)]
+    return Plan(documents, skipped, days, left)
 
 
-def load(the_plan: Plan, user=None) -> Plan:
-    """Save the new and changed documents and their stock movements, all or nothing."""
+def load(the_plan: Plan, user=None, cancel_gone: bool = False) -> Plan:
+    """Save the new and changed documents and their stock movements, all or nothing; with ``cancel_gone``, also
+    cancel the SmartUp documents of the report's days that it no longer has (kept, struck through, restorable)."""
+    from django.db.models import Min
+
+    from .models import ProductMove
+
+    # The warehouse's first counted day: a document from then on moves stock, history loaded before included.
+    stock_start = ProductMove.objects.filter(kind=ProductMove.Kind.OPENING, is_cancelled=False).aggregate(
+        first=Min("date")
+    )["first"]
     with transaction.atomic():
+        if cancel_gone:
+            for shipment in the_plan.gone:
+                shipment.is_cancelled = True
+                shipment.note = (_("Not in SmartUp's report of %(first)s–%(last)s any more") % {
+                    "first": the_plan.period[0].strftime("%d.%m.%Y"), "last": the_plan.period[1].strftime("%d.%m.%Y"),
+                })[:255]  # fmt: skip
+                shipment.save(update_fields=["is_cancelled", "note"])
+                shipment.rebuild_moves()
         for document in the_plan.documents:
             if document.status not in ("new", "changed"):
                 continue
@@ -314,13 +417,18 @@ def load(the_plan: Plan, user=None) -> Plan:
                 created_by=user,
             )
             shipment.date, shipment.customer, shipment.channel = document.date, document.customer, document.channel
+            if stock_start is not None and document.date >= stock_start:
+                shipment.affects_stock = True  # an old Sales-module record of a day the warehouse is counted for
+            shipment.is_export, shipment.price_list = document.is_export, document.price_list[:100]
             shipment.note = f"SmartUp: {document.channel}"[:255] if document.channel else "SmartUp"
             shipment.save()
             shipment.assign_number()
             shipment.lines.all().delete()
             ProductShipmentLine.objects.bulk_create(
-                ProductShipmentLine(shipment=shipment, product=product, quantity=quantity, amount=amount)
-                for product, (quantity, amount) in document.lines.items()
+                ProductShipmentLine(
+                    shipment=shipment, product=product, quantity=quantity, amount=amount, usd_amount=usd
+                )
+                for product, (quantity, amount, usd) in document.lines.items()
             )
             shipment.rebuild_moves()
     return the_plan

@@ -90,7 +90,7 @@ def material_needs(quantities: dict[Product, int], date=None) -> list[MaterialNe
 
 
 @transaction.atomic
-def save_day(date, quantities: dict[Product, int], user=None, post: bool = True) -> int:
+def save_day(date, quantities: dict[Product, int], user=None, post: bool = True, contractors=None) -> int:
     """Record each product's output for ``date``: posted (stock moves) or as a draft (it doesn't).
 
     0 removes a draft (it never moved stock). A posted run is left as it is: once
@@ -115,10 +115,16 @@ def save_day(date, quantities: dict[Product, int], user=None, post: bool = True)
             run.status = Status.CANCELLED
         elif run is None:
             run = ProductionRun(date=date, product=product, quantity=quantity, status=wanted, created_by=user)
-        elif run.quantity == quantity and run.status == wanted:
+        elif (
+            run.quantity == quantity
+            and run.status == wanted
+            and (contractors is None or run.contractor == contractors.get(product))
+        ):
             continue
         else:
             run.quantity, run.status = quantity, wanted
+        if contractors is not None and run.status != Status.CANCELLED:
+            run.contractor = contractors.get(product)  # who bottled it: its tariff prices the services
         run.save()
         run.rebuild_moves()
         changed += 1
@@ -158,6 +164,7 @@ def save_calculation(
     user=None,
     update_recipe: bool = True,
     post: bool = True,
+    contractor=False,
 ) -> tuple[ProductionRun, bool]:
     """Record a product's production for a day with the recipe it was made with.
 
@@ -173,6 +180,8 @@ def save_calculation(
     if run is None:
         run = ProductionRun(date=date, product=product, created_by=user)
     run.quantity = quantity
+    if contractor is not False:  # who bottled it (False: as it was)
+        run.contractor = contractor
     run.batch_quantity = batch_quantity if batch_quantity and batch_quantity != quantity else None
     run.status = ProductionRun.Status.POSTED if post else ProductionRun.Status.DRAFT
     run.save()

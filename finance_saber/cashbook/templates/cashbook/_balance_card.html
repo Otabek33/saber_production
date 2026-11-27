@@ -8,5 +8,9 @@
     <div class="fs-5 fw-semibold text-nowrap{% if value < 0 %} text-danger{% endif %}">
       {{ value|floatformat:"2g" }} <span class="fs-2 fw-normal text-muted">{{ currency }}</span>
     </div>
+    {% if money_in or money_out %}
+      {# What moved through it in the period: a balance of 0 can still have had money pass through #}
+      <div class="fs-1 text-nowrap"><span class="text-success">+{{ money_in|default:0|floatformat:"0g" }}</span> / <span class="text-danger">−{{ money_out|default:0|floatformat:"0g" }}</span></div>
+    {% endif %}
   </div>
 </div>

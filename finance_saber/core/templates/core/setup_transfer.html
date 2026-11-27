@@ -1,0 +1,81 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{% comment %}
+  Setup transfer (views.setup_transfer_page, setup_transfer.py): download this copy's setup — report lines, codes,
+  links, rules — or load one written on another copy (local → server). Records are found by name, created or updated;
+  nothing is deleted, so the server's live data stays. A dry run shows what would change first.
+{% endcomment %}
+
+{% block title %}{% translate "Setup transfer" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Administration" as section %}
+  {% translate "Setup transfer" as title %}
+  {% include "partials/_page_header.html" with section=section title=title %}
+{% endblock %}
+
+{% block content %}
+  <div class="row g-3">
+    <div class="col-lg-5">
+      <div class="card">
+        <div class="card-body p-4">
+          <h5 class="card-title">{% translate "1. Download from this copy" %}</h5>
+          <p class="text-muted fs-3">{% translate "Report lines and categories, company codes and links, counterparties, cash desks, materials and their codes, services in recipes, landed-cost rules, «Дт-Кт» rows, service tariffs and compensations." %}</p>
+          <a href="?download=1" class="btn bg-primary-subtle text-primary"><iconify-icon icon="solar:download-minimalistic-line-duotone"></iconify-icon> {% translate "Download the setup" %}</a>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-body p-4">
+          <h5 class="card-title">{% translate "2. Load into this copy" %}</h5>
+          <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="file" name="file" accept=".json,application/json" class="form-control mb-2" required>
+            <div class="form-check mb-3">
+              <input type="checkbox" name="dry_run" id="setup-dry-run" class="form-check-input" checked>
+              <label for="setup-dry-run" class="form-check-label">{% translate "Dry run: show what would change, save nothing" %}</label>
+            </div>
+            <button type="submit" class="btn btn-primary">{% translate "Load" %}</button>
+          </form>
+          {% if error %}<div class="alert alert-danger mt-3 mb-0">{{ error }}</div>{% endif %}
+        </div>
+      </div>
+      <div class="card bg-info-subtle shadow-none">
+        <div class="card-body p-4 fs-3">
+          <p>{% translate "Each record is found by what names it — a report line by its section and name, a company by its INN, SmartUp id or exact name, a material by its name — and created or updated. Nothing is deleted: the data people entered here stays. Loading again changes nothing." %}</p>
+          <p class="mb-0">{% translate "A month's documents and figures — cash and bank, receipts, shipments, «Дт-Кт» entries, stock openings — are not in it: upload their Excel files on their pages after the setup." %}</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-7">
+      {% if report %}
+        <div class="card">
+          <div class="card-body py-2 px-3 border-bottom d-flex align-items-center gap-2">
+            <h6 class="mb-0">{% if report.dry_run %}{% translate "Dry run: nothing was saved" %}{% else %}{% translate "Setup loaded" %}{% endif %}</h6>
+            {% if report.dry_run %}<span class="badge bg-warning-subtle text-warning ms-auto">{% translate "untick «Dry run» and load again to save" %}</span>{% endif %}
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 ledger-table">
+              <thead><tr><th>{% translate "Part" %}</th><th class="num">{% translate "New" %}</th><th class="num">{% translate "Changed" %}</th><th class="num">{% translate "Unchanged" %}</th></tr></thead>
+              <tbody>
+                {% for label, tally in report.rows %}
+                  <tr>
+                    <td>{% translate label %}</td>
+                    <td class="num{% if tally.created %} text-success fw-semibold{% endif %}">{{ tally.created }}</td>
+                    <td class="num{% if tally.updated %} text-primary fw-semibold{% endif %}">{{ tally.updated }}</td>
+                    <td class="num text-muted">{{ tally.unchanged }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% if report.problems %}
+            <div class="px-3 py-2 border-top">
+              <div class="fw-semibold text-warning mb-1">{% translate "Skipped" %}</div>
+              <ul class="mb-0 fs-2">{% for section, name, what in report.problems %}<li>{{ section }} · {{ name }}: {{ what }}</li>{% endfor %}</ul>
+            </div>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

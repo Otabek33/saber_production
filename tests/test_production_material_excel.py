@@ -47,6 +47,11 @@ def load(file, **kwargs):
     return load_recipes(file, only=(MATERIALS,), **kwargs)
 
 
+def stock_column(book) -> int:
+    """The «Остаток» (stock) column: the last one, after the report's code and name."""
+    return book.active.max_column
+
+
 def test_download_has_the_stock(client, user, materials):
     client.force_login(user)
     page = client.get(PAGE).content.decode()
@@ -87,7 +92,7 @@ def test_stock_as_opening_balances_on_an_empty_database(materials, superuser):
     # Loading again changes nothing; corrected figures correct the opening balance, never add to it.
     assert load(workbook(), opening_date=OPENING).unchanged["opening_balances"] == 1
     book = openpyxl.load_workbook(workbook())
-    book.active["G2"] = "240,5"
+    book.active.cell(2, stock_column(book)).value = "240,5"
     corrected = BytesIO()
     book.save(corrected)
     corrected.seek(0)
@@ -105,7 +110,7 @@ def test_shortages_are_not_opening_balances(materials):
     file = workbook()
     empty_database()
     book = openpyxl.load_workbook(file)
-    book.active["G2"] = -5
+    book.active.cell(2, stock_column(book)).value = -5
     out = BytesIO()
     book.save(out)
     out.seek(0)

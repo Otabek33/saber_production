@@ -1,0 +1,109 @@
+{% extends "layouts/app.html" %}
+{% load i18n static %}
+{% comment %}
+  Service tariffs (views.service_tariffs, tariffs.py): what each bottling contractor charges per unit for its services,
+  from a date. A batch on «Выпуск за день» names who bottled it: its services cost that contractor's tariff on its
+  day (production cost, «Остатки в USD») and the contractor is credited them in «Дт-Кт» — services without VAT, and
+  the VAT offset. Left: the tariffs by contractor, with what this month's batches owe each; right: the form.
+{% endcomment %}
+
+{% block title %}{% translate "Service tariffs" %}{% endblock %}
+
+{% block vendor_css %}
+  <link rel="stylesheet" href="{% static 'matdash/libs/select2/dist/css/select2.min.css' %}">
+{% endblock %}
+
+{% block page_header %}
+  {% translate "Production" as section %}
+  {% translate "Service tariffs" as title %}
+  {% include "partials/_page_header.html" with section=section title=title %}
+{% endblock %}
+
+{% block content %}
+  <div class="row g-3">
+    <div class="col-xl-8">
+      {% for company, rows, owed in contractors %}
+        <div class="card mb-3">
+          <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2 border-bottom">
+            <h6 class="mb-0">{{ company.name }}</h6>
+            {% if owed %}
+              <span class="ms-auto fs-2 text-muted">{% blocktranslate with month=month|date:"F" %}Owed for {{ month }}{% endblocktranslate %}:</span>
+              <span class="fw-semibold">$ {{ owed.net|floatformat:"2g" }}</span>
+              <span class="fs-2 text-muted">+ {% translate "VAT" %} $ {{ owed.vat|floatformat:"2g" }}</span>
+            {% endif %}
+            {% if can_edit %}<a href="?contractor={{ company.pk }}" class="btn btn-sm bg-primary-subtle text-primary{% if not owed %} ms-auto{% endif %}">+ {% translate "New price" %}</a>{% endif %}
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0 ledger-table">
+              <thead>
+                <tr>
+                  <th>{% translate "Service" %}</th>
+                  <th>{% translate "Valid from" %}</th>
+                  <th class="num">{% translate "Price with VAT" %}</th>
+                  <th class="num">{% translate "VAT, %" %}</th>
+                  <th class="num">{% translate "Without VAT" %}</th>
+                  <th>{% translate "Note" %}</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for tariff in rows %}
+                  <tr{% if not tariff.in_force and not tariff.ahead %} class="text-muted"{% endif %}>
+                    <td>{{ tariff.service.name }}</td>
+                    <td class="text-nowrap">
+                      {{ tariff.valid_from|date:"d.m.Y" }}
+                      {% if tariff.in_force %}<span class="badge bg-success-subtle text-success ms-1">{% translate "in force" %}</span>{% elif tariff.ahead %}<span class="badge bg-info-subtle text-info ms-1">{% translate "upcoming" %}</span>{% endif %}
+                    </td>
+                    <td class="num fw-semibold">{{ tariff.price|floatformat:"-4g" }} <span class="fs-2 text-muted">{{ tariff.currency }}</span></td>
+                    <td class="num">{{ tariff.vat_rate|floatformat:"-2" }}</td>
+                    <td class="num">{{ tariff.net_price|floatformat:"-4g" }}</td>
+                    <td class="fs-2">{{ tariff.note }}</td>
+                    <td class="text-end text-nowrap">
+                      {% if perms.production.change_servicetariff %}<a href="?edit={{ tariff.pk }}" class="btn btn-sm bg-secondary-subtle text-secondary" aria-label="{% translate "Edit" %}"><iconify-icon icon="solar:pen-2-line-duotone"></iconify-icon></a>{% endif %}
+                      {% if perms.production.delete_servicetariff %}
+                        <form method="post" action="{% url 'production:service_tariff_delete' tariff.pk %}" class="d-inline">
+                          {% csrf_token %}<button type="submit" class="btn btn-sm bg-danger-subtle text-danger" data-confirm="{% translate "Delete this price? Batches of its dates take the previous one." %}" aria-label="{% translate "Delete" %}"><iconify-icon icon="solar:trash-bin-minimalistic-line-duotone"></iconify-icon></button>
+                        </form>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      {% empty %}
+        <div class="card"><div class="card-body text-muted text-center py-4">{% translate "No tariffs yet. Add a contractor's price for bottling or marking on the right." %}</div></div>
+      {% endfor %}
+    </div>
+
+    <div class="col-xl-4">
+      {% if can_edit %}
+        <div class="card">
+          <div class="card-body p-4">
+            <h5 class="card-title mb-3">{% if editing %}{% translate "Edit the price" %}{% else %}{% translate "New price" %}{% endif %}</h5>
+            <form method="post" novalidate class="form-compact">
+              {% csrf_token %}
+              {% include "forms/_fields.html" %}
+              <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+                {% if editing %}<a href="{% url 'production:service_tariffs' %}" class="btn bg-danger-subtle text-danger">{% translate "Cancel" %}</a>{% endif %}
+              </div>
+            </form>
+          </div>
+        </div>
+      {% endif %}
+      <div class="card bg-info-subtle shadow-none">
+        <div class="card-body p-4 fs-3">
+          <p>{% translate "On «Выпуск за день» choose who bottled each product. Its batches then take the bottling and marking at that contractor's price on the batch's day, without VAT: in the production cost and in «Остатки в USD»." %}</p>
+          <p>{% translate "In «Дт-Кт» the contractor's row is credited with the services without VAT and with the VAT offset. Its acts need not be entered as material receipts: if they are, their service lines don't count twice." %}</p>
+          <p class="mb-0">{% translate "A new price is a new row from its date; batches before it keep the old one." %}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  {% include "production/_select2_scripts.html" %}
+{% endblock %}

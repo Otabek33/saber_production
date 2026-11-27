@@ -7261,3 +7261,3396 @@ msgstr[0] "%(counter)s продукт ниже нуля: отгружено бо
 msgstr[1] "%(counter)s продукта ниже нуля: отгружено больше, чем учтено. Начальный остаток это исправит."
 msgstr[2] "%(counter)s продуктов ниже нуля: отгружено больше, чем учтено. Начальный остаток это исправит."
 msgstr[3] "%(counter)s продукта ниже нуля: отгружено больше, чем учтено. Начальный остаток это исправит."
+
+#: finance_saber/reporting
+msgid "Financial reports"
+msgstr "Финансовые отчёты"
+
+#: finance_saber/reporting
+msgid "Production expenses (in the cost of goods)"
+msgstr "Расходы на производство (в себестоимости)"
+
+#: finance_saber/reporting
+msgid "Selling expenses"
+msgstr "Расходы по реализации"
+
+#: finance_saber/reporting
+msgid "Administrative expenses"
+msgstr "Административные расходы"
+
+#: finance_saber/reporting
+msgid "Other operating expenses"
+msgstr "Прочие операционные расходы"
+
+#: finance_saber/reporting
+msgid "Financial expenses"
+msgstr "Расходы по финансовой деятельности"
+
+#: finance_saber/reporting
+msgid "Taxes"
+msgstr "Налоги"
+
+#: finance_saber/reporting
+msgid "Other income"
+msgstr "Прочие доходы"
+
+#: finance_saber/reporting
+msgid "Customers and group companies"
+msgstr "Покупатели и компании группы"
+
+#: finance_saber/reporting
+msgid "Suppliers and import"
+msgstr "Поставщики и импорт"
+
+#: finance_saber/reporting
+msgid "Founders' capital and dividends"
+msgstr "Капитал учредителей и дивиденды"
+
+#: finance_saber/reporting
+msgid "Fixed assets and construction"
+msgstr "Основные средства и стройка"
+
+#: finance_saber/reporting
+msgid "Loans"
+msgstr "Кредиты и займы"
+
+#: finance_saber/reporting
+msgid "A heading within the section, e.g. «Зарплата»."
+msgstr "Подзаголовок внутри раздела, например «Зарплата»."
+
+#: finance_saber/reporting
+msgid "Excel code"
+msgstr "Код Excel"
+
+#: finance_saber/reporting
+msgid "The line's code in «Фин оборот», for loading its rows. Empty: none."
+msgstr "Код строки в «Фин оборот» — для загрузки его строк. Пусто — нет кода."
+
+#: finance_saber/reporting
+msgid "Order in the report."
+msgstr "Порядок в отчёте."
+
+#: finance_saber/reporting
+msgid "report line"
+msgstr "статья отчёта"
+
+#: finance_saber/reporting
+msgid "report lines"
+msgstr "статьи отчётности"
+
+#: finance_saber/reporting
+msgid "Report line"
+msgstr "Статья отчёта"
+
+#: finance_saber/reporting
+msgid "Report lines"
+msgstr "Статьи отчётности"
+
+#: finance_saber/reporting
+msgid "Where its operations go in the expenses report and the ОФР."
+msgstr "Куда попадают её операции в отчёте по затратам и ОФР."
+
+#: finance_saber/reporting
+msgid "Not linked yet"
+msgstr "Не привязано"
+
+#: finance_saber/reporting
+msgid "Where the bill goes in the expenses report, e.g. «Транспортные услуги по доставке»."
+msgstr "Куда счёт попадает в отчёте по затратам, например «Транспортные услуги по доставке»."
+
+#: finance_saber/reporting
+msgid "Financial reports and report lines"
+msgstr "Финансовые отчёты и статьи отчётности"
+
+#: finance_saber/reporting
+msgid "Expenses report"
+msgstr "Отчёт по затратам"
+
+#: finance_saber/reporting
+msgid "Line"
+msgstr "Статья"
+
+#: finance_saber/reporting
+msgid "Link categories"
+msgstr "Привязать категории"
+
+#: finance_saber/reporting
+msgid "Link them"
+msgstr "Привязать"
+
+#: finance_saber/reporting
+msgid "Expenses, USD"
+msgstr "Затраты, USD"
+
+#: finance_saber/reporting
+msgid "Supplier bills: costs charged this month"
+msgstr "Счета поставщиков: затраты, начисленные в этом месяце"
+
+#: finance_saber/reporting
+msgid "Total expenses"
+msgstr "Итого затраты"
+
+#: finance_saber/reporting
+msgid "Each operation goes to its category's report line; UZS at the operation's own rate, else the day's rate. Money coming back on an expense line counts against it. Click a figure to see its operations."
+msgstr "Каждая операция попадает в статью своей категории; сумы — по курсу операции, иначе по курсу дня. Возврат денег по статье расходов уменьшает её. Нажмите на сумму, чтобы увидеть операции."
+
+#: finance_saber/reporting
+msgid "Paid out minus received, USD."
+msgstr "Выплачено минус получено, USD."
+
+#: finance_saber/reporting
+msgid "Balance movements"
+msgstr "Движения по балансу"
+
+#: finance_saber/reporting
+msgid "Not income or expense: money from customers, to suppliers, to the founders, between our accounts. Shown so the cash adds up."
+msgstr "Не доходы и не расходы: деньги от покупателей, поставщикам, учредителям, между нашими счетами. Показаны, чтобы сходились деньги."
+
+#: finance_saber/reporting
+msgid "Back to the report"
+msgstr "Назад к отчёту"
+
+#: finance_saber/reporting
+msgid "Where"
+msgstr "Где"
+
+#: finance_saber/reporting
+msgid "no rate"
+msgstr "нет курса"
+
+#: finance_saber/reporting
+msgid "Supplier bill"
+msgstr "Счёт поставщика"
+
+#: finance_saber/reporting
+msgid "Nothing this month."
+msgstr "В этом месяце ничего нет."
+
+#: finance_saber/reporting
+msgid "Each cash-book category (Касса › Справочник) is linked to one report line: its operations go there in the expenses report and the ОФР. P&L sections are expenses and income; the others are balance movements."
+msgstr "Каждая категория кассы (Касса › Справочник) привязана к одной статье отчёта: её операции попадают туда в отчёте по затратам и ОФР. Разделы ОФР — доходы и расходы; остальные — движения по балансу."
+
+#: finance_saber/reporting
+msgid "New line"
+msgstr "Новая статья"
+
+#: finance_saber/reporting
+msgid "linked"
+msgstr "привязано"
+
+#: finance_saber/reporting
+msgid "suggested, to confirm"
+msgstr "предложено, проверить"
+
+#: finance_saber/reporting
+msgid "Save the links"
+msgstr "Сохранить привязки"
+
+#: finance_saber/reporting
+msgid "Cash-book category"
+msgstr "Категория кассы"
+
+#: finance_saber/reporting
+msgid "Operations"
+msgstr "Операций"
+
+#: finance_saber/reporting
+msgid "suggested"
+msgstr "предложено"
+
+#: finance_saber/reporting
+#, python-format
+msgid "Saved: %(count)s categories linked or changed."
+msgstr "Сохранено: привязано или изменено категорий — %(count)s."
+
+#: finance_saber/reporting
+#, python-format
+msgid "Check each line (the suggestions are pre-selected), then save. The USD column is each category's money in %(month)s: expense minus income."
+msgstr "Проверьте каждую строку (предложения уже выбраны) и сохраните. Колонка USD — деньги категории за %(month)s: расход минус приход."
+
+#: finance_saber/reporting
+#, python-format
+msgid "%(counter)s cash-book category isn't linked to a report line yet ($ %(amount)s this month): it is listed at the bottom, not in the expenses."
+msgid_plural "%(counter)s cash-book categories aren't linked to a report line yet ($ %(amount)s this month): they are listed at the bottom, not in the expenses."
+msgstr[0] "%(counter)s категория кассы ещё не привязана к статье ($ %(amount)s за месяц): она внизу, не в затратах."
+msgstr[1] "%(counter)s категории кассы ещё не привязаны к статьям ($ %(amount)s за месяц): они внизу, не в затратах."
+msgstr[2] "%(counter)s категорий кассы ещё не привязаны к статьям ($ %(amount)s за месяц): они внизу, не в затратах."
+msgstr[3] "%(counter)s категории кассы ещё не привязаны к статьям ($ %(amount)s за месяц): они внизу, не в затратах."
+
+#: finance_saber/reporting
+#, python-format
+msgid "%(counter)s operation in UZS has no exchange rate for its day and is left out: add the rate under Финансы › Курсы валют."
+msgid_plural "%(counter)s operations in UZS have no exchange rate for their day and are left out: add the rates under Финансы › Курсы валют."
+msgstr[0] "%(counter)s операция в сумах без курса на её день — не учтена: добавьте курс в Финансы › Курсы валют."
+msgstr[1] "%(counter)s операции в сумах без курса на их день — не учтены: добавьте курсы в Финансы › Курсы валют."
+msgstr[2] "%(counter)s операций в сумах без курса на их день — не учтены: добавьте курсы в Финансы › Курсы валют."
+msgstr[3] "%(counter)s операции в сумах без курса на их день — не учтены: добавьте курсы в Финансы › Курсы валют."
+
+#: finance_saber/reporting
+msgctxt "report section"
+msgid "Transfers between our accounts"
+msgstr "Перемещения между нашими счетами"
+
+#: finance_saber/reporting
+msgctxt "expenses column"
+msgid "Other"
+msgstr "Прочие"
+
+#: finance_saber/cashbook
+msgid "«Фин оборот» code"
+msgstr "Код «Фин оборот»"
+
+#: finance_saber/cashbook
+msgid "The company's code in «Фин оборот», e.g. 82 or 89.1."
+msgstr "Код компании в «Фин оборот», например 82 или 89.1."
+
+#: finance_saber/cashbook
+msgid "The company's code in «Фин оборот»"
+msgstr "Код компании в «Фин оборот»"
+
+#: finance_saber/cashbook
+msgid "The head company's code"
+msgstr "Код головной компании"
+
+#: finance_saber/cashbook
+msgid "Codes from «Фин оборот»"
+msgstr "Коды из «Фин оборот»"
+
+#: finance_saber/cashbook
+msgid "The «Фин оборот» workbook (.xlsx)"
+msgstr "Файл «Фин оборот» (.xlsx)"
+
+#: finance_saber/cashbook
+msgid "Load the codes"
+msgstr "Загрузить коды"
+
+#: finance_saber/cashbook
+msgid "Companies are found by INN (sheet «Code»), else by name (sheet «оборот»). A company that has a code keeps it; codes that aren't companies (salaries, loans, fixed assets…) are left out."
+msgstr "Компании находятся по ИНН (лист «Code»), иначе по названию (лист «оборот»). У кого код уже есть — он сохраняется; коды, которые не компании (зарплата, займы, ОС…), пропускаются."
+
+#: finance_saber/cashbook
+msgid "Choose the «Фин оборот» workbook as an .xlsx file (20 MB at most)."
+msgstr "Выберите файл «Фин оборот» в формате .xlsx (не больше 20 МБ)."
+
+#: finance_saber/cashbook
+msgid "This file can't be read as an Excel workbook."
+msgstr "Этот файл не читается как книга Excel."
+
+#: finance_saber/cashbook
+msgid "No company on the operation"
+msgstr "В операции не указана компания"
+
+#: finance_saber/cashbook
+#, python-format
+msgid "Codes loaded: %(inn)s companies by INN, %(name)s by name; %(kept)s kept their code."
+msgstr "Коды загружены: по ИНН — %(inn)s компаний, по названию — %(name)s; сохранили свой код — %(kept)s."
+
+#: finance_saber/cashbook
+#, python-format
+msgid "Not found among the companies, give them a code by hand: %(names)s"
+msgstr "Не найдены среди компаний, укажите код вручную: %(names)s"
+
+#: finance_saber/reporting
+msgid "counted as charged"
+msgstr "по начислению"
+
+#: finance_saber/reporting
+msgid "The expense is what is charged for the month (Начисления); payments settle it."
+msgstr "Расход — то, что начислено за месяц (Начисления); оплаты гасят начисление."
+
+#: finance_saber/reporting
+msgid "The first day of the month."
+msgstr "Первый день месяца."
+
+#: finance_saber/reporting
+msgid "UZS per USD; empty: the rate of the month's last day."
+msgstr "Сумов за 1 USD; пусто — курс последнего дня месяца."
+
+#: finance_saber/reporting
+msgid "accrual"
+msgstr "начисление"
+
+#: finance_saber/reporting
+msgid "accruals"
+msgstr "начисления"
+
+#: finance_saber/reporting
+msgid "Accrual"
+msgstr "Начисление"
+
+#: finance_saber/reporting
+msgid "Accruals"
+msgstr "Начисления"
+
+#: finance_saber/reporting
+msgid "Salaries and taxes count as charged (Начисления); paying them settles the charge"
+msgstr "Зарплата и налоги учитываются по начислению (Начисления); их оплата гасит начисление"
+
+#: finance_saber/reporting
+msgid "Paid against accruals"
+msgstr "Оплачено по начислениям"
+
+#: finance_saber/reporting
+msgid "Salaries, taxes and depreciation count as charged for the month, like the old workbook: type what is charged (payroll, VAT and excise due…). Money paid on these lines in the cash book settles the charge and isn't counted again. Empty: nothing charged."
+msgstr "Зарплата, налоги и амортизация учитываются по начислению за месяц, как в старом файле: введите начисленное (фонд оплаты, НДС и акциз к уплате…). Оплаты по этим статьям в кассе гасят начисление и второй раз не считаются. Пусто — ничего не начислено."
+
+#: finance_saber/reporting
+msgid "Save the accruals"
+msgstr "Сохранить начисления"
+
+#: finance_saber/reporting
+#, python-format
+msgid "Not a number, left as it was: %(lines)s"
+msgstr "Не число — оставлено как было: %(lines)s"
+
+#: finance_saber/reporting
+#, python-format
+msgid "Accruals saved: %(count)s changed."
+msgstr "Начисления сохранены: изменено — %(count)s."
+
+#: finance_saber/cashbook
+msgid "Conversion block (UZS)"
+msgstr "Блок на конвертацию (UZS)"
+
+#: finance_saber/cashbook
+msgid "Currency account USD"
+msgstr "Валютный счёт USD"
+
+#: finance_saber/cashbook
+msgid "Export account USD"
+msgstr "Экспортный счёт USD"
+
+#: finance_saber/cashbook
+msgid "Currency account RUB"
+msgstr "Валютный счёт RUB"
+
+#: finance_saber/cashbook
+msgid "Block"
+msgstr "Блок"
+
+#: finance_saber/cashbook
+msgid "Export"
+msgstr "Экспорт"
+
+#: finance_saber/cashbook
+msgid "UZS per 1 USD (on a RUB account: UZS per 1 RUB)."
+msgstr "Сумов за 1 USD (на рублёвом счёте — сумов за 1 RUB)."
+
+#: finance_saber/cashbook
+msgid "This isn't the «Фин оборот» workbook: it needs the sheets «Asia» and «Азия блок»."
+msgstr "Это не файл «Фин оборот»: в нём должны быть листы «Asia» и «Азия блок»."
+
+#: finance_saber/cashbook
+msgid "«Фин оборот» workbook (.xlsx)"
+msgstr "Файл «Фин оборот» (.xlsx)"
+
+#: finance_saber/cashbook
+msgid "Load"
+msgstr "Загрузить"
+
+#: finance_saber/cashbook
+msgid "Loads the sheets «Азия блок», «Азия USD», «Азия экспорт» and «RUBL»: reservations, conversions, payments to import suppliers and export proceeds. Each row's код picks its category and company. Rows already here are skipped, so load the file every month."
+msgstr "Загружает листы «Азия блок», «Азия USD», «Азия экспорт» и «RUBL»: резервирование, конвертацию, оплаты импортным поставщикам и экспортную выручку. Код строки задаёт категорию и компанию. Уже загруженные строки пропускаются — файл можно загружать каждый месяц."
+
+#: finance_saber/cashbook
+#, python-format
+msgid "«Фин оборот» loaded: %(created)s operations added (%(transfers)s of them transfers between the bank's accounts), %(converted)s bank lines turned into the transfers they were, %(duplicates)s already there."
+msgstr "«Фин оборот» загружен: добавлено операций — %(created)s (из них переводов между счетами банка — %(transfers)s), строк банка превращено в переводы — %(converted)s, уже были — %(duplicates)s."
+
+#: finance_saber/cashbook
+#, python-format
+msgid "The main account's earlier months were loaded too: %(months)s."
+msgstr "Загружены и более ранние месяцы основного счёта: %(months)s."
+
+#: finance_saber/cashbook
+#, python-format
+msgid "No company has these codes yet, so those rows have no partner: %(codes)s. Give the companies their code (Companies) and load the file again."
+msgstr "Ни у одной компании пока нет этих кодов, строки записаны без партнёра: %(codes)s. Укажите компаниям код (Компании) и загрузите файл ещё раз."
+
+#: finance_saber/cashbook
+#, python-format
+msgid "Codes that are no report line, filed as «Не распределено»: %(codes)s."
+msgstr "Коды, которых нет среди статей отчётности, записаны в «Не распределено»: %(codes)s."
+
+#: finance_saber/cashbook
+#, python-format
+msgid "…and %(count)s more rows to check."
+msgstr "…и ещё строк для проверки: %(count)s."
+
+#: finance_saber/cashbook
+msgid "Show all accounts"
+msgstr "Показать все счета"
+
+#: finance_saber/cashbook
+msgid "Show only this account"
+msgstr "Показать только этот счёт"
+
+#: finance_saber/cashbook
+msgid "Last month"
+msgstr "Прошлый месяц"
+
+#: finance_saber/cashbook
+msgid "Last year"
+msgstr "Прошлый год"
+
+#: finance_saber/cashbook
+msgid "Period"
+msgstr "Период"
+
+#: finance_saber/reporting
+msgid "block"
+msgstr "блок"
+
+#: finance_saber/reporting
+msgid "The first day of the month it opens."
+msgstr "Первый день месяца, который он открывает."
+
+#: finance_saber/reporting
+msgid "price, USD"
+msgstr "цена, USD"
+
+#: finance_saber/reporting
+msgid "value, USD"
+msgstr "сумма, USD"
+
+#: finance_saber/reporting
+msgid "name in the workbook"
+msgstr "название в файле"
+
+#: finance_saber/reporting
+msgid "opening stock value"
+msgstr "входящий остаток в USD"
+
+#: finance_saber/reporting
+msgid "opening stock values"
+msgstr "входящие остатки в USD"
+
+#: finance_saber/reporting
+msgid "Other receipt"
+msgstr "Приход прочие"
+
+#: finance_saber/reporting
+msgid "Issue"
+msgstr "Расход"
+
+#: finance_saber/reporting
+msgid "Other issue"
+msgstr "Расход прочие"
+
+#: finance_saber/reporting
+msgid "Closing"
+msgstr "Остаток на конец"
+
+#: finance_saber/reporting
+msgid "Price, USD"
+msgstr "Цена, USD"
+
+#: finance_saber/reporting
+msgid "qty"
+msgstr "кол"
+
+#: finance_saber/reporting
+msgid "price"
+msgstr "цена"
+
+#: finance_saber/reporting
+msgid "Opening values"
+msgstr "Входящие остатки"
+
+#: finance_saber/reporting
+msgid "As the workbook's «Зона сборки»: production comes in at its batch cost, receipts at their price; everything that leaves (sales, materials used, write-offs) at the month's weighted average price. Click a figure to see its movements."
+msgstr "Как «Зона сборки» в файле: выпуск приходует по себестоимости партии, поступления — по их цене; всё, что уходит (продажи, расход в производство, списания), — по средневзвешенной цене месяца. Нажмите на число, чтобы увидеть движения."
+
+#: finance_saber/reporting
+msgid "There is no stock in the books up to this month yet."
+msgstr "До этого месяца остатков на складе в системе ещё нет."
+
+#: finance_saber/reporting
+msgid "Match them"
+msgstr "Сопоставить"
+
+#: finance_saber/reporting
+msgid "The workbook's quantity differs from the books for:"
+msgstr "Количество в файле отличается от учёта:"
+
+#: finance_saber/reporting
+msgid "the books' quantity is used."
+msgstr "берётся количество по учёту."
+
+#: finance_saber/reporting
+msgid "valued at a stand-in price: no opening value, or a delivery or batch without a price."
+msgstr "оценено по замещающей цене: нет входящей стоимости или поступление/партия без цены."
+
+#: finance_saber/reporting
+msgid "The sheet «Зона сборки», its «Остаток н-к» columns: each product's and material's closing quantity, price and sum become this month's opening value. Loading again replaces the month's rows; a row chosen by hand is remembered by its name for the next time."
+msgstr "Лист «Зона сборки», столбцы «Остаток н-к»: конечное количество, цена и сумма каждого продукта и материала становятся входящим остатком этого месяца. Повторная загрузка заменяет строки месяца; выбранное вручную запоминается по названию на следующий раз."
+
+#: finance_saber/reporting
+msgid "Matched value"
+msgstr "Сопоставлено на сумму"
+
+#: finance_saber/reporting
+msgid "In the workbook"
+msgstr "В файле"
+
+#: finance_saber/reporting
+msgid "Product or material here"
+msgstr "Продукт или материал в системе"
+
+#: finance_saber/reporting
+msgid "In the books"
+msgstr "По учёту"
+
+#: finance_saber/reporting
+msgid "The books' opening quantity: where it differs, the books' is used at this price."
+msgstr "Входящее количество по учёту: если отличается, берётся оно по этой цене."
+
+#: finance_saber/reporting
+msgid "No opening values for this month yet: load the «БАЛАНС» workbook of the month before."
+msgstr "Входящих остатков за этот месяц ещё нет: загрузите файл «БАЛАНС» за предыдущий месяц."
+
+#: finance_saber/reporting
+msgid "Choose the «БАЛАНС» workbook as an .xlsx file (20 MB at most)."
+msgstr "Выберите файл «БАЛАНС» в формате .xlsx (не больше 20 МБ)."
+
+#: finance_saber/reporting
+msgid "This workbook has no «Зона сборки» sheet with «Остаток н-к» columns."
+msgstr "В этом файле нет листа «Зона сборки» со столбцами «Остаток н-к»."
+
+#: finance_saber/reporting
+#, python-format
+msgid "Opening values for %(month)s loaded: %(products)s products and %(materials)s materials."
+msgstr "Входящие остатки на %(month)s загружены: продуктов — %(products)s, материалов — %(materials)s."
+
+#: finance_saber/reporting
+#, python-format
+msgid "%(count)s rows match nothing here: choose them below."
+msgstr "Строк без пары в системе: %(count)s — выберите их ниже."
+
+#: finance_saber/reporting
+#, python-format
+msgid "%(item)s is given to another row already."
+msgstr "%(item)s уже выбран для другой строки."
+
+#: finance_saber/reporting
+#, python-format
+msgid "Saved: %(count)s rows changed."
+msgstr "Сохранено: изменено строк — %(count)s."
+
+#: finance_saber/reporting
+#, python-format
+msgid "Worked out from %(start)s."
+msgstr "Рассчитано начиная с %(start)s."
+
+#: finance_saber/reporting
+#, python-format
+msgid "«БАЛАНС» workbook of the month before %(month)s (.xlsx)"
+msgstr "Файл «БАЛАНС» за месяц до %(month)s (.xlsx)"
+
+#: finance_saber/reporting
+msgctxt "report"
+msgid "Stock in USD"
+msgstr "Зона сборки (склад в USD)"
+
+#: finance_saber/reporting
+#, python-format
+msgid "%(counter)s row of the opening values isn't matched to a product or material yet: those are valued at a stand-in price."
+msgid_plural "%(counter)s rows of the opening values aren't matched to a product or material yet: those are valued at a stand-in price."
+msgstr[0] "%(counter)s строка входящих остатков ещё не сопоставлена: она оценена по замещающей цене."
+msgstr[1] "%(counter)s строки входящих остатков ещё не сопоставлены: они оценены по замещающей цене."
+msgstr[2] "%(counter)s строк входящих остатков ещё не сопоставлены: они оценены по замещающей цене."
+
+#: finance_saber/reporting
+#, python-format
+msgid "%(counter)s to choose"
+msgid_plural "%(counter)s to choose"
+msgstr[0] "%(counter)s выбрать"
+msgstr[1] "%(counter)s выбрать"
+msgstr[2] "%(counter)s выбрать"
+
+#: finance_saber/reporting
+msgctxt "stock zone"
+msgid "Opening"
+msgstr "Остаток на начало"
+
+#: finance_saber/reporting
+msgid "opening cost, USD"
+msgstr "себестоимость остатка, USD"
+
+#: finance_saber/reporting
+msgid "Cost per unit of the opening balance, in USD: used until the product's first batch."
+msgstr "Себестоимость единицы входящего остатка в USD: используется до первой партии продукта."
+
+#: finance_saber/reporting
+msgid "Cost per unit, USD"
+msgstr "Себестоимость за шт., USD"
+
+#: finance_saber/reporting
+msgid "Prices from «БАЛАНС»"
+msgstr "Цены из «БАЛАНС»"
+
+#: finance_saber/reporting
+msgid "The opening is valued at"
+msgstr "Остаток на начало оценён по"
+
+#: finance_saber/reporting
+msgid "the materials' «Учётная цена»"
+msgstr "«Учётной цене» сырья"
+
+#: finance_saber/reporting
+msgid "the products' opening cost"
+msgstr "себестоимости остатка продукции"
+
+#: finance_saber/reporting
+msgid "where these are empty, at the latest receipt or"
+msgstr "где они пусты — по последнему приходу или"
+
+#: finance_saber/reporting
+msgid "batch cost"
+msgstr "себестоимости партии"
+
+#: finance_saber/reporting
+msgid "«БАЛАНС» workbook (.xlsx)"
+msgstr "Файл «БАЛАНС» (.xlsx)"
+
+#: finance_saber/reporting
+msgid "Replace prices already there"
+msgstr "Заменить уже указанные цены"
+
+#: finance_saber/reporting
+msgid "The sheet «Зона сборки», its «Остаток н-к» price: it becomes each material's «Учётная цена» in USD and each product's opening cost — the same fields as on «Сырьё» and the products' opening balance, nothing is kept apart. Usually the workbook of the month before the system's stock starts."
+msgstr "Лист «Зона сборки», цена «Остаток н-к»: она становится «Учётной ценой» сырья в USD и себестоимостью остатка продукции — это те же поля, что на страницах «Сырьё» и «Остаток продукции», отдельно ничего не хранится. Обычно это файл за месяц до начала учёта склада в системе."
+
+#: finance_saber/reporting
+msgid "Set"
+msgstr "Указано"
+
+#: finance_saber/reporting
+msgid "Left as they were"
+msgstr "Оставлено как было"
+
+#: finance_saber/reporting
+msgid "To price by hand"
+msgstr "Указать вручную"
+
+#: finance_saber/reporting
+msgid "These rows match no material or product here (they are named differently). Type the price on the material's page («Учётная цена», in USD) or on the products' opening balance (cost per unit)."
+msgstr "Эти строки не совпали ни с одним сырьём или продуктом (названы иначе). Укажите цену на странице сырья («Учётная цена», в USD) или в остатке продукции (себестоимость за шт.)."
+
+#: finance_saber/reporting
+msgid "Products' opening balance"
+msgstr "Остаток продукции"
+
+#: finance_saber/reporting
+msgid "These already have a price. To take the workbook's, load it again with «Replace prices already there»."
+msgstr "У них цена уже есть. Чтобы взять цену из файла, загрузите его ещё раз с отметкой «Заменить уже указанные цены»."
+
+#: finance_saber/reporting
+msgid "Price here"
+msgstr "Цена в системе"
+
+#: finance_saber/reporting
+msgid "In the workbook, USD"
+msgstr "В файле, USD"
+
+#: finance_saber/reporting
+msgid "Two rows of the workbook are one item here; the one with the larger stock was taken, these were left out:"
+msgstr "Две строки файла — это одна позиция в системе; взята строка с большим остатком, эти пропущены:"
+
+#: finance_saber/production/models.py
+msgid "Service (bottling, marking)"
+msgstr "Услуга (розлив, маркировка)"
+
+#: finance_saber
+msgid "Imported"
+msgstr "Импорт"
+
+#: finance_saber
+msgid "Local"
+msgstr "Местное"
+
+#: finance_saber
+msgid "origin"
+msgstr "происхождение"
+
+#: finance_saber
+msgid "Origin"
+msgstr "Происхождение"
+
+#: finance_saber
+msgid "Imported or local: production cost shows them apart."
+msgstr "Импортное или местное: в себестоимости они показаны отдельно."
+
+#: finance_saber
+msgid "Origin of materials"
+msgstr "Происхождение сырья"
+
+#: finance_saber
+msgid "Imported or local, for each material: production cost shows them apart. It is also on each material's page. Where it isn't set yet, a suggestion is shown in yellow: imported when the material came in a foreign currency or on an order in one, else local. Saving keeps what is chosen."
+msgstr "Импортное или местное — для каждого сырья: в себестоимости они показаны отдельно. Это же поле есть на странице каждого сырья. Где оно ещё не указано, жёлтым показано предложение: импорт, если сырьё приходило в иностранной валюте или по заказу в ней, иначе местное. «Сохранить» запоминает выбранное."
+
+#: finance_saber/production
+#, python-format
+msgid "Saved: %(count)s materials changed."
+msgstr "Сохранено: изменено сырья — %(count)s."
+
+#: finance_saber
+msgid "Production cost of the month"
+msgstr "Себестоимость выпуска за месяц"
+
+#: finance_saber
+msgid "Some materials have no origin yet (imported or local): they are in «Origin not set». Choose it under «Origin of materials»."
+msgstr "У части сырья ещё не указано происхождение (импорт или местное): оно в столбце «Не указано». Укажите его в «Происхождение сырья»."
+
+#: finance_saber
+msgid "Made, units"
+msgstr "Выпущено, шт"
+
+#: finance_saber
+msgid "Imported materials"
+msgstr "Импортное сырьё"
+
+#: finance_saber
+msgid "Local materials"
+msgstr "Местное сырьё"
+
+#: finance_saber
+msgid "Origin not set"
+msgstr "Не указано"
+
+#: finance_saber
+msgid "Bottling"
+msgstr "Розлив"
+
+#: finance_saber
+msgid "Marking"
+msgstr "Маркировка"
+
+#: finance_saber
+msgid "Partly at a stand-in price: a material without a receipt price, or a service without that month's act."
+msgstr "Частично по замещающей цене: сырьё без цены прихода или услуга без акта за этот месяц."
+
+#: finance_saber
+msgid "A material has no price at all: left out."
+msgstr "У сырья нет никакой цены — не учтено."
+
+#: finance_saber
+msgid "No batches posted this month."
+msgstr "В этом месяце проведённых партий нет."
+
+#: finance_saber/production
+#, python-format
+msgid "%(counter)s not set yet"
+msgid_plural "%(counter)s not set yet"
+msgstr[0] "не указано: %(counter)s"
+msgstr[1] "не указано: %(counter)s"
+msgstr[2] "не указано: %(counter)s"
+
+#: finance_saber/reporting
+msgid "Production from «БАЛАНС»"
+msgstr "Выпуск из «БАЛАНС»"
+
+#: finance_saber/reporting
+msgid "Month of the workbook"
+msgstr "Месяц файла"
+
+#: finance_saber/reporting
+msgid "For months produced before batches were entered here: «Зона сборки», column «Приход.» — units made per product — becomes one batch per product on the month's last day, with the product's recipe. It doesn't move stock again; it gives that month its production cost. A product with batches entered here that month is left alone; loading again updates the month."
+msgstr "Для месяцев, когда партии ещё не вносились в систему: «Зона сборки», столбец «Приход.» — выпуск по продуктам — становится одной партией на продукт последним днём месяца, по рецептуре продукта. Склад повторно не двигает; даёт месяцу себестоимость выпуска. Продукт, у которого в этом месяце уже есть внесённые партии, не трогается; повторная загрузка обновляет месяц."
+
+#: finance_saber/reporting
+msgid "These materials have no price at all (no receipt, no «Учётная цена»), so they are left out of the cost:"
+msgstr "У этого сырья нет никакой цены (ни прихода, ни «Учётной цены»), поэтому оно не вошло в себестоимость:"
+
+#: finance_saber/reporting
+#, python-format
+msgid "%(month)s is closed (Закрытие периода): reopen it to load its production."
+msgstr "%(month)s закрыт (Закрытие периода): откройте месяц, чтобы загрузить его выпуск."
+
+#: finance_saber/reporting
+#, python-format
+msgid "Production of %(month)s loaded: %(created)s batches added, %(updated)s updated, %(units)s units."
+msgstr "Выпуск за %(month)s загружен: партий добавлено — %(created)s, обновлено — %(updated)s, штук — %(units)s."
+
+#: finance_saber/reporting
+#, python-format
+msgid "Batches entered here already, left as they are: %(products)s."
+msgstr "Партии уже внесены в системе, оставлены как есть: %(products)s."
+
+#: finance_saber/reporting
+#, python-format
+msgid "No such product here, not loaded: %(names)s."
+msgstr "Таких продуктов нет в системе, не загружено: %(names)s."
+
+#: finance_saber/production
+msgid "Code in the report"
+msgstr "Код в отчёте"
+
+#: finance_saber/production
+msgid "Name in the report"
+msgstr "Название в отчёте"
+
+#: finance_saber/production
+msgid "code in the report"
+msgstr "код в отчёте"
+
+#: finance_saber/production
+msgid "name in the report"
+msgstr "название в отчёте"
+
+#: finance_saber/production
+msgid "«Код товара» in «БАЛАНС» › «Зона сборки», e.g. «БанкаЛайм»."
+msgstr "«Код товара» в «БАЛАНС» › «Зона сборки», например «БанкаЛайм»."
+
+#: finance_saber/production
+msgid "The name in «БАЛАНС» › «Зона сборки», for rows without a code."
+msgstr "Название в «БАЛАНС» › «Зона сборки» — для строк без кода."
+
+#: finance_saber
+msgid "Fin turnover"
+msgstr "Фин оборот"
+
+#: finance_saber
+msgid "Handbooks"
+msgstr "Справочники"
+
+#: finance_saber
+msgid "Turnover"
+msgstr "Оборот"
+
+#: finance_saber
+msgid "Exchange difference"
+msgstr "Курсовая разница"
+
+#: finance_saber
+msgid "As the «оборот» sheet of «Фин оборот»: each code's money on each account in USD — what left minus what came in (an expense is +, money received is −). Customers and suppliers by their company code. A transfer shows on both accounts. At the bottom each account's balance: opening, the exchange difference, closing."
+msgstr "Как лист «оборот» в «Фин оборот»: деньги каждого кода на каждом счёте в USD — ушло минус пришло (расход «+», поступление «−»). Покупатели и поставщики — по коду компании. Перевод виден на обоих счетах. Внизу остаток каждого счёта: на начало, курсовая разница, на конец."
+
+#: finance_saber
+msgid "What the balance gains or loses as the rate moves (and a conversion's spread): the opening less the month's money less the closing."
+msgstr "Что остаток выигрывает или теряет из-за изменения курса (и разница курса конвертации): остаток на начало минус оборот месяца минус остаток на конец."
+
+#: finance_saber/reporting
+#, python-format
+msgid "%(counter)s operation in UZS has no rate for its day: left out."
+msgid_plural "%(counter)s operations in UZS have no rate for their day: left out."
+msgstr[0] "%(counter)s операция в сумах без курса на её день — не учтена."
+msgstr[1] "%(counter)s операции в сумах без курса на их день — не учтены."
+msgstr[2] "%(counter)s операций в сумах без курса на их день — не учтены."
+
+#: finance_saber/core/navigation.py
+msgctxt "menu group"
+msgid "Cash desks and bank"
+msgstr "Кассы и банк"
+
+#: finance_saber/core/navigation.py
+msgctxt "menu group"
+msgid "Fin turnover"
+msgstr "Фин оборот"
+
+#: finance_saber/core/navigation.py
+msgctxt "menu group"
+msgid "Planning"
+msgstr "Планирование"
+
+#: finance_saber/core/navigation.py
+msgctxt "menu group"
+msgid "Accounts and statements"
+msgstr "Учёт и отчёты"
+
+#: finance_saber/cashbook
+msgid "Salary account (UZS)"
+msgstr "Зарплатный счёт (UZS)"
+
+#: finance_saber/cashbook
+msgid "Salary"
+msgstr "Зарплата"
+
+#: finance_saber/cashbook
+msgid "Bank statement (.xlsx, or the bank's .xls of all accounts)"
+msgstr "Банковская выписка (.xlsx или .xls банка по всем счетам)"
+
+#: finance_saber/cashbook
+msgid "Couldn't read the statement: it has no account sections («Cчет: …»)."
+msgstr "Не удалось прочитать выписку: в ней нет разделов по счетам («Cчет: …»)."
+
+#: finance_saber/cashbook
+#, python-format
+msgid "Statement recorded: %(created)s operations added (%(transfers)s transfers and conversions), %(found)s were in the books already, %(converted)s expenses turned into the transfers they were."
+msgstr "Выписка загружена: добавлено операций — %(created)s (переводов и конвертаций — %(transfers)s), уже были в учёте — %(found)s, расходов превращено в переводы — %(converted)s."
+
+#: finance_saber/cashbook
+#, python-format
+msgid "%(account)s: the statement's period matches; the gap of %(difference)s %(currency)s comes from before it (the books' opening is %(books)s, the bank's %(bank)s)."
+msgstr "%(account)s: за период выписки всё сходится; расхождение %(difference)s %(currency)s — из прошлых месяцев (остаток на начало в учёте %(books)s, у банка %(bank)s)."
+
+#: finance_saber/cashbook
+#, python-format
+msgid "%(account)s: the books close at %(books)s, the bank at %(bank)s %(currency)s."
+msgstr "%(account)s: остаток в учёте %(books)s, у банка %(bank)s %(currency)s."
+
+#: finance_saber/cashbook
+#, python-format
+msgid "In the books but not in the bank's statement (a duplicate of an earlier upload, or a payment the bank didn't make) — check them and cancel what is wrong: %(listed)s%(more)s"
+msgstr "Есть в учёте, но нет в выписке банка (дубль прошлой загрузки или платёж, который банк не провёл) — проверьте и отмените лишнее: %(listed)s%(more)s"
+
+#: finance_saber/cashbook
+#, python-format
+msgid "Accounts the bank desk doesn't keep, their lines left out: %(numbers)s."
+msgstr "Счета, которых нет в кассе «Банк», их строки пропущены: %(numbers)s."
+
+#: finance_saber/cashbook
+#, python-format
+msgid "%(count)s conversion lines without their other side: recorded under «Не распределено», check them."
+msgstr "Строк конвертации без второй стороны: %(count)s — записаны в «Не распределено», проверьте их."
+
+#: finance_saber/cashbook
+#, python-format
+msgid "%(lines)s lines need an article: see Counterparties."
+msgstr "Строкам нужна статья: %(lines)s — см. «Контрагенты»."
+
+#: finance_saber/cashbook
+#, python-format
+msgid "%(account)s: the books close at %(books)s, the bank at %(bank)s %(currency)s — %(earlier)s of it from before the statement's period, %(period)s within it."
+msgstr "%(account)s: остаток в учёте %(books)s, у банка %(bank)s %(currency)s — из них %(earlier)s из прошлых месяцев, %(period)s за период выписки."
+
+#: finance_saber/cashbook
+msgid "in «Фин оборот»"
+msgstr "входит в «Фин оборот»"
+
+#: finance_saber/cashbook
+msgid "Off for a desk of another organisation: its money stays out of «Оборот» and the expenses report."
+msgstr "Выключите для кассы другой организации: её деньги не попадут в «Оборот» и отчёт по затратам."
+
+#: finance_saber/cashbook
+#, python-format
+msgid "Exchange rates from its sheet «Курс»: %(days)s days added or corrected."
+msgstr "Курсы валют с листа «Курс»: дней добавлено или исправлено — %(days)s."
+
+#: finance_saber
+msgid "Other settlements"
+msgstr "Дт-Кт прочие"
+
+#: finance_saber
+msgid "Its bank lines go here; empty: the article's own category."
+msgstr "Сюда идут его строки банка; пусто — категория статьи."
+
+#: finance_saber/cashbook
+#, python-format
+msgid "The bank's lines filed by the codes of «Asia»: %(matched)s found, %(changed)s filed differently now; %(counterparties)s counterparties remember their category for the next statements."
+msgstr "Строки банка разнесены по кодам листа «Asia»: найдено — %(matched)s, перенесено — %(changed)s; контрагентов, запомнивших категорию для следующих выписок, — %(counterparties)s."
+
+#: finance_saber/cashbook
+#, python-format
+msgid "No company has these codes, their bank lines stay as they were: %(codes)s."
+msgstr "Ни у одной компании нет этих кодов, их строки банка оставлены как были: %(codes)s."
+
+#: finance_saber/cashbook
+msgid "Choose the month and the «Фин оборот» workbook (.xlsx)."
+msgstr "Выберите месяц и файл «Фин оборот» (.xlsx)."
+
+#: finance_saber/cashbook
+msgid "This isn't the «Фин оборот» workbook: it needs the sheets «Касса» and «П-касса»."
+msgstr "Это не файл «Фин оборот»: в нём должны быть листы «Касса» и «П-касса»."
+
+#: finance_saber/cashbook
+msgid "Month from «Фин оборот»"
+msgstr "Месяц из «Фин оборот»"
+
+#: finance_saber/cashbook
+msgid "The month's operations here are cancelled (kept, struck through, restorable) and replaced by the workbook's rows. Go on?"
+msgstr "Операции месяца здесь будут отменены (останутся зачёркнутыми, их можно восстановить) и заменены строками файла. Продолжить?"
+
+#: finance_saber/cashbook
+msgid "«Касса» becomes the cash (UZS and dollars), «П-касса» the card; an exchange and money between cash and card become transfers; each row's код picks its category or company. The month's operations here are replaced; the balances at its end are checked against the workbook."
+msgstr "«Касса» — это наличные (сумы и доллары), «П-касса» — карта; обмен и деньги между наличными и картой становятся переводами; код строки задаёт категорию или компанию. Операции месяца здесь заменяются; остатки на конец месяца сверяются с файлом."
+
+#: finance_saber/cashbook
+#, python-format
+msgid "%(month)s loaded from «Касса» and «П-касса»: %(created)s operations (%(exchanges)s exchanges, %(transfers)s transfers between cash and card); the %(cancelled)s that were there are cancelled (struck through, restorable)."
+msgstr "%(month)s загружен из «Касса» и «П-касса»: операций — %(created)s (обменов — %(exchanges)s, переводов между наличными и картой — %(transfers)s); прежние %(cancelled)s отменены (зачёркнуты, можно восстановить)."
+
+#: finance_saber/cashbook
+#, python-format
+msgid "%(account)s at the month's end: the workbook %(workbook)s, the books %(books)s."
+msgstr "%(account)s на конец месяца: в файле %(workbook)s, в учёте %(books)s."
+
+#: finance_saber/cashbook
+#, python-format
+msgid "Transfer rows without their other side, recorded as income or expense: %(rows)s."
+msgstr "Строки переводов без второй стороны записаны как приход или расход: %(rows)s."
+
+#: finance_saber/cashbook
+#, python-format
+msgid "%(month)s loaded from «Касса» and «П-касса»: %(created)s operations (%(exchanges)s exchanges, %(transfers)s transfers between cash and card); %(duplicates)s that were there and the file repeats removed as duplicates."
+msgstr "%(month)s загружен из «Касса» и «П-касса»: операций — %(created)s (обменов — %(exchanges)s, переводов между наличными и картой — %(transfers)s); прежних операций, повторённых в файле, удалено как дублей — %(duplicates)s."
+
+#: finance_saber/cashbook
+#, python-format
+msgid "%(count)s operations that were there aren't in the file: kept cancelled (struck through), check them."
+msgstr "Прежних операций, которых нет в файле: %(count)s — оставлены отменёнными (зачёркнуты), проверьте их."
+
+#: finance_saber/reporting/templates/reporting/turnover.html
+msgid "How to read this report"
+msgstr "Как читать этот отчёт"
+
+#: finance_saber/reporting/templates/reporting/turnover.html
+msgid "All accounts, at the eve's rate"
+msgstr "Все счета, по курсу на начало"
+
+#: finance_saber/reporting/templates/reporting/turnover.html
+msgid "Net turnover"
+msgstr "Чистый оборот"
+
+#: finance_saber/reporting/templates/reporting/turnover.html
+msgid "Money out minus money in"
+msgstr "Расход минус приход"
+
+#: finance_saber/reporting/templates/reporting/turnover.html
+msgid "What the rate moved the balances by"
+msgstr "На сколько курс изменил остатки"
+
+#: finance_saber/reporting/templates/reporting/turnover.html
+msgid "All accounts, at the month's last rate"
+msgstr "Все счета, по курсу на конец месяца"
+
+#: finance_saber/reporting/templates/reporting/turnover.html
+msgid "Find a code or a name"
+msgstr "Найти код или название"
+
+#: finance_saber/reporting/templates/reporting/turnover.html
+msgid "Rows found:"
+msgstr "Найдено строк:"
+
+#: finance_saber/reporting/templates/reporting/turnover.html
+msgid "Groups"
+msgstr "Группы"
+
+#: finance_saber/reporting/templates/reporting/turnover.html
+msgid "Expand all"
+msgstr "Развернуть все"
+
+#: finance_saber/reporting/templates/reporting/turnover.html
+msgid "Collapse all"
+msgstr "Свернуть все"
+
+#: finance_saber/reporting/templates/reporting/turnover.html
+msgid "Totals only"
+msgstr "Только итоги"
+
+#: finance_saber/reporting/templates/reporting/turnover.html
+msgid "out"
+msgstr "расход"
+
+#: finance_saber/reporting/templates/reporting/turnover.html
+msgid "in"
+msgstr "приход"
+
+#: finance_saber/reporting/templates/reporting/turnover.html
+msgid "Nothing matches the search."
+msgstr "Ничего не найдено."
+
+#: finance_saber/reporting/templates/reporting/turnover_detail.html
+msgid "Money that came in from it"
+msgstr "Деньги, пришедшие от него"
+
+#: finance_saber/reporting/templates/reporting/turnover_detail.html
+msgid "Money that left for it"
+msgstr "Деньги, ушедшие ему"
+
+#: finance_saber/reporting/templates/reporting/turnover_detail.html
+msgid "Paid minus received, as the row shows"
+msgstr "Выплачено минус получено, как в строке"
+
+#: finance_saber/reporting/templates/reporting/turnover_detail.html
+msgid "From the bank and the cash desks"
+msgstr "Из банка и касс"
+
+#: finance_saber/reporting/templates/reporting/turnover_detail.html
+msgid "Show the operations"
+msgstr "Показать операции"
+
+#: finance_saber/reporting/templates/reporting/turnover_detail.html
+msgid "Received from it"
+msgstr "Получено от него"
+
+#: finance_saber/reporting/templates/reporting/turnover_detail.html
+msgid "Paid to it"
+msgstr "Выплачено ему"
+
+#: finance_saber/reporting/templates/reporting/turnover_detail.html
+msgid "Operations in the row"
+msgstr "Операции"
+
+#: finance_saber/reporting/templates/reporting/turnover.html
+msgid "Hide empty rows"
+msgstr "Скрыть пустые строки"
+
+#: finance_saber/reporting/templates/reporting/turnover.html
+msgid "Rows with money this month / all rows"
+msgstr "Строк с деньгами за месяц / всего строк"
+
+msgid "Raw material suppliers: import"
+msgstr "Поставщики сырья: импорт"
+
+msgid "Raw material suppliers: local"
+msgstr "Поставщики сырья: местные"
+
+msgid "Within the group"
+msgstr "Внутри группы"
+
+msgid "Other items"
+msgstr "Прочие"
+
+msgid "short name"
+msgstr "краткое название"
+
+msgid "As the workbook calls it: «OU7», «Хавас»."
+msgstr "Как в книге: «OU7», «Хавас»."
+
+msgid "company code"
+msgstr "код компании"
+
+msgid "Its money is the «Оборот» row of this code: the companies with it (Справочники › Компании)."
+msgstr "Деньги — строка «Оборота» по этому коду: компании с ним (Справочники › Компании)."
+
+msgid "Or its money is the «Оборот» row of this report line: НДС, зарплата, ОС…"
+msgstr "Или деньги — строка «Оборота» по этой статье отчётности: НДС, зарплата, ОС…"
+
+msgid "counted from"
+msgstr "учитывается с"
+
+msgid "opening balance, USD"
+msgstr "начальное сальдо, USD"
+
+msgid "At the start of that month. Positive: debit (it owes us, a prepayment); negative: credit."
+msgstr "На начало этого месяца. Плюс — дебет (должны нам, предоплата); минус — кредит."
+
+msgid "Дт-Кт row"
+msgstr "строка Дт-Кт"
+
+msgid "Дт-Кт rows"
+msgstr "строки Дт-Кт"
+
+msgid "Services"
+msgstr "Услуги"
+
+msgid "VAT offset"
+msgstr "Зачёт НДС"
+
+msgid "row"
+msgstr "строка"
+
+msgid "kind"
+msgstr "вид"
+
+msgid "debit"
+msgstr "дебет"
+
+msgid "credit"
+msgstr "кредит"
+
+msgid "Дт-Кт entry"
+msgstr "запись Дт-Кт"
+
+msgid "Дт-Кт entries"
+msgstr "записи Дт-Кт"
+
+msgid "Counted from"
+msgstr "Учитывается с"
+
+msgid "The month its opening balance is for. Empty: from the first month."
+msgstr "Месяц, на начало которого указано сальдо. Пусто — с первого месяца."
+
+msgid "Opening balance, USD"
+msgstr "Начальное сальдо, USD"
+
+msgid "Positive: debit (it owes us, our prepayment). Negative: credit (we owe it)."
+msgstr "Плюс — дебет (должны нам, наша предоплата). Минус — кредит (должны мы)."
+
+msgid "Its money comes from a company code or from a report line, not both."
+msgstr "Деньги берутся либо по коду компании, либо по статье отчётности, не по обоим."
+
+msgid "Warehouse from the system"
+msgstr "Склад из системы"
+
+msgid "Shipments, returns and material receipts of the month, instead of the figures typed here."
+msgstr "Отгрузки, возвраты и поступления сырья за месяц вместо введённых здесь сумм."
+
+msgid "Subtracted from the closing, as on the sheet."
+msgstr "Вычитается из конечного сальдо, как в листе."
+
+msgid "Empty: the month the workbook says."
+msgstr "Пусто — месяц, указанный в книге."
+
+msgid "Balance workbook (.xlsx)"
+msgstr "Книга баланса (.xlsx)"
+
+msgid "Transfers"
+msgstr "Перечисления"
+
+msgid "Opening debit"
+msgstr "Сальдо нач. Дт"
+
+msgid "Opening credit"
+msgstr "Сальдо нач. Кт"
+
+msgid "Turnover debit"
+msgstr "Оборот Дт"
+
+msgid "Turnover credit"
+msgstr "Оборот Кт"
+
+msgid "Closing debit"
+msgstr "Сальдо кон. Дт"
+
+msgid "Closing credit"
+msgstr "Сальдо кон. Кт"
+
+msgid "The sheet «%(sheet)s» has no «На начало месяца» heading."
+msgstr "В листе «%(sheet)s» нет заголовка «На начало месяца»."
+
+msgid "The workbook has no sheet «%(sheet)s»."
+msgstr "В книге нет листа «%(sheet)s»."
+
+msgid "Choose the month the workbook is for."
+msgstr "Выберите месяц, за который эта книга."
+
+msgid "From the workbook"
+msgstr "Из книги"
+
+msgid "Add a firm"
+msgstr "Добавить фирму"
+
+msgid "Reconciliation statements"
+msgstr "Акты сверки"
+
+msgid "The month's balance workbook with its «ДтКт-Сырье» and «Дт-Кт Внутр.Гр.» sheets: each firm's opening balance and the month's warehouse, services, VAT, other items and exchange difference. Money isn't loaded: it comes from the cash desks and the bank, and is compared with the sheets. The month becomes where counting starts."
+msgstr "Книга баланса за месяц с листами «ДтКт-Сырье» и «Дт-Кт Внутр.Гр.»: начальное сальдо каждой фирмы и за месяц — склад, услуги, НДС, прочее и курсовая разница. Деньги не загружаются: они берутся из касс и банка и сверяются с листами. С этого месяца начинается учёт."
+
+msgid "As the «Дт-Кт» sheets of the balance workbook, in USD. Debit: what makes a firm owe us more — money we paid it, our shipments to it. Credit: what makes it owe us less — money it paid us, what it supplied us, services. Cash and transfers come from the cash desks and the bank by themselves; open a firm to see its operations or type its month's warehouse, services, VAT and other items. For a supplier, a debit balance is our prepayment, a credit balance our debt. Closing = opening + debit − credit − exchange difference."
+msgstr "Как листы «Дт-Кт» книги баланса, в USD. Дебет — то, что увеличивает долг фирмы перед нами: наши оплаты ей, наши отгрузки. Кредит — то, что уменьшает: её оплаты нам, её поставки, услуги. Наличные и перечисления берутся из касс и банка сами; откройте фирму, чтобы увидеть её операции или ввести склад, услуги, НДС и прочее за месяц. Для поставщика дебетовое сальдо — наша предоплата, кредитовое — наш долг. Конечное = начальное + дебет − кредит − курсовая разница."
+
+msgid "They owe us"
+msgstr "Должны нам"
+
+msgid "Debit balances at the month's end"
+msgstr "Дебетовые сальдо на конец месяца"
+
+msgid "We owe"
+msgstr "Должны мы"
+
+msgid "Credit balances at the month's end"
+msgstr "Кредитовые сальдо на конец месяца"
+
+msgid "Net"
+msgstr "Сальдо"
+
+msgid "They owe us minus we owe"
+msgstr "Должны нам минус должны мы"
+
+msgid "Firms"
+msgstr "Фирмы"
+
+msgid "With movement this month / all"
+msgstr "С движением за месяц / все"
+
+msgid "Find a firm"
+msgstr "Найти фирму"
+
+msgid "Subtracted from the closing"
+msgstr "Вычитается из конечного сальдо"
+
+msgid "Exch. diff."
+msgstr "Курс. разн."
+
+msgid "Dt"
+msgstr "Дт"
+
+msgid "Ct"
+msgstr "Кт"
+
+msgid "Dt — our prepayment, Ct — our debt"
+msgstr "Дт — наша предоплата, Кт — наш долг"
+
+msgid "Not linked to the cash desks and the bank: its money isn't counted"
+msgstr "Не привязана к кассам и банку: её деньги не учитываются"
+
+msgid "No firms yet: load the month's balance workbook (Load from Excel) or add a firm."
+msgstr "Фирм пока нет: загрузите книгу баланса за месяц («Загрузить из Excel») или добавьте фирму."
+
+msgid "Money"
+msgstr "Деньги"
+
+msgid "Not linked to the cash desks and the bank"
+msgstr "Не привязана к кассам и банку"
+
+msgid "Plus: our prepayment; minus: our debt"
+msgstr "Плюс — наша предоплата; минус — наш долг"
+
+msgid "Plus: it owes us; minus: we owe it"
+msgstr "Плюс — должны нам; минус — должны мы"
+
+msgid "Paid to it, shipped to it"
+msgstr "Оплачено ей, отгружено ей"
+
+msgid "Received from it, supplied by it"
+msgstr "Получено от неё, поставлено ею"
+
+msgid "Opening + debit − credit − exchange difference"
+msgstr "Начальное + дебет − кредит − курсовая разница"
+
+msgid "This firm is counted from a later month."
+msgstr "Эта фирма учитывается с более позднего месяца."
+
+msgid "Money from the cash desks and the bank"
+msgstr "Деньги из касс и банка"
+
+msgid "No money with it this month."
+msgstr "В этом месяце денег с ней нет."
+
+msgid "Link it to a company code or a report line (Edit) for its money to count."
+msgstr "Привяжите её к коду компании или статье отчётности («Изменить»), чтобы учитывались деньги."
+
+msgid "Plus: paid to it (debit); minus, green: received from it (credit). In USD, as «Оборот» counts them."
+msgstr "Плюс — оплачено ей (дебет); минус, зелёным — получено от неё (кредит). В USD, как в «Обороте»."
+
+msgid "Shipments and receipts in the system"
+msgstr "Отгрузки и поступления в системе"
+
+msgid "Counted as the month's warehouse, at the month's last rate."
+msgstr "Учтены как склад за месяц, по последнему курсу месяца."
+
+msgid "Not counted: the month has a warehouse figure typed in or loaded from the workbook."
+msgstr "Не учтены: за месяц склад введён вручную или загружен из книги."
+
+msgid "Month by month"
+msgstr "По месяцам"
+
+msgid "The month's items: %(month)s"
+msgstr "Записи за месяц: %(month)s"
+
+msgid "Every row's money is the same as in the cash desks and the bank."
+msgstr "Деньги каждой строки совпадают с кассами и банком."
+
+msgid "Open the report"
+msgstr "Открыть отчёт"
+
+msgid "Row on the sheet"
+msgstr "Строка листа"
+
+msgid "Money from"
+msgstr "Деньги из"
+
+msgid "Cash and transfers on the sheet"
+msgstr "Нал и перечисления в листе"
+
+msgid "In the system"
+msgstr "В системе"
+
+msgid "new"
+msgstr "новая"
+
+msgid "by its money"
+msgstr "по деньгам"
+
+msgid "by name"
+msgstr "по названию"
+
+msgid "as before"
+msgstr "как раньше"
+
+msgid "not linked"
+msgstr "не привязана"
+
+msgid "Loaded %(count)s rows for %(month)s."
+msgstr "Загружено строк: %(count)s за %(month)s."
+
+msgid "Checked, nothing was saved: %(count)s rows for %(month)s."
+msgstr "Проверено, ничего не сохранено: строк %(count)s за %(month)s."
+
+msgid "New firms: %(created)s."
+msgstr "Новых фирм: %(created)s."
+
+msgid "%(counter)s row's money differs from the cash desks and the bank."
+msgid_plural "%(counter)s rows' money differs from the cash desks and the bank."
+msgstr[0] "У %(counter)s строки деньги не совпадают с кассами и банком."
+msgstr[1] "У %(counter)s строк деньги не совпадают с кассами и банком."
+msgstr[2] "У %(counter)s строк деньги не совпадают с кассами и банком."
+
+msgid "cash desks and bank"
+msgstr "кассы и банк"
+
+msgid "typed in or from the workbook"
+msgstr "введено вручную или из книги"
+
+msgid "shipments and receipts in the system"
+msgstr "отгрузки и поступления в системе"
+
+msgid "Everything of the month: money, warehouse, services, VAT, other and the exchange difference. Open a firm for the details."
+msgstr "Всё за месяц: деньги, склад, услуги, НДС, прочее и курсовая разница. Подробности — внутри фирмы."
+
+msgid "Turnover for the month"
+msgstr "Оборот за месяц"
+
+msgid "Debit and credit: %(month)s"
+msgstr "Дебет и кредит: %(month)s"
+
+msgid "Where it comes from"
+msgstr "Откуда"
+
+msgid "Amount with VAT"
+msgstr "Сумма с НДС"
+
+msgid "As entered: UZS with VAT"
+msgstr "Как введено: сумы с НДС"
+
+msgid "New receipts: %(created)s; already in the system: %(existing)s."
+msgstr "Новых поступлений: %(created)s; уже в системе: %(existing)s."
+
+msgid "Rows of other months: %(skipped)s."
+msgstr "Строк других месяцев: %(skipped)s."
+
+msgid "Checked, nothing was saved."
+msgstr "Проверено, ничего не сохранено."
+
+msgid "Counted as the month's warehouse and VAT offset, in USD: a receipt at its own rate (the day's), without VAT to the warehouse and its VAT to the VAT offset; shipments at the month's last rate."
+msgstr "Учтено как склад и зачёт НДС месяца, в USD: поступление по своему курсу (курсу дня), сумма без НДС — в склад, НДС — в зачёт НДС; отгрузки — по курсу конца месяца."
+
+msgid "Each invoice becomes a material receipt: materials are found by their code in «Зона сборки», else by name; the amount is with VAT; the VAT rate and the USD rate are the invoice's."
+msgstr "Каждая счёт-фактура становится поступлением: сырьё ищется по коду из «Зоны сборки», иначе по названию; сумма — с НДС; ставка НДС и курс доллара — из счёт-фактуры."
+
+msgid "Empty: the Central Bank's rate on the receipt's date."
+msgstr "Пусто: курс ЦБ на дату поступления."
+
+msgid "From the local receipts journal"
+msgstr "Из журнала местных поступлений"
+
+msgid "In Settlements («Дт-Кт») a receipt counts without VAT as the supplier's warehouse credit and its VAT as the VAT offset, in USD at that rate. An invoice already in the system is left as it is."
+msgstr "Во «Взаиморасчётах» (Дт-Кт) поступление без НДС идёт в кредит склада поставщика, а его НДС — в зачёт НДС, в USD по этому курсу. Счёт-фактура, которая уже есть в системе, не меняется."
+
+msgid "Invoice"
+msgstr "Счёт-фактура"
+
+msgid "Load local receipts"
+msgstr "Загрузить местные поступления"
+
+msgid "Loaded."
+msgstr "Загружено."
+
+msgid "Local receipts journal (.xlsx)"
+msgstr "Журнал местных поступлений (.xlsx)"
+
+msgid "Materials (add them, or set their code in the report):"
+msgstr "Сырьё (добавьте его или укажите код в отчёте):"
+
+msgid "No local receipts journal in the file: a sheet «%(sheet)s», or headings «Дата», «Поставщик», «Кол-во» and «Сумма с НДС»."
+msgstr "В файле нет журнала местных поступлений: листа «%(sheet)s» или заголовков «Дата», «Поставщик», «Кол-во» и «Сумма с НДС»."
+
+msgid "Not loaded: not found in the system"
+msgstr "Не загружено: не найдено в системе"
+
+msgid "Only this month's invoices. Empty: every month in the file."
+msgstr "Только счета этого месяца. Пусто — все месяцы файла."
+
+msgid "Receipts loaded: %(count)s new."
+msgstr "Поступления загружены: новых %(count)s."
+
+msgid "Suppliers (add them in Companies, or an alias):"
+msgstr "Поставщики (добавьте их в «Компании» или как синоним):"
+
+msgid "The VAT included in the amounts: 12 by default, 0 for an invoice without VAT."
+msgstr "НДС, включённый в суммы: по умолчанию 12, 0 — для счёта без НДС."
+
+msgid "The journal of local receipts as you keep it from 1C: the «Местный» sheet of the «БАЛАНС» workbook, or a 1C export with the same headings (Дата, № С/Ф, Поставщик, Код, Наименование, Кол-во, Сумма, Сумма НДС, Сумма с НДС, Курс)."
+msgstr "Журнал местных поступлений, как вы ведёте его из 1С: лист «Местный» файла «БАЛАНС» или выгрузка из 1С с теми же заголовками (Дата, № С/Ф, Поставщик, Код, Наименование, Кол-во, Сумма, Сумма НДС, Сумма с НДС, Курс)."
+
+msgid "The same number is already in the system."
+msgstr "Такой номер уже есть в системе."
+
+msgid "USD rate for settlements"
+msgstr "Курс USD для взаиморасчётов"
+
+msgid "UZS in the total"
+msgstr "сум в сумме"
+
+msgid "VAT"
+msgstr "НДС"
+
+msgid "VAT, %"
+msgstr "НДС, %"
+
+msgid "Without VAT"
+msgstr "Без НДС"
+
+msgid "already in the system"
+msgstr "уже в системе"
+
+msgid "loaded"
+msgstr "загружено"
+
+msgid "receipts' VAT"
+msgstr "НДС поступлений"
+
+msgid "receipts' VAT, and typed in"
+msgstr "НДС поступлений и введённое вручную"
+
+msgid "w/n %(date)s"
+msgstr "б/н %(date)s"
+
+msgid "will be loaded"
+msgstr "будет загружено"
+
+msgid "without VAT"
+msgstr "без НДС"
+
+msgid "%(counter)s row"
+msgid_plural "%(counter)s rows"
+msgstr[0] "%(counter)s строка"
+msgstr[1] "%(counter)s строки"
+msgstr[2] "%(counter)s строк"
+
+msgid "Counted by itself: a firm's VAT offset (credit) — material receipts' VAT and what is typed for services — is this account's debit, the VAT we may offset. Type here only VAT that no firm row carries: VAT on expenses and VAT on sales."
+msgstr "Считается само: зачёт НДС фирмы (кредит) — НДС поступлений сырья и введённый по услугам — это дебет этого счёта, НДС к зачёту. Вручную вводите только НДС, которого нет ни у одной фирмы: НДС по расходам и НДС с продаж."
+
+msgid "Firm"
+msgstr "Фирма"
+
+msgid "Its VAT is the sum of every other firm's VAT offset for the month, counted by itself."
+msgstr "Его НДС — сумма зачёта НДС всех остальных фирм за месяц, считается сама."
+
+msgid "No firm has VAT this month."
+msgstr "В этом месяце НДС ни у одной фирмы нет."
+
+msgid "Total: this account's VAT debit and credit"
+msgstr "Итого: дебет и кредит НДС этого счёта"
+
+msgid "VAT of the firms this month"
+msgstr "НДС фирм за месяц"
+
+msgid "VAT offset account"
+msgstr "Счёт зачёта НДС"
+
+msgid "every firm's VAT"
+msgstr "НДС всех фирм"
+
+msgid "every firm's VAT, and typed in"
+msgstr "НДС всех фирм и введённое вручную"
+
+msgid "receipts"
+msgstr "поступления"
+
+msgid "From material receipts"
+msgstr "Из поступлений сырья"
+
+msgid "%(count)s distributors for %(month)s."
+msgstr "%(count)s дистрибьюторов за %(month)s."
+
+msgid "1 Salaries = the agents' pay due − the distributor's share (% of its sales). 2 OMD: our part of the OMD trade discounts. 3 Promotions: our promotions' discounts at its points. 4 Defects. Total = 1 + 2 + 3 + 4, VAT 12% on top. In USD at the month's last rate, beside its «Услуги» in «Дт-Кт», which come from 1C: the difference is what to check."
+msgstr "1 ЗП = зарплата агентов к получению − доля дистрибьютора (% от его продаж). 2 OMD: наша часть скидок трейд-акции OMD. 3 Акции: скидки наших акций в его точках. 4 Брак. Итого = 1 + 2 + 3 + 4, сверху НДС 12%. В USD по курсу конца месяца, рядом с его «Услугами» в «Дт-Кт» из 1С: разницу нужно проверить."
+
+msgid "Add a distributor"
+msgstr "Добавить дистрибьютора"
+
+msgid "Agent"
+msgstr "Агент"
+
+msgid "Agents' pay"
+msgstr "ЗП агентов"
+
+msgid "Agents' pay due"
+msgstr "ЗП агентов к получению"
+
+msgid "Agents' pay, typed in"
+msgstr "ЗП агентов, вручную"
+
+msgid "At the month's last rate %(rate)s"
+msgstr "По курсу конца месяца %(rate)s"
+
+msgid "VAT %(rate)s%%"
+msgstr "НДС %(rate)s%%"
+
+msgid "its share, %(share)s%% of the sales"
+msgstr "его доля, %(share)s%% от продаж"
+
+msgid "Back to the month"
+msgstr "Назад к месяцу"
+
+msgid "Calculation − 1C"
+msgstr "Расчёт − 1С"
+
+msgid "Checked, nothing was saved: "
+msgstr "Проверено, ничего не сохранено: "
+
+msgid "Choose the month: the file's name doesn't say it."
+msgstr "Выберите месяц: в названии файла его нет."
+
+msgid "Compensation workbook (.xlsx)"
+msgstr "Файл компенсаций (.xlsx)"
+
+msgid "Compensations"
+msgstr "Компенсации"
+
+msgid "Defects"
+msgstr "Брак"
+
+msgid "Delete this compensation?"
+msgstr "Удалить эту компенсацию?"
+
+msgid "Deleted."
+msgstr "Удалено."
+
+msgid "Difference"
+msgstr "Разница"
+
+msgid "Difference: red — the calculation is more than 1C has in «Услуги», green — less. A month's compensation may reach 1C in the next month."
+msgstr "Разница: красным — расчёт больше, чем «Услуги» в 1С, зелёным — меньше. Компенсация месяца может попасть в 1С в следующем месяце."
+
+msgid "Distributor"
+msgstr "Дистрибьютор"
+
+msgid "Distributor compensation"
+msgstr "Компенсация дистрибьютору"
+
+msgid "Distributor compensations"
+msgstr "Компенсации дистрибьюторам"
+
+msgid "Empty: the month in the file's name."
+msgstr "Пусто: месяц из названия файла."
+
+msgid "Empty: the sum of the agents' pay due."
+msgstr "Пусто: сумма ЗП агентов к получению."
+
+msgid "Empty: the sum of the agents' sales."
+msgstr "Пусто: сумма продаж агентов."
+
+msgid "From 1C"
+msgstr "Из 1С"
+
+msgid "How it is counted"
+msgstr "Как считается"
+
+msgid "In USD"
+msgstr "В USD"
+
+msgid "In USD, at the month's last rate"
+msgstr "В USD, по курсу конца месяца"
+
+msgid "Its share, %"
+msgstr "Его доля, %"
+
+msgid "Its «Организация» in SmartUp, e.g. «Bukhara BKH»."
+msgstr "Его «Организация» в SmartUp, например «Bukhara BKH»."
+
+msgid "Loaded: "
+msgstr "Загружено: "
+
+msgid "New distributor compensation"
+msgstr "Новая компенсация дистрибьютору"
+
+msgid "No agents: its pay and sales are typed in."
+msgstr "Агентов нет: ЗП и продажи введены вручную."
+
+msgid "No compensation table in the file: a row with «Название фирмы» and «Компенсация-1 зп»."
+msgstr "В файле нет таблицы компенсаций: строки с «Название фирмы» и «Компенсация-1 зп»."
+
+msgid "No compensations for this month: load the month's «Компенсация» workbook or add a distributor."
+msgstr "За этот месяц компенсаций нет: загрузите файл «Компенсация» или добавьте дистрибьютора."
+
+msgid "No «Дт-Кт» row with its company code"
+msgstr "Нет строки «Дт-Кт» с кодом его компании"
+
+msgid "OMD"
+msgstr "OMD"
+
+msgid "Of its sales: the part of the agents' pay it bears itself."
+msgstr "От его продаж: часть ЗП агентов, которую он несёт сам."
+
+msgid "Pay due"
+msgstr "К получению"
+
+msgid "Promotions"
+msgstr "Акции"
+
+msgid "Salaries"
+msgstr "ЗП"
+
+msgid "Sales agents"
+msgstr "Торговые агенты"
+
+msgid "Sales, typed in"
+msgstr "Продажи, вручную"
+
+msgid "The calculation"
+msgstr "Расчёт"
+
+msgid "The month's «Компенсация» workbook: its «Лист1» with the sales agents (pay due, sales) and a row per distributor (%, OMD, promotions, defects). Loading a month again replaces it."
+msgstr "Файл «Компенсация» за месяц: его «Лист1» с торговыми агентами (ЗП к получению, продажи) и строкой на каждого дистрибьютора (%, OMD, акции, брак). Повторная загрузка месяца заменяет его."
+
+msgid "Total with VAT"
+msgstr "Всего с НДС"
+
+msgid "Totals that differ from the file: %(names)s."
+msgstr "Итоги, которые расходятся с файлом: %(names)s."
+
+msgid "Typed in"
+msgstr "Вручную"
+
+msgid "With VAT"
+msgstr "С НДС"
+
+msgid "With VAT, UZS"
+msgstr "С НДС, сум"
+
+msgid "Work zone"
+msgstr "Рабочая зона"
+
+msgid "agent"
+msgstr "агент"
+
+msgid "agents' pay, typed in"
+msgstr "ЗП агентов, вручную"
+
+msgid "defects"
+msgstr "брак"
+
+msgid "distributor"
+msgstr "дистрибьютор"
+
+msgid "distributor compensation"
+msgstr "компенсация дистрибьютору"
+
+msgid "distributor compensations"
+msgstr "компенсации дистрибьюторам"
+
+msgid "e.g. «BKH CR11»."
+msgstr "например «BKH CR11»."
+
+msgid "its share, %"
+msgstr "его доля, %"
+
+msgid "name in the file"
+msgstr "название в файле"
+
+msgid "pay due"
+msgstr "к получению"
+
+msgid "promotions"
+msgstr "акции"
+
+msgid "sales agent"
+msgstr "торговый агент"
+
+msgid "sales agents"
+msgstr "торговые агенты"
+
+msgid "sales, typed in"
+msgstr "продажи, вручную"
+
+msgid "typed in"
+msgstr "вручную"
+
+msgid "work zone"
+msgstr "рабочая зона"
+
+msgid "«Услуги» here (1C)"
+msgstr "«Услуги» здесь (1С)"
+
+msgid "«Услуги» in Дт-Кт"
+msgstr "«Услуги» в Дт-Кт"
+
+msgid "«Услуги» in Дт-Кт (1C)"
+msgstr "«Услуги» в Дт-Кт (1С)"
+
+msgid "%(counter)s distributor isn't linked to a company: open it and choose the firm (it is remembered for the next file)."
+msgid_plural "%(counter)s distributors aren't linked to a company: open them and choose the firm (it is remembered for the next file)."
+msgstr[0] "%(counter)s дистрибьютор не привязан к компании: откройте его и выберите фирму (она запомнится для следующего файла)."
+msgstr[1] "%(counter)s дистрибьютора не привязаны к компании: откройте их и выберите фирму (она запомнится для следующего файла)."
+msgstr[2] "%(counter)s дистрибьюторов не привязаны к компании: откройте их и выберите фирму (она запомнится для следующего файла)."
+
+msgid "1 Salaries = the agents' pay due − the distributor's share (% of its sales). 2 OMD: our part of the OMD trade discounts. 3 Promotions: our promotions' discounts at its points. 4 Defects. Total = 1 + 2 + 3 + 4, VAT 12% on top. In USD at the month's last rate."
+msgstr "1 ЗП = зарплата агентов к получению − доля дистрибьютора (% от его продаж). 2 OMD: наша часть скидок трейд-акции OMD. 3 Акции: скидки наших акций в его точках. 4 Брак. Итого = 1 + 2 + 3 + 4, сверху НДС 12%. В USD по курсу конца месяца."
+
+msgid "0% (without VAT)"
+msgstr "0% (без НДС)"
+
+msgid "Amount without VAT"
+msgstr "Сумма без НДС"
+
+msgid "Price without VAT"
+msgstr "Цена без НДС"
+
+msgid "VAT, %%"
+msgstr "НДС, %%"
+
+msgid "Add a cost"
+msgstr "Добавить расход"
+
+msgid "Air freight"
+msgstr "Авиа доставка"
+
+msgid "By quantity"
+msgstr "По количеству"
+
+msgid "By value"
+msgstr "По сумме"
+
+msgid "Commission"
+msgstr "Комиссия"
+
+msgid "Customs duty"
+msgstr "Таможенная пошлина"
+
+msgid "Customs fee"
+msgstr "Таможенный сбор"
+
+msgid "Customs, cash"
+msgstr "Таможня, наличные"
+
+msgid "Declarant, certificates and other services"
+msgstr "Декларант, сертификаты и другие услуги"
+
+msgid "Delete this cost? The materials' cost goes back to without it."
+msgstr "Удалить этот расход? Себестоимость сырья вернётся без него."
+
+msgid "Excise"
+msgstr "Акциз"
+
+msgid "Import VAT"
+msgstr "НДС при импорте"
+
+msgid "Import VAT (offset, not a cost)"
+msgstr "НДС при импорте (к зачёту, не в себестоимость)"
+
+msgid "Invoice price"
+msgstr "Цена по инвойсу"
+
+msgid "Invoice price, USD"
+msgstr "Цена по инвойсу, USD"
+
+msgid "Invoice, USD"
+msgstr "Инвойс, USD"
+
+msgid "Invoice, UZS"
+msgstr "Инвойс, сум"
+
+msgid "Its costs, UZS"
+msgstr "Его расходы, сум"
+
+msgid "Kind"
+msgstr "Вид"
+
+msgid "Landed cost"
+msgstr "Расход на поставку"
+
+msgid "Landed cost of imports"
+msgstr "Себестоимость импорта"
+
+msgid "Landed costs"
+msgstr "Расходы на поставку"
+
+msgid "Landed total"
+msgstr "Себестоимость всего"
+
+msgid "Landed, UZS"
+msgstr "Себестоимость, сум"
+
+msgid "New landed cost"
+msgstr "Новый расход на поставку"
+
+msgid "No costs yet. Add the transport, the customs fee and duty, the declarant… as they come: each material then costs what it took to bring it in (Landed cost of imports)."
+msgstr "Расходов пока нет. Добавляйте транспорт, таможенный сбор и пошлину, декларанта… по мере поступления: тогда сырьё стоит столько, во сколько обошлась его доставка (Себестоимость импорта)."
+
+msgid "No imported deliveries this month: a receipt in a foreign currency, or one with landed costs, shows here."
+msgstr "В этом месяце импортных поставок нет: здесь показываются поступления в валюте или с расходами на поставку."
+
+msgid "No receipts in the last half year."
+msgstr "За последние полгода поступлений нет."
+
+msgid "Paid to"
+msgstr "Кому"
+
+msgid "Per unit, USD"
+msgstr "За единицу, USD"
+
+msgid "Per unit, UZS"
+msgstr "За единицу, сум"
+
+msgid "Receipts it is shared out among"
+msgstr "Поступления, на которые распределить"
+
+msgid "Shared out"
+msgstr "Распределение"
+
+msgid "Shared out by value: each material's part of the receipts' amount, as on the invoice. By quantity: its part of the units received (freight by the piece). The VAT paid at customs isn't a cost of the materials: choose «Import VAT» for it — it goes to the VAT offset in Settlements."
+msgstr "По сумме: доля каждого сырья в сумме поступлений по инвойсу. По количеству: его доля в полученных единицах (доставка поштучно). НДС, уплаченный на таможне, не входит в себестоимость: выберите для него «НДС при импорте» — он пойдёт в зачёт НДС во «Взаиморасчётах»."
+
+msgid "The customs, the broker, the carrier: whom it is owed."
+msgstr "Таможня, брокер, перевозчик: кому причитается."
+
+msgid "The month's receipts in a foreign currency, or with landed costs. Each cost (on a receipt's page: Add a cost) is shared out among the lines of its receipts — by value or by quantity, as chosen — and adds to what the material cost. Per unit = (invoice + its costs) / quantity; production cost takes it. The VAT paid at customs isn't a cost: it is offset."
+msgstr "Поступления месяца в валюте или с расходами на поставку. Каждый расход (на странице поступления: «Добавить расход») распределяется по строкам его поступлений — по сумме или по количеству — и добавляется к стоимости сырья. За единицу = (инвойс + его расходы) / количество; это берёт себестоимость продукции. НДС, уплаченный на таможне, не расход: он идёт в зачёт."
+
+msgid "Total, USD"
+msgstr "Итого, USD"
+
+msgid "Transport (import)"
+msgstr "Транспорт (импорт)"
+
+msgid "Transport (local)"
+msgstr "Транспорт (местный)"
+
+msgid "Transport, customs, services"
+msgstr "Транспорт, таможня, услуги"
+
+msgid "USD, as invoiced"
+msgstr "USD, по инвойсам"
+
+msgid "UZS per USD. Empty: the rate of its date."
+msgstr "Сумов за 1 USD. Пусто — курс на его дату."
+
+msgid "UZS, offset — not a cost"
+msgstr "сум, к зачёту — не расход"
+
+msgid "What the materials came to"
+msgstr "Во сколько обошлось сырьё"
+
+msgid "customs declaration (ГТД)"
+msgstr "таможенная декларация (ГТД)"
+
+msgid "landed cost"
+msgstr "расход на поставку"
+
+msgid "landed costs"
+msgstr "расходы на поставку"
+
+msgid "landed costs of imports"
+msgstr "расходы на поставку импорта"
+
+msgid "paid to"
+msgstr "кому"
+
+msgid "shared out"
+msgstr "распределение"
+
+msgid "ГТД date"
+msgstr "дата ГТД"
+
+msgid "ГТД number"
+msgstr "номер ГТД"
+
+msgid "over %(counter)s receipt"
+msgid_plural "over %(counter)s receipts"
+msgstr[0] "на %(counter)s поступление"
+msgstr[1] "на %(counter)s поступления"
+msgstr[2] "на %(counter)s поступлений"
+
+msgid "Supplier invoices"
+msgstr "Инвойсы поставщиков"
+
+msgid "%(month)s: %(lines)s invoice lines, %(declarations)s ГТД."
+msgstr "%(month)s: строк инвойсов — %(lines)s, ГТД — %(declarations)s."
+
+msgid "Cost per unit: the system and the sheet"
+msgstr "Себестоимость единицы: в системе и в листе"
+
+msgid "Costs of row 1"
+msgstr "Расходы из 1-й строки"
+
+msgid "From the «Импорт» sheet: each supplier's invoice (quantity, price and amount in USD) becomes a receipt in USD at the sheet's rate, without VAT; the cost totals of row 1 (commission, freight, services, transport) and each ГТД's fee, duty and excise become landed costs, its VAT the import VAT."
+msgstr "Из листа «Импорт»: инвойс каждого поставщика (количество, цена и сумма в USD) становится поступлением в USD по курсу листа, без НДС; итоги расходов 1-й строки (комиссия, доставка, услуги, транспорт) и сбор, пошлина и акциз каждой ГТД — расходами на поставку, её НДС — НДС при импорте."
+
+msgid "Imports loaded: %(count)s receipts."
+msgstr "Импорт загружен: поступлений — %(count)s."
+
+msgid "In the sheet («С/С»)"
+msgstr "В листе («С/С»)"
+
+msgid "Load the «Импорт» sheet"
+msgstr "Загрузить лист «Импорт»"
+
+msgid "Materials not found (not loaded): add them, or set their code in the report."
+msgstr "Сырьё не найдено (не загружено): добавьте его или укажите код в отчёте."
+
+msgid "Shared out as the sheet does: freight by air and local transport by quantity, the rest by value. «Транс имп» is shared out as its total in row 1 — the sheet's formula takes the ГТД total there instead, so its per-unit costs are lower by that."
+msgstr "Распределяется как в листе: авиа и местный транспорт — по количеству, остальное — по сумме. «Транс имп» распределяется по его итогу в 1-й строке — формула листа берёт там вместо него итог ГТД, поэтому себестоимость единицы в листе ниже на эту разницу."
+
+msgid "Stock isn't added for what the opening count already holds. Loading the month again replaces what was loaded for it."
+msgstr "Остаток не увеличивается на то, что уже есть в начальной инвентаризации. Повторная загрузка месяца заменяет загруженное ранее."
+
+msgid "Suppliers added:"
+msgstr "Добавлены поставщики:"
+
+msgid "The month the «Импорт» sheet is for."
+msgstr "Месяц, за который лист «Импорт»."
+
+msgid "The sheet «%(sheet)s» has no «Кол-во» and «Сумма» headings in row 2."
+msgstr "В листе «%(sheet)s» нет заголовков «Кол-во» и «Сумма» во 2-й строке."
+
+msgid "The sheet «%(sheet)s» is empty."
+msgstr "Лист «%(sheet)s» пуст."
+
+msgid "The sheet's «Итого»"
+msgstr "«Итого» листа"
+
+msgid "ГТД: fee, duty, excise"
+msgstr "ГТД: сбор, пошлина, акциз"
+
+msgid "firm for the warehouse"
+msgstr "фирма для склада"
+
+msgid "Its receipts and shipments are the row's warehouse, when its money is a report line."
+msgstr "Её поступления и отгрузки — склад строки, когда деньги строки идут по строке отчёта."
+
+msgid "By value: each material's part of the deliveries' amount. By quantity: the same per piece (air freight, local transport). «Import VAT» isn't a cost of the goods: it goes to the VAT offset."
+msgstr "По сумме: доля каждого сырья в сумме поставок. По количеству: одинаково на штуку (авиа, местный транспорт). «НДС при импорте» не входит в себестоимость: он идёт в зачёт НДС."
+
+msgid "Choose what the cost is."
+msgstr "Выберите вид расхода."
+
+msgid "How it is shared out"
+msgstr "Как распределится"
+
+msgid "How it works: a cost (transport, customs fee, broker…) is a total for the whole delivery. Tick the deliveries it is for, type the costs; each one is shared out among the goods of those deliveries — by value (the dearer the goods, the bigger the part) or by quantity (the same per piece). The table at the bottom shows what each material gets and what one unit comes to."
+msgstr "Как это работает: расход (транспорт, таможенный сбор, брокер…) — общая сумма на всю поставку. Отметьте поставки, к которым он относится, и впишите расходы; каждый распределится по товарам этих поставок — по сумме (чем дороже товар, тем больше доля) или по количеству (одинаково на штуку). В таблице внизу видно, сколько досталось каждому сырью и во сколько обошлась единица."
+
+msgid "Landed costs of a delivery"
+msgstr "Расходы на поставку"
+
+msgid "Saved: %(count)s costs."
+msgstr "Сохранено расходов: %(count)s."
+
+msgid "Show local receipts too"
+msgstr "Показать и местные поступления"
+
+msgid "The cost"
+msgstr "Расход"
+
+msgid "The costs (a row each; empty rows are skipped)"
+msgstr "Расходы (по строке на каждый; пустые строки пропускаются)"
+
+msgid "Tick the deliveries and type a cost: the parts show here."
+msgstr "Отметьте поставки и впишите расход: доли появятся здесь."
+
+msgid "Type at least one cost."
+msgstr "Впишите хотя бы один расход."
+
+msgid "Type the amount."
+msgstr "Впишите сумму."
+
+msgid "USD rate"
+msgstr "Курс USD"
+
+msgid "UZS per USD, for the costs in USD. Empty: the rate of the date."
+msgstr "Сумов за 1 USD, для расходов в USD. Пусто — курс на дату."
+
+msgid "Which deliveries the costs are for"
+msgstr "К каким поставкам относятся расходы"
+
+msgid "not a cost"
+msgstr "не в себестоимость"
+
+msgid "Choose the supplier: its receipts of the last half year show here."
+msgstr "Выберите поставщика: здесь появятся его поступления за последние полгода."
+
+msgid "Goods"
+msgstr "Товары"
+
+msgid "Paid to (not required)"
+msgstr "Кому платим (необязательно)"
+
+msgid "Supplier of the goods"
+msgstr "Поставщик товара"
+
+msgid "The carrier, the broker, the customs: not required"
+msgstr "Перевозчик, брокер, таможня: необязательно"
+
+msgid "The delivery: the supplier and its receipts"
+msgstr "Поставка: поставщик и его поступления"
+
+msgid "Tick the supplier's receipts the costs are for: they are shared out among these goods."
+msgstr "Отметьте поступления поставщика, к которым относятся расходы: они распределятся по этим товарам."
+
+msgid "Import suppliers"
+msgstr "Импортные поставщики"
+
+msgid "Local suppliers"
+msgstr "Местные поставщики"
+
+msgid "Counted by itself each month from «Оборот», over the month's import receipts — don't type these here:"
+msgstr "Считается само каждый месяц из «Оборота» на импортные поступления месяца — здесь их не вводите:"
+
+msgid "Counted by itself from the money paid on this «Оборот» line in the month"
+msgstr "Считается само из денег, оплаченных по этой строке «Оборота» за месяц"
+
+msgid "The money paid on it in a month is the month's cost."
+msgstr "Деньги, оплаченные по ней за месяц, — расход месяца."
+
+msgid "from «Оборот»"
+msgstr "из «Оборота»"
+
+msgid "landed cost from «Оборот»"
+msgstr "расход на поставку из «Оборота»"
+
+msgid "landed costs from «Оборот»"
+msgstr "расходы на поставку из «Оборота»"
+
+msgid "«Оборот» line"
+msgstr "строка «Оборота»"
+
+msgid "customs account"
+msgstr "счёт таможни"
+
+msgid "The imports' ГТД (fee, duty, excise, VAT) not owed to a firm of their own are its credit."
+msgstr "ГТД импорта (сбор, пошлина, акциз, НДС), не отнесённые к своей фирме, идут в её кредит."
+
+msgid "Dated before the opening count, which holds it already: not Приход again"
+msgstr "Дата до начальной инвентаризации, которая его уже учитывает: в приход повторно не входит"
+
+msgid "Landed costs, USD"
+msgstr "Расходы на поставку, USD"
+
+msgid "Material receipts of the month"
+msgstr "Поступления сырья за месяц"
+
+msgid "No material receipts this month."
+msgstr "В этом месяце поступлений сырья нет."
+
+msgid "VAT (offset)"
+msgstr "НДС (к зачёту)"
+
+msgid "Without VAT, USD"
+msgstr "Без НДС, USD"
+
+msgid "in the opening count"
+msgstr "в начальной инвентаризации"
+
+msgid "in Приход"
+msgstr "в приходе"
+
+msgid "«In the opening count»: a delivery dated before the opening stock count, which holds it already — listed here, not Приход again, so the closing stays the count's."
+msgstr "«В начальной инвентаризации»: поставка с датой до начальной инвентаризации, которая её уже учитывает, — показана здесь, но в приход повторно не входит, поэтому остаток на конец совпадает с инвентаризацией."
+
+msgctxt "receipts"
+msgid "Import"
+msgstr "Импорт"
+
+msgctxt "receipts"
+msgid "Local"
+msgstr "Местные"
+
+msgid "%(month)s: %(count)s materials."
+msgstr "%(month)s: сырья — %(count)s."
+
+msgid "The count of %(day)s: %(cancelled)s opening entries cancelled (kept in the history)."
+msgstr "Инвентаризация %(day)s: отменено записей начального остатка — %(cancelled)s (остались в истории)."
+
+msgid "The month's receipts made Приход: %(receipts)s."
+msgstr "Поступления месяца вошли в приход: %(receipts)s."
+
+msgid "Materials, «Зона сборки»: «Остаток на начало» becomes the opening on the month's first day, at its price; the month's receipts are then Приход; «Расход» (by the norms) and «Приход/Расход прочие» are entered on the count's day, and what is left to the count is reconciled — so the stock on that day is the count and everything after it stays as it was. The count's own opening entries are cancelled (kept in the history)."
+msgstr "Сырьё, «Зона сборки»: «Остаток на начало» становится остатком на 1-е число месяца по его цене; поступления месяца — приходом; «Расход» (по нормам) и «Приход/Расход прочие» записываются днём инвентаризации, а разница с инвентаризацией сверяется — остаток в этот день равен инвентаризации, а всё после него остаётся как было. Записи начального остатка инвентаризации отменяются (остаются в истории)."
+
+msgid "Opening from «БАЛАНС»"
+msgstr "Начальный остаток из «БАЛАНС»"
+
+msgid "Reconciled with the count"
+msgstr "Сверка с инвентаризацией"
+
+msgid "Rows that match no material (left out): set the material's code in the report."
+msgstr "Строки без сырья в системе (пропущены): укажите код сырья в отчёте."
+
+msgid "Used (by the norms)"
+msgstr "Расход (по нормам)"
+
+msgid "«БАЛАНС» › «Зона сборки»"
+msgstr "«БАЛАНС» › «Зона сборки»"
+
+msgid "%(month)s: %(count)s materials, %(products)s products."
+msgstr "%(month)s: сырья — %(count)s, продукции — %(products)s."
+
+msgid "Produced (besides the system's)"
+msgstr "Выпущено (сверх системы)"
+
+msgid "Rows that match nothing here (left out): set the material's code in the report, or the product's alias."
+msgstr "Строки, которым ничего не соответствует (пропущены): укажите код сырья в отчёте или синоним продукции."
+
+msgid "Rows that match the same item as another row (left out; the busier row is loaded):"
+msgstr "Строки, совпавшие с той же позицией, что и другая строка (пропущены; загружена строка с большим движением):"
+
+msgid "Shipped (besides the system's)"
+msgstr "Отгружено (сверх системы)"
+
+msgid "loaded from row"
+msgstr "загружено из строки"
+
+msgid "«Зона сборки», materials and finished goods: «Остаток на начало» becomes the opening on the month's first day, at its price. Materials: the month's receipts are then Приход; «Расход» (by the norms) and the other columns are entered on the count's day, and what is left to the count is reconciled. Finished goods: «Приход.» is production at its cost there, and «Расход.» the shipments the system doesn't have itself. Everything after the count stays as it was; the replaced opening entries are cancelled (kept in the history)."
+msgstr "«Зона сборки», сырьё и готовая продукция: «Остаток на начало» становится остатком на 1-е число месяца по его цене. Сырьё: поступления месяца — приход; «Расход» (по нормам) и остальные колонки записываются днём инвентаризации, а разница с инвентаризацией сверяется. Готовая продукция: «Приход.» — выпуск по его себестоимости в листе, «Расход.» — отгрузки, которых нет в системе. Всё после инвентаризации остаётся как было; заменённые записи начального остатка отменяются (остаются в истории)."
+
+msgid "%(counter)s item"
+msgid_plural "%(counter)s items"
+msgstr[0] "%(counter)s позиция"
+msgstr[1] "%(counter)s позиции"
+msgstr[2] "%(counter)s позиций"
+
+msgid "Not a number: «%(value)s»."
+msgstr "Не число: «%(value)s»."
+
+msgid "Quantities, without a sign. Приход прочие comes in, Расход прочие goes out, on the month's last day, at the month's average price. Stock counts and write-offs entered elsewhere count besides."
+msgstr "Количество, без знака. Приход прочие — поступает, Расход прочие — уходит, последним днём месяца, по средней цене месяца. Инвентаризации и списания, введённые в других местах, учитываются дополнительно."
+
+msgid "Saved: %(count)s products."
+msgstr "Сохранено: продукции — %(count)s."
+
+msgid "Type other receipt / issue"
+msgstr "Ввести прочий приход / расход"
+
+msgid "Type the month's other receipts and other issues"
+msgstr "Ввести прочие приходы и расходы месяца"
+
+msgid "Type the quantity without a sign: «%(value)s»."
+msgstr "Введите количество без знака: «%(value)s»."
+
+msgid "Materials at the price of the deliveries actually used (first in, first out), without VAT (it is offset), transport and customs included. Labour, energy and overheads are not included."
+msgstr "Сырьё по цене фактически использованных поставок (первым пришло — первым ушло), без НДС (он идёт в зачёт), с транспортом и таможней. Труд, энергия и накладные не включены."
+
+msgid "Cost: what the shipped units cost to make (their batches' materials, oldest stock shipped first). Amounts without VAT: the shipments less their 12% VAT, the materials without theirs; returns count negative."
+msgstr "Себестоимость: во сколько обошлось производство отгруженных единиц (сырьё их партий, старые остатки отгружаются первыми). Суммы без НДС: отгрузки за вычетом 12% НДС, сырьё — без своего НДС; возвраты — с минусом."
+
+msgid "All movements"
+msgstr "Все движения"
+
+msgid "Batch (history)"
+msgstr "Партия (история)"
+
+msgid "Came in"
+msgstr "Поступило"
+
+msgid "Edit the material"
+msgstr "Изменить сырьё"
+
+msgid "First in, first out: production takes the oldest delivery first."
+msgstr "Первым пришло — первым ушло: производство берёт сначала самую старую поставку."
+
+msgid "In stock now"
+msgstr "Сейчас на складе"
+
+msgid "In stock now, by delivery"
+msgstr "Сейчас на складе, по поставкам"
+
+msgid "Its stock card: the month's movements and what is in stock"
+msgstr "Складская карточка: движения месяца и что на складе"
+
+msgid "Movements of the month"
+msgstr "Движения за месяц"
+
+msgid "No movements this month."
+msgstr "В этом месяце движений нет."
+
+msgid "Price of the month"
+msgstr "Цена месяца"
+
+msgid "Stock card"
+msgstr "Складская карточка"
+
+msgid "weighted average"
+msgstr "средневзвешенная"
+
+msgid "Materials by the batch's norms at their average price in stock that month (as «Зона сборки» and the stock report), without VAT (it is offset), transport and customs included. Labour, energy and overheads are not included."
+msgstr "Сырьё по нормам партии по средней цене на складе за месяц (как в «Зоне сборки» и отчёте по складу), без НДС (он идёт в зачёт), с транспортом и таможней. Труд, энергия и накладные не включены."
+
+msgid "A new price is a new row from its date; batches before it keep the old one."
+msgstr "Новая цена — новая строка со своей даты; партии до неё остаются по старой."
+
+msgid "Owed for %(month)s"
+msgstr "Начислено за %(month)s"
+
+msgid "Bottled by"
+msgstr "Разлив"
+
+msgid "Bottling: %(product)s, %(quantity)s"
+msgstr "Розлив: %(product)s, %(quantity)s"
+
+msgid "Delete this price? Batches of its dates take the previous one."
+msgstr "Удалить эту цену? Партии её дат возьмут предыдущую."
+
+msgid "Edit the price"
+msgstr "Изменить цену"
+
+msgid "In «Дт-Кт» the contractor's row is credited with the services without VAT and with the VAT offset. Its acts need not be entered as material receipts: if they are, their service lines don't count twice."
+msgstr "В «Дт-Кт» строке подрядчика идут в кредит услуги без НДС и зачёт НДС. Его акты не нужно вводить как поступления сырья: если введены, их строки услуг не учитываются дважды."
+
+msgid "Its service tariff prices the bottling and marking; that much is owed to it."
+msgstr "Его тариф на услуги определяет цену розлива и маркировки; эта сумма ему и причитается."
+
+msgid "New price"
+msgstr "Новая цена"
+
+msgid "No tariffs yet. Add a contractor's price for bottling or marking on the right."
+msgstr "Тарифов пока нет. Добавьте цену подрядчика за розлив или маркировку справа."
+
+msgid "On «Выпуск за день» choose who bottled each product. Its batches then take the bottling and marking at that contractor's price on the batch's day, without VAT: in the production cost and in «Остатки в USD»."
+msgstr "На странице «Выпуск за день» выберите, кто разлил каждый продукт. Тогда розлив и маркировка партии берутся по цене этого подрядчика на дату партии, без НДС: в себестоимости и в «Остатки в USD»."
+
+msgid "Price with VAT"
+msgstr "Цена с НДС"
+
+msgid "Service"
+msgstr "Услуга"
+
+msgid "Service tariffs"
+msgstr "Тарифы на услуги"
+
+msgid "Service tariffs of bottling contractors"
+msgstr "Тарифы на услуги подрядчиков по розливу"
+
+msgid "Tariff saved."
+msgstr "Тариф сохранён."
+
+msgid "The organisation that bottled it: its service tariff prices the bottling and marking"
+msgstr "Организация, которая разлила: её тариф определяет цену розлива и маркировки"
+
+msgid "The organisation that bottled it: its tariff prices the services."
+msgstr "Организация, которая разлила: её тариф определяет цену услуг."
+
+msgid "This contractor already has a price for the service from this date."
+msgstr "У этого подрядчика уже есть цена на эту услугу с этой даты."
+
+msgid "Valid from"
+msgstr "Действует с"
+
+msgid "Who bottles or marks: the firm chosen on «Выпуск за день»."
+msgstr "Кто разливает или маркирует: фирма, выбранная в «Выпуск за день»."
+
+msgid "With VAT, as invoiced, in the currency beside it."
+msgstr "С НДС, как в счёте, в валюте рядом."
+
+msgid "bottled by"
+msgstr "разлив"
+
+msgid "bottling by service tariffs"
+msgstr "розлив по тарифам на услуги"
+
+msgid "contractor"
+msgstr "подрядчик"
+
+msgid "in force"
+msgstr "действует"
+
+msgid "landed costs and bottling"
+msgstr "себестоимость импорта и розлив"
+
+msgid "price per unit"
+msgstr "цена за единицу"
+
+msgid "service"
+msgstr "услуга"
+
+msgid "service tariff"
+msgstr "тариф на услугу"
+
+msgid "service tariffs"
+msgstr "тарифы на услуги"
+
+msgid "upcoming"
+msgstr "будущая"
+
+msgid "valid from"
+msgstr "действует с"
+
+msgid "A service is work bought per finished unit: bottling at a contractor, marking. It is not a raw material and is not kept in stock."
+msgstr "Услуга — работа, покупаемая на единицу готовой продукции: розлив у подрядчика, маркировка. Это не сырьё, на складе она не хранится."
+
+msgid "Bottling and marking are bought per can: not raw materials, not kept in stock. Each is done for the products ticked here, at the price of who bottled the batch."
+msgstr "Розлив и маркировка покупаются на банку: это не сырьё и не складской остаток. Каждая делается для отмеченных здесь продуктов, по цене того, кто разлил партию."
+
+msgid "Contractors with a price"
+msgstr "Подрядчики с ценой"
+
+msgid "How many per finished unit (can): usually 1."
+msgstr "Сколько на единицу готовой продукции (банку): обычно 1."
+
+msgid "Its code in «БАЛАНС» › «Зона сборки», if it has a row there."
+msgstr "Её код в «БАЛАНС» › «Зона сборки», если там есть строка."
+
+msgid "Its price is the tariff of who bottled the batch (Service tariffs). Batches already made keep what they took."
+msgstr "Цена — тариф того, кто разлил партию («Тарифы на услуги»). Уже выпущенные партии сохраняют своё."
+
+msgid "New service"
+msgstr "Новая услуга"
+
+msgid "No services yet."
+msgstr "Услуг пока нет."
+
+msgid "No tariff for this contractor: the service takes its month's acts."
+msgstr "У этого подрядчика нет тарифа: услуга берётся по актам месяца."
+
+msgid "Price without VAT, UZS"
+msgstr "Цена без НДС, UZS"
+
+msgid "Service saved. Its products take it from the next production."
+msgstr "Услуга сохранена. Её продукты берут её со следующего выпуска."
+
+msgid "Services handbook"
+msgstr "Справочник услуг"
+
+msgid "The products it is done for: it goes into their recipe."
+msgstr "Продукты, для которых она делается: попадает в их рецептуру."
+
+msgid "This product has no services yet: add it to bottling and marking in the services handbook."
+msgstr "У продукта пока нет услуг: добавьте его в розлив и маркировку в справочнике услуг."
+
+msgid "Tick the products it is done for: it goes into their recipe, and every batch of them takes it at this norm. A product should have one bottling service, the one of its can."
+msgstr "Отметьте продукты, для которых она делается: она попадёт в их рецептуру, и каждая их партия возьмёт её по этой норме. У продукта должна быть одна услуга розлива — по его банке."
+
+msgid "bottling and marking: from the product's services, at the price of who bottled it, without VAT"
+msgstr "розлив и маркировка: из услуг продукта, по цене того, кто разлил, без НДС"
+
+msgid "no products yet"
+msgstr "продуктов пока нет"
+
+msgid "none"
+msgstr "нет"
+
+msgid "1. Download from this copy"
+msgstr "1. Скачать из этой копии"
+
+msgid "2. Load into this copy"
+msgstr "2. Загрузить в эту копию"
+
+msgid "A month's documents and figures — cash and bank, receipts, shipments, «Дт-Кт» entries, stock openings — are not in it: upload their Excel files on their pages after the setup."
+msgstr "Документы и цифры месяца — касса и банк, поступления, отгрузки, записи «Дт-Кт», начальные остатки — в него не входят: после настроек загрузите их Excel-файлы на своих страницах."
+
+msgid "Choose the setup file."
+msgstr "Выберите файл настроек."
+
+msgid "Download the setup"
+msgstr "Скачать настройки"
+
+msgid "Dry run: nothing was saved"
+msgstr "Проверка: ничего не сохранено"
+
+msgid "Dry run: show what would change, save nothing"
+msgstr "Проверка: показать, что изменится, ничего не сохранять"
+
+msgid "Each record is found by what names it — a report line by its section and name, a company by its INN, SmartUp id or exact name, a material by its name — and created or updated. Nothing is deleted: the data people entered here stays. Loading again changes nothing."
+msgstr "Каждая запись находится по тому, что её называет — строка отчёта по разделу и названию, компания по ИНН, SmartUp id или точному названию, материал по названию — и создаётся или обновляется. Ничего не удаляется: данные, введённые здесь, остаются. Повторная загрузка ничего не меняет."
+
+msgid "Part"
+msgstr "Раздел"
+
+msgid "Report lines and categories, company codes and links, counterparties, cash desks, materials and their codes, services in recipes, landed-cost rules, «Дт-Кт» rows, service tariffs and compensations."
+msgstr "Строки отчёта и категории, коды и связи компаний, контрагенты, кассы, материалы и их коды, услуги в рецептурах, правила себестоимости импорта, строки «Дт-Кт», тарифы на услуги и компенсации."
+
+msgid "Setup loaded"
+msgstr "Настройки загружены"
+
+msgid "Setup transfer"
+msgstr "Перенос настроек"
+
+msgid "Skipped"
+msgstr "Пропущено"
+
+msgid "The file is too large."
+msgstr "Файл слишком большой."
+
+msgid "untick «Dry run» and load again to save"
+msgstr "снимите «Проверка» и загрузите снова, чтобы сохранить"
+
+msgid "Report lines («Оборот»)"
+msgstr "Строки отчёта («Оборот»)"
+
+msgid "Companies (codes, ours)"
+msgstr "Компании (коды, наши)"
+
+msgid "Company aliases"
+msgstr "Другие названия компаний"
+
+msgid "Services in recipes"
+msgstr "Услуги в рецептурах"
+
+msgid "Landed-cost rules"
+msgstr "Правила себестоимости импорта"
+
+msgid "«Дт-Кт» rows"
+msgstr "Строки «Дт-Кт»"
+
+msgid "Distributors' compensations"
+msgstr "Компенсации дистрибьюторам"
+
+msgctxt "report"
+msgid "Sales by organisation"
+msgstr "Продажи по организациям"
+
+msgid "A product it sold without a price here is counted at SmartUp's amount and shown in «Продажа» as a check. A new price is a new row from its date."
+msgstr "Продукт, проданный без цены здесь, считается по сумме SmartUp и показывается в «Продаже» как проверка. Новая цена — новая строка со своей даты."
+
+msgid "Average price per unit, USD with VAT"
+msgstr "Средняя цена за единицу, USD с НДС"
+
+msgid "%(org)s is billed at transfer prices, but %(units)s units have none: counted at SmartUp's amount."
+msgstr "%(org)s выставляется по трансфертным ценам, но у %(units)s шт. цены нет: посчитано по сумме SmartUp."
+
+msgid "%(product)s: %(units)s units without a cost this month (no price in the stock report)."
+msgstr "%(product)s: %(units)s шт. без себестоимости в этом месяце (нет цены в отчёте по складу)."
+
+msgid "%(units)s returned"
+msgstr "%(units)s возвращено"
+
+msgid "Sold here %(sold)s units, the stock report issued %(issued)s (difference %(difference)s): a day or a customer of SmartUp's report is missing, or the stock was loaded from «Зона сборки» with other figures."
+msgstr "Здесь продано %(sold)s шт., в отчёте по складу расход %(issued)s (разница %(difference)s): в отчёте SmartUp не хватает дня или клиента, либо склад загружен из «Зоны сборки» с другими цифрами."
+
+msgid "USD at %(rate)s UZS (the month's last rate)"
+msgstr "USD по %(rate)s UZS (последний курс месяца)"
+
+msgid "Billed at transfer prices, not at SmartUp's amounts"
+msgstr "По трансфертным ценам, не по суммам SmartUp"
+
+msgid "By channel"
+msgstr "По каналам"
+
+msgid "By organisation"
+msgstr "По организациям"
+
+msgid "Checks"
+msgstr "Проверки"
+
+msgid "Compensations, USD"
+msgstr "Компенсации, USD"
+
+msgid "Cost of goods sold"
+msgstr "Себестоимость продаж"
+
+msgid "Cost, USD"
+msgstr "Себестоимость, USD"
+
+msgid "Delete this price? Sales of its dates take the previous one."
+msgstr "Удалить эту цену? Продажи её дат возьмут предыдущую."
+
+msgid "Gross margin"
+msgstr "Валовая маржа"
+
+msgid "Margin, USD"
+msgstr "Маржа, USD"
+
+msgid "No exchange rate for the month"
+msgstr "Нет курса за месяц"
+
+msgid "No shipments this month: upload SmartUp's «Конструктор отчётов по продажам» for it."
+msgstr "В этом месяце нет отгрузок: загрузите за него «Конструктор отчётов по продажам» из SmartUp."
+
+msgid "No transfer prices yet."
+msgstr "Трансфертных цен пока нет."
+
+msgid "Organisation"
+msgstr "Организация"
+
+msgid "Plan, units"
+msgstr "План, шт."
+
+msgid "Price saved."
+msgstr "Цена сохранена."
+
+msgid "Price with VAT, USD"
+msgstr "Цена с НДС, USD"
+
+msgid "Price with VAT, UZS"
+msgstr "Цена с НДС, UZS"
+
+msgid "Profit"
+msgstr "Прибыль"
+
+msgid "Profit from sales"
+msgstr "Прибыль от продаж"
+
+msgid "Profit, USD"
+msgstr "Прибыль, USD"
+
+msgid "Revenue with VAT"
+msgstr "Выручка с НДС"
+
+msgid "Revenue with VAT, USD"
+msgstr "Выручка с НДС, USD"
+
+msgid "Revenue without VAT"
+msgstr "Выручка без НДС"
+
+msgid "Revenue without VAT, USD"
+msgstr "Выручка без НДС, USD"
+
+msgid "SmartUp records what a group distributor sells on at — OU7's shops — not what the factory bills it. For such an organisation the factory's revenue is the units at these prices."
+msgstr "SmartUp записывает, по чему дистрибьютор группы продаёт дальше — магазинам OU7, — а не то, что ему выставляет завод. Для такой организации выручка завода — количество по этим ценам."
+
+msgid "The distributor billed at this price; the companies with its code count as it."
+msgstr "Дистрибьютор, которому выставляется эта цена; компании с его кодом считаются им."
+
+msgid "They count in «Продажа», margin and the distributor's warehouse debit in «Дт-Кт». All the firms with its company code count as it."
+msgstr "Они учитываются в «Продаже», марже и дебете склада дистрибьютора в «Дт-Кт». Все фирмы с его кодом считаются им."
+
+msgid "This organisation already has a price for the product from this date."
+msgstr "У этой организации уже есть цена на продукт с этой даты."
+
+msgid "Transfer prices"
+msgstr "Трансфертные цены"
+
+msgid "Transfer prices of group distributors"
+msgstr "Трансфертные цены дистрибьюторов группы"
+
+msgid "USD. Revenue is SmartUp's amount with VAT (a distributor billed at transfer prices — OU7 — at quantity × its price), VAT taken out at 12 %%, returns counted against the month. Cost is the units at the product's average price of the month in «Остатки в USD». Compensations are the distributor's for the month, without VAT. Click an organisation to see its products."
+msgstr "USD. Выручка — сумма SmartUp с НДС (дистрибьютор по трансфертным ценам — OU7 — по количеству × его цена), НДС выделен по 12 %%, возвраты уменьшают месяц. Себестоимость — количество по средней цене продукта за месяц в «Остатки в USD». Компенсации — дистрибьютора за месяц, без НДС. Нажмите на организацию, чтобы увидеть её продукты."
+
+msgid "UZS with VAT, as billed."
+msgstr "UZS с НДС, как в счёте."
+
+msgid "Units sold"
+msgstr "Продано, шт."
+
+msgid "Upload the SmartUp sales report"
+msgstr "Загрузить отчёт о продажах SmartUp"
+
+msgid "VAT, USD"
+msgstr "НДС, USD"
+
+msgid "at the month's average"
+msgstr "по средней за месяц"
+
+msgid "margin less compensations"
+msgstr "маржа минус компенсации"
+
+msgid "no transfer price: SmartUp's amount"
+msgstr "нет трансфертной цены: сумма SmartUp"
+
+msgid "organisation"
+msgstr "организация"
+
+msgid "transfer price"
+msgstr "трансфертная цена"
+
+msgid "transfer prices"
+msgstr "трансфертные цены"
+
+msgid "with VAT"
+msgstr "с НДС"
+
+msgid "Cancel %(counter)s document when loading"
+msgid_plural "Cancel %(counter)s documents when loading"
+msgstr[0] "Отменить %(counter)s документ при загрузке"
+msgstr[1] "Отменить %(counter)s документа при загрузке"
+msgstr[2] "Отменить %(counter)s документов при загрузке"
+
+msgid "%(count)s documents SmartUp no longer has were cancelled."
+msgstr "Отменено документов, которых больше нет в SmartUp: %(count)s."
+
+msgid "The report covers %(first)s–%(last)s, and these documents loaded before for those days are not in it: deleted or moved to another day in SmartUp. Cancelled, they stop counting in stock and sales (kept, struck through, restorable). If the report was downloaded with a filter — one project, one client — untick this."
+msgstr "Отчёт охватывает %(first)s–%(last)s, а этих документов, загруженных ранее за эти дни, в нём нет: удалены или перенесены на другой день в SmartUp. Отменённые, они перестают учитываться в складе и продажах (остаются, зачёркнутые, восстанавливаемые). Если отчёт выгружен с фильтром — один проект, один клиент, — снимите отметку."
+
+msgid "No longer in SmartUp"
+msgstr "Больше нет в SmartUp"
+
+msgid "Not in SmartUp's report of %(first)s–%(last)s any more"
+msgstr "Больше нет в отчёте SmartUp за %(first)s–%(last)s"
+
+msgid "An export line billed in dollars: its price in USD × quantity. Empty: the UZS amount counts."
+msgstr "Экспортная строка в долларах: её цена в USD × количество. Пусто: считается сумма в UZS."
+
+msgid "Export bears no VAT and counts in the dollars it was billed in (price list price × quantity)."
+msgstr "Экспорт без НДС и считается в долларах, в которых выставлен (цена прайс-листа × количество)."
+
+msgid "No VAT; billed in dollars"
+msgstr "Без НДС; выставлен в долларах"
+
+msgid "No VAT; billed in the price list's currency"
+msgstr "Без НДС; выставлен в валюте прайс-листа"
+
+msgid "Price list"
+msgstr "Тип цены"
+
+msgid "SmartUp's «Тип цены», e.g. «экспорт USA»."
+msgstr "«Тип цены» SmartUp, например «экспорт USA»."
+
+msgid "Sold abroad: no VAT (0 %), and billed in the price list's currency (USD)."
+msgstr "Продано за рубеж: без НДС (0 %), выставлено в валюте прайс-листа (USD)."
+
+msgid "amount, USD"
+msgstr "сумма, USD"
+
+msgid "price list"
+msgstr "тип цены"
+
+msgid "Sold, less returns: by organisation and product"
+msgstr "Продано за вычетом возвратов: по организациям и продуктам"
+
+msgid "Bought from a supplier and sold on (Saber Water): no recipe, not produced; it comes in by its purchases (Production › Bought goods), at their price."
+msgstr "Покупается у поставщика и перепродаётся (Saber Water): без рецептуры, не производится; приходит по закупкам (Производство › Покупные товары) по их цене."
+
+msgid "Bought goods"
+msgstr "Покупные товары"
+
+msgid "Cancel this purchase? Its goods leave stock; it stays in the list."
+msgstr "Отменить эту закупку? Товар уйдёт со склада; запись останется в списке."
+
+msgid "Edit the purchase"
+msgstr "Изменить закупку"
+
+msgid "Goods bought from a supplier and sold on have no recipe: they come into stock by their purchases, at the price without VAT, in USD at the day's rate. That is their cost in «Остатки в USD» and «Продажа»."
+msgstr "У товаров, купленных у поставщика для перепродажи, нет рецептуры: они приходят на склад по закупкам, по цене без НДС, в USD по курсу дня. Это их себестоимость в «Остатки в USD» и «Продаже»."
+
+msgid "Goods bought: %(product)s, %(quantity)s"
+msgstr "Покупка товара: %(product)s, %(quantity)s"
+
+msgid "In «Дт-Кт» the supplier is credited the amount without VAT as warehouse and the VAT as VAT offset."
+msgstr "В «Дт-Кт» поставщику в кредит идёт сумма без НДС как склад и НДС как зачёт НДС."
+
+msgid "New purchase"
+msgstr "Новая закупка"
+
+msgid "No product is marked «bought for resale» yet: tick it on the product's page."
+msgstr "Пока ни один продукт не отмечен «покупной для перепродажи»: отметьте это на странице продукта."
+
+msgid "No purchases yet."
+msgstr "Закупок пока нет."
+
+msgid "Purchase cancelled."
+msgstr "Закупка отменена."
+
+msgid "Purchase restored."
+msgstr "Закупка восстановлена."
+
+msgid "Purchase saved: the goods are in stock."
+msgstr "Закупка сохранена: товар на складе."
+
+msgid "UZS with VAT, as invoiced."
+msgstr "UZS с НДС, как в счёте."
+
+msgid "UZS, as invoiced."
+msgstr "UZS, как в счёте."
+
+msgid "bought for resale"
+msgstr "покупной для перепродажи"
+
+msgid "document number"
+msgstr "номер документа"
+
+msgid "in stock now"
+msgstr "на складе сейчас"
+
+msgid "purchase of goods"
+msgstr "закупка товара"
+
+msgid "purchases of goods"
+msgstr "закупки товаров"
+
+msgid "In the workbook («БАЛАНС»), debit less credit"
+msgstr "В книге («БАЛАНС»), дебет минус кредит"
+
+msgid "Loaded from «БАЛАНС». A warehouse figure loaded so gives way to the system's own shipments and receipts when the row has any that month; it stays beside them as a check."
+msgstr "Загружено из «БАЛАНС». Такая сумма склада уступает отгрузкам и поступлениям самой системы, если они есть у строки в этом месяце; она остаётся рядом как проверка."
+
+msgid "The documents above count; the difference is what the workbook has besides or lacks — check it."
+msgstr "Учитываются документы выше; разница — то, что в книге есть сверх или чего в ней нет, — проверьте."
+
+msgid "difference"
+msgstr "разница"
+
+msgid "from the workbook"
+msgstr "из книги"
+
+msgid "the same as the documents"
+msgstr "совпадает с документами"
+
+msgid "A product without a price here keeps SmartUp's amount. A new price is a new row from its date."
+msgstr "Продукт без цены здесь остаётся по сумме SmartUp. Новая цена — новая строка со своей даты."
+
+msgid "Revenue is what SmartUp shows the customer was invoiced. A transfer price is for a product an organisation is billed at a set price that SmartUp doesn't show: its sales then count at it."
+msgstr "Выручка — то, что по данным SmartUp выставлено клиенту. Трансфертная цена — для продукта, который организации выставляется по фиксированной цене, не видной в SmartUp: тогда его продажи считаются по ней."
+
+msgid "USD. Revenue is SmartUp's amount with VAT (a product with a transfer price: quantity × it), VAT taken out at 12 %%, returns counted against the month. Cost is the units at the product's average price of the month in «Остатки в USD». Compensations are the distributor's for the month, without VAT. Click an organisation to see its products."
+msgstr "USD. Выручка — сумма SmartUp с НДС (продукт с трансфертной ценой — количество × она), НДС выделен по 12 %%, возвраты уменьшают месяц. Себестоимость — количество по средней цене продукта за месяц в «Остатки в USD». Компенсации — дистрибьютора за месяц, без НДС. Нажмите на организацию, чтобы увидеть её продукты."
+
+msgid "%(month)s is closed: its balance sheet keeps these figures."
+msgstr "%(month)s закрыт: баланс сохраняет эти цифры."
+
+msgid "%(month)s is open again."
+msgstr "%(month)s снова открыт."
+
+msgid "ASSETS"
+msgstr "АКТИВЫ"
+
+msgid "At the end"
+msgstr "На конец"
+
+msgid "At the start"
+msgstr "На начало"
+
+msgid "Closed %(when)s · %(who)s"
+msgstr "Закрыт %(when)s · %(who)s"
+
+msgid "On %(day)s: the month is not over"
+msgstr "На %(day)s: месяц не закончен"
+
+msgid "The workbook «БАЛАНС» of %(month)s, to compare"
+msgstr "Книга «БАЛАНС» за %(month)s для сравнения"
+
+msgid "UZS at %(rate)s"
+msgstr "UZS по %(rate)s"
+
+msgid "Close the month"
+msgstr "Закрыть месяц"
+
+msgid "Close the month? Its balance sheet keeps these figures; the next month opens with them."
+msgstr "Закрыть месяц? Баланс сохранит эти цифры; следующий месяц откроется с них."
+
+msgid "Current liabilities"
+msgstr "Текущие обязательства"
+
+msgid "Differences from the workbook"
+msgstr "Расхождения с книгой"
+
+msgid "LIABILITIES AND EQUITY"
+msgstr "ПАССИВЫ"
+
+msgid "Line %(code)s: not a number."
+msgstr "Строка %(code)s: не число."
+
+msgid "Load its «Баланс»"
+msgstr "Загрузить её «Баланс»"
+
+msgid "Loaded: the «Workbook» column shows its figures; loading again replaces them."
+msgstr "Загружено: столбец «Книга» показывает её цифры; повторная загрузка заменяет их."
+
+msgid "On a day"
+msgstr "На дату"
+
+msgid "Open: figures follow the documents"
+msgstr "Открыт: цифры следуют за документами"
+
+msgid "Reopen the month"
+msgstr "Открыть месяц снова"
+
+msgid "Reopen the month? Its figures follow the documents again."
+msgstr "Открыть месяц снова? Его цифры снова будут следовать за документами."
+
+msgid "Take the opening from the workbook"
+msgstr "Взять начальные остатки из книги"
+
+msgid "The month is closed: reopen it to change its figures."
+msgstr "Месяц закрыт: откройте его, чтобы изменить цифры."
+
+msgid "The opening is the workbook's: %(month)s is closed with its figures."
+msgstr "Начальные остатки — из книги: %(month)s закрыт с её цифрами."
+
+msgid "The previous month isn't closed in the system: the opening column is worked out from what it has. Take the opening from the workbook's «Баланс» instead (its «На начало» column)."
+msgstr "Предыдущий месяц в системе не закрыт: начальный столбец рассчитан по её данным. Возьмите начальные остатки из «Баланса» книги (её столбец «На начало»)."
+
+msgid "The workbook's balance sheet for the month is loaded: %(count)s lines."
+msgstr "Баланс книги за месяц загружен: строк — %(count)s."
+
+msgid "Total assets"
+msgstr "Всего активов"
+
+msgid "Type the figures"
+msgstr "Ввести цифры"
+
+msgid "USD. A balance typed for a month stands for the next months until typed again; additions and depreciation are the month's own. Empty: not typed."
+msgstr "USD. Остаток, введённый за месяц, действует и в следующих месяцах, пока не введут новый; поступление и амортизация — только этого месяца. Пусто: не введено."
+
+msgid "USD. Stock: «Остатки в USD» (on a day: the units that day at the month's average). Receivables and payables: each «Дт-Кт» row's balance — debit an asset, credit a liability; on a day, the month's opening plus what the system moved to the day. Cash: the cash desk and the bank at the day's end, UZS at the day's rate. Line 650 balances the sheet. Hover a line to see where it comes from."
+msgstr "USD. Запасы: «Остатки в USD» (на дату — количество на этот день по средней цене месяца). Дебиторы и кредиторы: сальдо каждой строки «Дт-Кт» — дебетовое в актив, кредитовое в пассив; на дату — начальное сальдо месяца плюс движения системы до этого дня. Деньги: касса и банк на конец дня, UZS по курсу дня. Строка 650 балансирует баланс. Наведите на строку, чтобы увидеть её источник."
+
+msgid "Workbook"
+msgstr "Книга"
+
+msgid "at the end"
+msgstr "на конец"
+
+msgid "at the start"
+msgstr "на начало"
+
+msgid "balance sheet figure"
+msgstr "цифра баланса"
+
+msgid "balance sheet figures"
+msgstr "цифры баланса"
+
+msgid "closed balance sheet"
+msgstr "закрытый баланс"
+
+msgid "closed balance sheets"
+msgstr "закрытые балансы"
+
+msgid "figures"
+msgstr "цифры"
+
+msgid "goods"
+msgstr "продукция"
+
+msgid "in the month"
+msgstr "за месяц"
+
+msgid "it balances the sheet: it carries the differences above"
+msgstr "балансирующая статья: в ней отражаются расхождения выше"
+
+msgid "line"
+msgstr "строка"
+
+msgid "of which to the founders"
+msgstr "в т. ч. учредителям"
+
+msgid "system"
+msgstr "система"
+
+msgid "typed"
+msgstr "введено"
+
+msgid "workbook"
+msgstr "книга"
+
+msgid "workbook balance line"
+msgstr "строка баланса книги"
+
+msgid "workbook balance lines"
+msgstr "строки баланса книги"
+
+msgid "Balance sheet figures"
+msgstr "Цифры баланса"
+
+msgid "Gross profit"
+msgstr "Валовая прибыль"
+
+msgid "Its bank payments include 12 % VAT, offset: the P&L counts them without it (as «Расходы» does)."
+msgstr "Её банковские платежи включают 12 % НДС, идущий в зачёт: ОФР считает их без него (как «Расходы»)."
+
+msgid "Its month's «Услуги» and «Прочие» credit is this expense or tax in the P&L (salaries, SmartUp, rent, excise…). Empty: a group firm's goes to promotions; other rows aren't an expense."
+msgstr "Кредит «Услуги» и «Прочие» за месяц — этот расход или налог в ОФР (зарплата, SmartUp, аренда, акциз…). Пусто: у фирмы группы — в акции; у прочих строк — не расход."
+
+msgid "Load its «ОФР» and «Баланс»"
+msgstr "Загрузить её «ОФР» и «Баланс»"
+
+msgid "Net profit"
+msgstr "Чистая прибыль"
+
+msgid "Operating profit"
+msgstr "Прибыль от основной деятельности"
+
+msgid "Owed to the founders"
+msgstr "Задолженность учредителям"
+
+msgid "Revenue"
+msgstr "Выручка"
+
+msgid "System"
+msgstr "Система"
+
+msgid "The balance sheet's 650 balances it; the P&L's comes from the month's result. They differ by what the P&L doesn't see: stock valued otherwise than the workbook, stock counts and other receipts / issues not charged to the P&L."
+msgstr "650 баланса — балансирующая статья; по ОФР — из результата месяца. Разница — то, чего ОФР не видит: запасы, оценённые иначе, чем в книге, инвентаризации и прочие приходы / расходы, не отнесённые на ОФР."
+
+msgid "The workbook's «ОФР» and «Баланс» for the month are loaded."
+msgstr "«ОФР» и «Баланс» книги за месяц загружены."
+
+msgid "USD. Revenue: «Продажа» with VAT, its VAT a tax (160). Cost of sales: the units at the month's average price, plus production expenses. Expenses: «Отчёт по затратам» paid by cash and bank (a line paid with VAT: the bank part without its 12 %%), plus what is charged without money — typed on «Начисления», else the «Дт-Кт» rows charged to the line (salaries, SmartUp, rent, excise, the distributors' services); depreciation from the balance sheet; exchange differences from «Дт-Кт». Click a line to open it."
+msgstr "USD. Выручка: «Продажа» с НДС, её НДС — налог (160). Себестоимость: количество по средней цене месяца плюс производственные расходы. Расходы: «Отчёт по затратам», оплаченный кассой и банком (строка с НДС — банковская часть без 12 %%), плюс начисленное без денег — введённое на «Начисления», иначе строки «Дт-Кт», отнесённые на строку (зарплата, SmartUp, аренда, акциз, услуги дистрибьюторов); амортизация — из баланса; курсовые разницы — из «Дт-Кт». Нажмите на строку, чтобы раскрыть."
+
+msgid "balance sheet, line 110"
+msgstr "баланс, строка 110"
+
+msgid "balancing"
+msgstr "балансирующая"
+
+msgid "by the P&L"
+msgstr "по ОФР"
+
+msgid "by the balance sheet"
+msgstr "по балансу"
+
+msgid "charged"
+msgstr "начислено"
+
+msgid "charged to (P&L)"
+msgstr "относится на (ОФР)"
+
+msgid "form"
+msgstr "форма"
+
+msgid "paid"
+msgstr "оплачено"
+
+msgid "paid with VAT"
+msgstr "оплата с НДС"
+
+msgid "typed on «Начисления»"
+msgstr "введено на «Начисления»"
+
+msgid "system − workbook"
+msgstr "система − книга"
+
+msgid "to the previous month"
+msgstr "к прошлому месяцу"
+
+msgid "workbook (no full month in the system)"
+msgstr "книга (в системе нет полного месяца)"
+
+msgid "Its «Дт-Кт» row: what it owes"
+msgstr "Её строка «Дт-Кт»: сколько она должна"
+
+msgid "A distributor's «Прочие» are often not a charge (goods, offsets): then «Услуги» only."
+msgstr "«Прочие» дистрибьютора часто не расход (товар, взаимозачёт): тогда только «Услуги»."
+
+msgid "Credits of «Дт-Кт» not in the P&L"
+msgstr "Кредиты «Дт-Кт», не попавшие в ОФР"
+
+msgid "Its month's credit is this expense in the P&L"
+msgstr "Кредит за месяц — этот расход в ОФР"
+
+msgid "Its month's credit is this expense or tax in the P&L: salaries, SmartUp, rent, excise, a distributor's promotions… Empty: not an expense (its credits are listed on the P&L to check)."
+msgstr "Кредит за месяц — этот расход или налог в ОФР: зарплата, SmartUp, аренда, акциз, акции дистрибьютора… Пусто: не расход (кредиты показываются в ОФР для проверки)."
+
+msgid "P&L"
+msgstr "ОФР"
+
+msgid "These rows' «Услуги» / «Прочие» credit of the month goes to no P&L line. If it is an expense, open the row, choose «Относится на (ОФР)» and save; if not (goods, a fixed asset, a loan), leave it."
+msgstr "Кредит «Услуги» / «Прочие» этих строк за месяц не относится ни на одну статью ОФР. Если это расход — откройте строку, выберите «Относится на (ОФР)» и сохраните; если нет (товар, основное средство, заём) — оставьте."
+
+msgid "which credit is the charge"
+msgstr "какой кредит — расход"
+
+msgid "«Услуги» and «Прочие»"
+msgstr "«Услуги» и «Прочие»"
+
+msgid "«Услуги» only"
+msgstr "только «Услуги»"
+
+msgid "The register starts %(difference)s off the previous month's line 120"
+msgstr "Реестр начинается с отличием %(difference)s от строки 120 прошлого месяца"
+
+msgid "Depreciation"
+msgstr "Амортизация"
+
+msgid "Fixed assets of the month («ОС»)"
+msgstr "Основные средства месяца («ОС»)"
+
+msgid "Loaded with the workbook «БАЛАНС» (its «ОС» sheet); loading it again replaces the month's register."
+msgstr "Загружается вместе с книгой «БАЛАНС» (её лист «ОС»); повторная загрузка заменяет реестр месяца."
+
+msgid "Not an expense: a settlement (goods bought, a fixed asset, a loan)"
+msgstr "Не расход: взаиморасчёт (покупка товара, основное средство, заём)"
+
+msgid "Went out"
+msgstr "Выбыло"
+
+msgid "at the start, USD"
+msgstr "на начало, USD"
+
+msgid "at the start, quantity"
+msgstr "на начало, количество"
+
+msgid "came in, USD"
+msgstr "поступило, USD"
+
+msgid "came in, quantity"
+msgstr "поступило, количество"
+
+msgid "depreciation, USD"
+msgstr "амортизация, USD"
+
+msgid "fixed asset of the month"
+msgstr "основное средство месяца"
+
+msgid "fixed assets of the month"
+msgstr "основные средства месяца"
+
+msgid "the «ОС» register"
+msgstr "реестр «ОС»"
+
+msgid "went out, USD"
+msgstr "выбыло, USD"
+
+msgid "The register starts at %(start)s, the previous month's balance sheet ended at %(previous)s (line 120): %(difference)s apart. They should agree — check the «ОС» sheet or the previous month."
+msgstr "Реестр начинается с %(start)s, баланс прошлого месяца закончился на %(previous)s (строка 120): разница %(difference)s. Они должны совпадать — проверьте лист «ОС» или прошлый месяц."
+
+msgid "The workbook «БАЛАНС» of %(month)s (its «ОС» sheet)"
+msgstr "Книга «БАЛАНС» за %(month)s (её лист «ОС»)"
+
+msgid "Fixed assets"
+msgstr "Основные средства"
+
+msgid "Load «ОС»"
+msgstr "Загрузить «ОС»"
+
+msgid "No register for this month: load the workbook «БАЛАНС» (its «ОС» sheet) below."
+msgstr "За этот месяц реестра нет: загрузите книгу «БАЛАНС» (её лист «ОС») ниже."
+
+msgid "The fixed assets of the month"
+msgstr "Основные средства месяца"
+
+msgid "The workbook has no «ОС» sheet, or it lists no assets."
+msgstr "В книге нет листа «ОС» или в нём нет основных средств."
+
+msgid "The «ОС» register is loaded: %(count)s assets."
+msgstr "Реестр «ОС» загружен: основных средств — %(count)s."
+
+msgid "USD, from the workbook's «ОС» sheet. The balance sheet's lines 100 (start), 105 (came in), 106 (went out), 110 (depreciation) and 120 (end) are these totals; the P&L's depreciation too."
+msgstr "USD, из листа «ОС» книги. Строки баланса 100 (начало), 105 (поступило), 106 (выбыло), 110 (амортизация) и 120 (конец) — эти итоги; амортизация в ОФР — тоже."
+
+msgid "went out"
+msgstr "выбыло"
+
+msgid "As the «ОС» sheet: the sum is quantity × price; a disposal goes out at the average price (H + K) ÷ (F + I); at the end, quantity F + I − L and sum H + K − N − O, its price the sum ÷ quantity. One formula for every row (the sheet divides the depreciation by 2 in some rows, whatever the quantity, which is why its own total at the end is off H + K − O). Hover a column title for its formula."
+msgstr "Как в листе «ОС»: сумма — количество × цена; выбытие — по средней цене (H + K) ÷ (F + I); на конец — количество F + I − L и сумма H + K − N − O, цена — сумма ÷ количество. Одна формула для всех строк (лист в некоторых строках делит амортизацию на 2 при любом количестве — поэтому его итог на конец отличается от H + K − O). Наведите на заголовок столбца, чтобы увидеть формулу."
+
+msgid "at the start, price"
+msgstr "на начало, цена"
+
+msgid "came in, price"
+msgstr "поступило, цена"
+
+msgid "sum"
+msgstr "сумма"
+
+msgid "went out, quantity"
+msgstr "выбыло, количество"
+
+msgid "Paid and received"
+msgstr "Оплачено и получено"
+
+msgid "Paid from («Дт-Кт»)"
+msgstr "Оплачено с («Дт-Кт»)"
+
+msgid "Paid this month (debit)"
+msgstr "Оплачено за месяц (дебет)"
+
+msgid "Received (credit)"
+msgstr "Получено (кредит)"
+
+msgid "Saved: the «Дт-Кт» rows are credited with the assets that came in."
+msgstr "Сохранено: строкам «Дт-Кт» в кредит поставлены поступившие основные средства."
+
+msgid "The «Дт-Кт» row it was paid to: what came in this month is credited to it as received."
+msgstr "Строка «Дт-Кт», которой оно оплачено: поступившее за месяц ставится ей в кредит как полученное."
+
+msgid "fixed assets received («ОС» register)"
+msgstr "поступившие основные средства (реестр «ОС»)"
+
+msgid "paid ahead: the asset hasn't come yet"
+msgstr "оплачено вперёд: основное средство ещё не поступило"
+
+msgid "paid from («Дт-Кт»)"
+msgstr "оплачено с («Дт-Кт»)"
+
+msgid "received, not paid yet"
+msgstr "получено, ещё не оплачено"
+
+msgid "settled"
+msgstr "закрыто"
+
+msgid "%(name)s: the initial cost is not a number."
+msgstr "%(name)s: первоначальная стоимость — не число."
+
+msgid "As the «ОС» sheet has it; the system's own when the asset has a useful life."
+msgstr "Как в листе «ОС»; у основного средства со сроком — своя, расчётная."
+
+msgid "Each asset its own: a car 24, a refrigerator 60… Empty: the sheet's depreciation."
+msgstr "У каждого своя: машина 24, холодильник 60… Пусто: амортизация из листа."
+
+msgid "Months it is used: depreciation is the initial cost ÷ them; empty: the sheet's"
+msgstr "Срок полезного использования в месяцах: амортизация — первоначальная стоимость ÷ срок; пусто — из листа"
+
+msgid "Saved: depreciation worked out, and the «Дт-Кт» rows credited with what came in."
+msgstr "Сохранено: амортизация рассчитана, строкам «Дт-Кт» в кредит поставлено поступившее."
+
+msgid "What it cost when it came in: straight-line depreciation is this ÷ the useful life. Empty: its value at the start of the month plus what came in."
+msgstr "Сколько стоило при поступлении: линейная амортизация — она ÷ срок. Пусто: стоимость на начало месяца плюс поступившее."
+
+msgid "What it cost when it came in; empty: its value at the start of the month plus what came in"
+msgstr "Сколько стоило при поступлении; пусто — стоимость на начало месяца плюс поступившее"
+
+msgid "by its life"
+msgstr "по сроку"
+
+msgid "depreciation in the sheet, USD"
+msgstr "амортизация в листе, USD"
+
+msgid "from the sheet"
+msgstr "из листа"
+
+msgid "initial cost"
+msgstr "перв. стоимость"
+
+msgid "initial cost ÷ life, months; no life: the sheet's column O"
+msgstr "перв. стоимость ÷ срок, мес; без срока — столбец O листа"
+
+msgid "initial cost, USD"
+msgstr "первоначальная стоимость, USD"
+
+msgid "life, months"
+msgstr "срок, мес"
+
+msgid "of the month"
+msgstr "за месяц"
+
+msgid "useful life, months"
+msgstr "срок полезного использования, мес"
+
+msgid "Type each asset's useful life (and initial cost): its depreciation is worked out as you type; save to count it in the balance sheet and the P&L."
+msgstr "Введите срок полезного использования (и первоначальную стоимость): амортизация считается сразу при вводе; сохраните, чтобы она вошла в баланс и ОФР."
+
+msgid "not saved yet"
+msgstr "ещё не сохранено"
+
+msgid "%(month)s is closed: its balance sheet keeps these figures and nothing of the month can be changed."
+msgstr "%(month)s закрыт: баланс сохранил эти цифры, и ничего за месяц изменить нельзя."
+
+msgid "%(month)s is open again (and the months after it)."
+msgstr "%(month)s снова открыт (и месяцы после него)."
+
+msgid "After closing, nothing of %(month)s can be added, changed or deleted: production and stock, receipts and shipments, cash desk and bank operations, exchange rates, «Дт-Кт», the fixed assets and the typed lines. Imports leave the month alone. Only the administrator can reopen it."
+msgstr "После закрытия за %(month)s ничего нельзя добавить, изменить или удалить: производство и склад, приходы и отгрузки, операции кассы и банка, курсы валют, «Дт-Кт», основные средства и введённые строки. Загрузки этот месяц не трогают. Открыть его снова может только администратор."
+
+msgid "worked out automatically every hour · last %(when)s"
+msgstr "формируется автоматически каждый час · последний раз %(when)s"
+
+msgid "Close the month?"
+msgstr "Закрыть месяц?"
+
+msgid "Day by day"
+msgstr "По дням"
+
+msgid "Forbid changes"
+msgstr "Запретить изменения"
+
+msgid "Its figures follow the documents again, and the documents of the month (and of every month after it) can be changed. Close it again once it is corrected."
+msgstr "Цифры снова будут следовать документам, а документы месяца (и всех месяцев после него) можно будет менять. Закройте его снова после исправления."
+
+msgid "Month closed"
+msgstr "Месяц закрыт"
+
+msgid "Note (optional)"
+msgstr "Комментарий (необязательно)"
+
+msgid "Nothing dated in the month can be added, changed or deleted: production, shipments, cash and bank, «Дт-Кт», the fixed assets, typed lines."
+msgstr "Ничего за этот месяц нельзя добавить, изменить или удалить: производство, отгрузки, касса и банк, «Дт-Кт», основные средства, введённые строки."
+
+msgid "Only the administrator can reopen a closed month."
+msgstr "Открыть закрытый месяц может только администратор."
+
+msgid "Reopen the month?"
+msgstr "Открыть месяц снова?"
+
+msgid "The balance sheet doesn't balance."
+msgstr "Баланс не сходится."
+
+msgid "The balance sheet keeps these figures; the next month opens with them."
+msgstr "Баланс сохранит эти цифры; следующий месяц откроется с них."
+
+msgid "The figures are kept, but the month's documents can still be changed: close it again to forbid that."
+msgstr "Цифры сохранены, но документы месяца ещё можно менять: закройте его снова, чтобы запретить."
+
+msgid "The month is closed: its documents stay as they were."
+msgstr "Месяц закрыт: его документы остаются как есть."
+
+msgid "Why is it reopened?"
+msgstr "Почему месяц открывается снова?"
+
+msgid "balance sheet"
+msgstr "баланс"
+
+msgid "built"
+msgstr "сформирован"
+
+msgid "changes forbidden"
+msgstr "изменения запрещены"
+
+msgid "changes still allowed"
+msgstr "изменения ещё разрешены"
+
+msgid "daily report"
+msgstr "ежедневный отчёт"
+
+msgid "daily reports"
+msgstr "ежедневные отчёты"
+
+msgid "day"
+msgstr "день"
+
+msgid "month to the day"
+msgstr "с начала месяца"
+
+msgid "worked out"
+msgstr "сформирован"
+
+msgid "worked out automatically every hour: no day of this month yet"
+msgstr "формируется автоматически каждый час: за этот месяц дней пока нет"
+
+msgid "Comparative report"
+msgstr "Сравнительный отчёт"
+
+msgid "Load «Срав.таб»"
+msgstr "Загрузить «Срав.таб»"
+
+msgid "Second column: production — cost per unit; sales — average price with VAT; cost of sales — per unit; profit and expenses — a share of revenue; turnover — the liabilities' side (equal to the assets'). The workbook's «Расходы» sheet is the system's «Отчёт по затратам», worked out from «Фин оборот»."
+msgstr "Второй столбец: производство — себестоимость за шт.; продажа — средняя цена с НДС; себестоимость реализации — за шт.; прибыль и расходы — доля в выручке; оборот — пассив (равен активу). Лист книги «Расходы» — это «Отчёт по затратам» системы, собранный из «Фин оборота»."
+
+msgid "The workbook «БАЛАНС» with its «Срав.таб»: the months before the system"
+msgstr "Книга «БАЛАНС» с листом «Срав.таб»: месяцы до системы"
+
+msgid "USD. A month the system has in full is worked out from it (click a figure to open its page); the months before come from the workbook's «Срав.таб»."
+msgstr "USD. Месяц, который полностью есть в системе, считается по ней (нажмите на цифру — откроется её страница); месяцы до этого — из листа книги «Срав.таб»."
+
+msgid "comparative report figure"
+msgstr "строка сравнительного отчёта"
+
+msgid "comparative report figures"
+msgstr "строки сравнительного отчёта"
+
+msgid "per unit / %"
+msgstr "за шт. / %"
+
+msgid "second column"
+msgstr "второй столбец"
+
+msgid "to date"
+msgstr "на сегодня"
+
+msgid "value"
+msgstr "значение"
+
+msgid "«Срав.таб» is loaded: %(count)s months."
+msgstr "«Срав.таб» загружен: месяцев — %(count)s."
+
+msgid "The workbook has no «Срав.таб» sheet."
+msgstr "В книге нет листа «Срав.таб»."
+
+msgid "«Срав.таб» is empty."
+msgstr "Лист «Срав.таб» пуст."
+
+msgid "Expenses from profit"
+msgstr "Расходы с прибыли"
+
+msgid "Load the months before the system from the workbook's «Срав.таб»"
+msgstr "Загрузить месяцы до системы из листа книги «Срав.таб»"
+
+msgid "No figures for these months: neither the system nor the loaded «Срав.таб» has them."
+msgstr "За эти месяцы цифр нет: ни в системе, ни в загруженном «Срав.таб»."
+
+msgid "Open every line"
+msgstr "Раскрыть все строки"
+
+msgid "Trend"
+msgstr "Тренд"
+
+msgid "USD. Click a section to open its lines. Under each figure: production — cost per unit; sales — average price with VAT; cost of sales — per unit; profit and expenses — a share of revenue; turnover — the liabilities' side. A month the system has in full is worked out from it (click a figure to open its page); the months before come from the workbook's «Срав.таб»."
+msgstr "USD. Нажмите на раздел — раскроются его строки. Под каждой цифрой: производство — себестоимость за шт.; продажа — средняя цена с НДС; себестоимость реализации — за шт.; прибыль и расходы — доля в выручке; оборот — пассив. Месяц, который полностью есть в системе, считается по ней (нажмите на цифру — откроется её страница); месяцы до этого — из листа книги «Срав.таб»."
+
+msgid "Without figures, left out:"
+msgstr "Без цифр, не показаны:"
+
+msgid "pp"
+msgstr "п.п."
+
+msgid "to the month before"
+msgstr "к прошлому месяцу"
+
+msgid "%(counter)s month"
+msgid_plural "%(counter)s months"
+msgstr[0] "%(counter)s месяц"
+msgstr[1] "%(counter)s месяца"
+msgstr[2] "%(counter)s месяцев"

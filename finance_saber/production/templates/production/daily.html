@@ -48,11 +48,12 @@
                   <th>{% translate "Product" %}</th>
                   <th class="num">{% translate "Stock allows" %}</th>
                   <th class="num" style="width: 160px">{% translate "Produced, units" %}</th>
+                  <th style="width: 220px" title="{% translate "The organisation that bottled it: its service tariff prices the bottling and marking" %}">{% translate "Bottled by" %}</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
-                {% for product, field, possible in rows %}
+                {% for product, field, contractor, possible in rows %}
                   <tr>
                     <td>
                       <label for="{{ field.id_for_label }}" class="fw-semibold mb-0">{{ product.name }}</label>
@@ -70,6 +71,7 @@
                         <span class="badge bg-success-subtle text-success mt-1" title="{% translate "Produced: corrected on its batch page, not here" %}"><iconify-icon icon="solar:lock-keyhole-minimalistic-line-duotone"></iconify-icon> {% translate "Posted" %}</span>
                       {% endif %}
                     </td>
+                    <td>{{ contractor }}{% for error in contractor.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</td>
                     <td class="text-end text-nowrap">
                       {# The day's calculation: this production's own recipe, defect and quantities #}
                       <a href="{% url 'production:calculation' date=date.isoformat product_pk=product.pk %}" class="btn btn-sm bg-primary-subtle text-primary text-nowrap" title="{% translate "Production calculation" %}">

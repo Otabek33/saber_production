@@ -1,0 +1,224 @@
+{% extends "layouts/app.html" %}
+{% load i18n cashbook %}
+{% comment %}
+  The balance sheet, Form №1 (views.balance_sheet_page, balance_sheet.py): at a month's end — or on any day of the
+  month — in USD, each line from where the system keeps it, the workbook's «Баланс» beside it and the difference.
+  Finance types the lines the system has no records of, closes the month (its figures then stay) and reopens it.
+{% endcomment %}
+
+{% block title %}{% translate "Balance sheet" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Finance" as section %}
+  {% translate "Balance sheet" as title %}
+  {% include "partials/_page_header.html" with section=section title=title %}
+{% endblock %}
+
+{% block content %}
+  <div class="card mb-3">
+    <div class="card-body py-3 px-4 d-flex flex-wrap align-items-center gap-2">
+      <a href="?month={{ previous_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Previous month" %}">‹</a>
+      <span class="fs-5 fw-semibold text-capitalize">{{ month|date:"F Y" }}</span>
+      <a href="?month={{ next_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Next month" %}">›</a>
+      <form method="get" class="d-flex align-items-center gap-2 ms-2">
+        <label for="bs-day" class="text-muted fs-2 mb-0">{% translate "On a day" %}</label>
+        <input type="date" id="bs-day" name="date" value="{{ day|date:'Y-m-d' }}" class="form-control form-control-sm" style="width: 160px">
+        <button type="submit" class="btn btn-sm bg-secondary-subtle text-secondary">{% translate "Show" %}</button>
+      </form>
+      {% if sheet.closed %}
+        <span class="badge bg-success-subtle text-success ms-2"><iconify-icon icon="solar:lock-keyhole-minimalistic-line-duotone"></iconify-icon> {% blocktranslate with when=sheet.closed.closed_at|date:"d.m.Y H:i" who=sheet.closed.closed_by|default:"—" %}Closed {{ when }} · {{ who }}{% endblocktranslate %}</span>
+        {% if locked %}<span class="badge bg-secondary-subtle text-secondary" title="{% translate "Nothing dated in the month can be added, changed or deleted: production, shipments, cash and bank, «Дт-Кт», the fixed assets, typed lines." %}">{% translate "changes forbidden" %}</span>{% else %}<span class="badge bg-warning-subtle text-warning" title="{% translate "The figures are kept, but the month's documents can still be changed: close it again to forbid that." %}">{% translate "changes still allowed" %}</span>{% endif %}
+      {% elif not sheet.is_month_end %}
+        <span class="badge bg-info-subtle text-info ms-2">{% blocktranslate with day=day|date:"d.m.Y" %}On {{ day }}: the month is not over{% endblocktranslate %}</span>
+      {% else %}
+        <span class="badge bg-warning-subtle text-warning ms-2">{% translate "Open: figures follow the documents" %}</span>
+      {% endif %}
+      <div class="ms-auto d-flex flex-wrap gap-2">
+        {% if can_edit and sheet.is_month_end %}
+          {% if sheet.closed %}
+            {% if not locked and month_over %}<button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#close-month-modal"><iconify-icon icon="solar:lock-keyhole-minimalistic-line-duotone"></iconify-icon> {% translate "Forbid changes" %}</button>{% endif %}
+            {% if request.user.is_superuser %}<button type="button" class="btn btn-sm bg-warning-subtle text-warning" data-bs-toggle="modal" data-bs-target="#reopen-month-modal">{% translate "Reopen the month" %}</button>{% endif %}
+          {% else %}
+            {% if not editing %}<a href="?month={{ month|date:'Y-m' }}&edit=1" class="btn btn-sm bg-primary-subtle text-primary"><iconify-icon icon="solar:pen-2-line-duotone"></iconify-icon> {% translate "Type the figures" %}</a>{% endif %}
+            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#close-month-modal"{% if not sheet.balanced or not month_over %} disabled title="{% if not month_over %}{% translate "A month can be closed once it is over." %}{% else %}{% translate "The balance sheet doesn't balance." %}{% endif %}"{% endif %}><iconify-icon icon="solar:lock-keyhole-minimalistic-line-duotone"></iconify-icon> {% translate "Close the month" %}</button>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {# The sheet in four figures #}
+  {% with items=sheet.items %}
+    <div class="row g-3 mb-3">
+      <div class="col-6 col-xl-3"><div class="card h-100 mb-0"><div class="card-body p-3">
+        <div class="text-muted fs-2">{% translate "Total assets" %}</div>
+        <div class="fs-6 fw-semibold">$ {{ items.430.end|floatformat:"0g" }}</div>
+        <div class="fs-2 {% if items.430.change < 0 %}text-danger{% else %}text-success{% endif %}">{% if items.430.change >= 0 %}+{% endif %}{{ items.430.change|floatformat:"0g" }} {% translate "in the month" %}</div>
+      </div></div></div>
+      <div class="col-6 col-xl-3"><div class="card h-100 mb-0"><div class="card-body p-3">
+        <div class="text-muted fs-2">{% translate "Current liabilities" %}</div>
+        <div class="fs-6 fw-semibold">$ {{ items.600.end|floatformat:"0g" }}</div>
+        <div class="fs-2 text-muted">{% translate "of which to the founders" %} $ {{ items.650.end|floatformat:"0g" }}</div>
+      </div></div></div>
+      <div class="col-6 col-xl-3"><div class="card h-100 mb-0"><div class="card-body p-3">
+        <div class="text-muted fs-2">{% translate "Stock" %}</div>
+        <div class="fs-6 fw-semibold">$ {{ items.140.end|floatformat:"0g" }}</div>
+        <div class="fs-2 text-muted">{% translate "materials" %} $ {{ items.150.end|floatformat:"0g" }} · {% translate "goods" %} $ {{ items.180.end|floatformat:"0g" }}</div>
+      </div></div></div>
+      <div class="col-6 col-xl-3"><div class="card h-100 mb-0"><div class="card-body p-3">
+        <div class="text-muted fs-2">{% translate "Cash" %}</div>
+        <div class="fs-6 fw-semibold">$ {{ items.330.end|floatformat:"0g" }}</div>
+        <div class="fs-2 text-muted">{% if sheet.rate %}{% blocktranslate with rate=sheet.rate|floatformat:"2g" %}UZS at {{ rate }}{% endblocktranslate %}{% endif %}</div>
+      </div></div></div>
+    </div>
+  {% endwith %}
+
+  {% if owed_by_pnl is not None %}
+    {% with balance_owed=sheet.items|get:"650" %}
+      <div class="card mb-3">
+        <div class="card-body py-2 px-3 fs-3">
+          <b>650</b> {% translate "Owed to the founders" %}: {% translate "balancing" %} <b>{{ balance_owed.end|floatformat:"2g" }}</b> · {% translate "by the P&L" %} <b>{{ owed_by_pnl|floatformat:"2g" }}</b>
+          <a href="{% url 'reporting:profit_and_loss' %}?month={{ month|date:'Y-m' }}" class="ms-2">{% translate "Profit & loss" %} ›</a>
+        </div>
+      </div>
+    {% endwith %}
+  {% endif %}
+
+  {% if needs_opening and can_edit %}
+    <div class="alert alert-info d-flex flex-wrap align-items-center gap-2">
+      <span class="me-auto">{% translate "The previous month isn't closed in the system: the opening column is worked out from what it has. Take the opening from the workbook's «Баланс» instead (its «На начало» column)." %}</span>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="opening"><button type="submit" class="btn btn-sm btn-primary">{% translate "Take the opening from the workbook" %}</button></form>
+    </div>
+  {% endif %}
+
+  {% if differences %}
+    <div class="card mb-3 border-warning">
+      <div class="card-body py-2 px-3">
+        <div class="fw-semibold text-warning mb-1"><iconify-icon icon="solar:danger-triangle-line-duotone"></iconify-icon> {% translate "Differences from the workbook" %}</div>
+        <ul class="mb-0 fs-3">
+          {% for item in differences %}
+            <li><b>{{ item.code }}</b> {{ item.label }}: {% translate "system" %} {{ item.end|floatformat:"2g" }}, {% translate "workbook" %} {{ item.workbook_end|floatformat:"2g" }} — <span class="{% if item.difference > 0 %}text-success{% else %}text-danger{% endif %}">{% if item.difference > 0 %}+{% endif %}{{ item.difference|floatformat:"2g" }}</span>
+              {% if item.code == "150" or item.code == "180" %} · <a href="{% url 'reporting:stock_zone' %}?month={{ month|date:'Y-m' }}">{% translate "Stock in USD" context "report" %} ›</a>{% elif item.code == "250" or item.code == "260" or item.code == "630" or item.code == "640" %} · <a href="{% url 'settlements:dtkt' %}?month={{ month|date:'Y-m' }}">«Дт-Кт» ›</a>{% elif item.code == "650" %} · <span class="text-muted">{% translate "it balances the sheet: it carries the differences above" %}</span>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if editing %}<form method="post" id="bs-inputs">{% csrf_token %}<input type="hidden" name="action" value="inputs">{% endif %}
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0 ledger-table">
+        <thead>
+          <tr>
+            <th style="width: 60px">{% translate "Line" %}</th>
+            <th></th>
+            <th class="num">{% translate "At the start" %}</th>
+            <th class="num">{% if sheet.is_month_end %}{% translate "At the end" %}{% else %}{{ day|date:"d.m.Y" }}{% endif %}</th>
+            <th class="num">{% translate "Change" %}</th>
+            {% if sheet.has_workbook %}<th class="num">{% translate "Workbook" %}</th><th class="num">{% translate "Difference" %}</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="ledger-opening"><td colspan="7" class="fw-bold">{% translate "ASSETS" %}</td></tr>
+          {% for item in sheet.assets %}{% include "reporting/_balance_row.html" %}{% endfor %}
+          <tr class="ledger-opening"><td colspan="7" class="fw-bold">{% translate "LIABILITIES AND EQUITY" %}</td></tr>
+          {% for item in sheet.liabilities %}{% include "reporting/_balance_row.html" %}{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if editing %}
+      <div class="d-flex gap-2 px-4 py-3 border-top">
+        <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+        <a href="?month={{ month|date:'Y-m' }}" class="btn bg-danger-subtle text-danger">{% translate "Cancel" %}</a>
+        <span class="text-muted fs-2 align-self-center">{% translate "USD. A balance typed for a month stands for the next months until typed again; additions and depreciation are the month's own. Empty: not typed." %}</span>
+      </div>
+    {% endif %}
+    <div class="px-3 py-2 border-top text-muted fs-2">
+      {% translate "USD. Stock: «Остатки в USD» (on a day: the units that day at the month's average). Receivables and payables: each «Дт-Кт» row's balance — debit an asset, credit a liability; on a day, the month's opening plus what the system moved to the day. Cash: the cash desk and the bank at the day's end, UZS at the day's rate. Line 650 balances the sheet. Hover a line to see where it comes from." %}
+    </div>
+  </div>
+  {% if editing %}</form>{% endif %}
+
+  {% if can_edit %}
+    <div class="card mt-3">
+      <div class="card-body py-3 px-4">
+        <form method="post" enctype="multipart/form-data" class="row g-2 align-items-end form-compact">
+          {% csrf_token %}<input type="hidden" name="action" value="workbook">
+          <div class="col-md-6">
+            <label class="form-label mb-1" for="bs-file">{% blocktranslate with month=month|date:"F Y" %}The workbook «БАЛАНС» of {{ month }}, to compare{% endblocktranslate %}</label>
+            <input type="file" id="bs-file" name="file" accept=".xlsx" class="form-control" required>
+          </div>
+          <div class="col-md-auto"><button type="submit" class="btn bg-primary-subtle text-primary">{% translate "Load its «Баланс»" %}</button></div>
+          {% if has_workbook %}<div class="col-12 text-muted fs-2">{% translate "Loaded: the «Workbook» column shows its figures; loading again replaces them." %}</div>{% endif %}
+        </form>
+      </div>
+    </div>
+  {% endif %}
+  {% include "reporting/_daily_history.html" %}
+
+  {% if can_edit and sheet.is_month_end %}
+    {% with items=sheet.items %}
+    <div class="modal fade" id="close-month-modal" tabindex="-1" aria-labelledby="close-month-title" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <form method="post" class="modal-content">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="close">
+          <div class="modal-header">
+            <h5 class="modal-title d-flex align-items-center gap-2" id="close-month-title">
+              <iconify-icon icon="solar:lock-keyhole-minimalistic-line-duotone" class="text-primary fs-6"></iconify-icon>
+              {% translate "Close the month?" %} <span class="text-capitalize text-muted fw-normal">{{ month|date:"F Y" }}</span>
+            </h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate "Cancel" %}"></button>
+          </div>
+          <div class="modal-body">
+            <p class="mb-3">{% translate "The balance sheet keeps these figures; the next month opens with them." %}</p>
+            <div class="row g-2 mb-3 text-center">
+              <div class="col-4"><div class="border rounded p-2"><div class="text-muted fs-1">{% translate "Total assets" %}</div><div class="fw-semibold">$ {{ items.430.end|floatformat:"0g" }}</div></div></div>
+              <div class="col-4"><div class="border rounded p-2"><div class="text-muted fs-1">{% translate "Owed to the founders" %} (650)</div><div class="fw-semibold">$ {{ items.650.end|floatformat:"0g" }}</div></div></div>
+              <div class="col-4"><div class="border rounded p-2"><div class="text-muted fs-1">{% translate "Net profit" %}</div><div class="fw-semibold{% if net_profit is not None and net_profit < 0 %} text-danger{% endif %}">{% if net_profit is not None %}$ {{ net_profit|floatformat:"0g" }}{% else %}—{% endif %}</div></div></div>
+            </div>
+            <div class="alert alert-warning py-2 fs-3 mb-3">
+              <iconify-icon icon="solar:danger-triangle-line-duotone"></iconify-icon>
+              {% blocktranslate with month=month|date:"F Y" %}After closing, nothing of {{ month }} can be added, changed or deleted: production and stock, receipts and shipments, cash desk and bank operations, exchange rates, «Дт-Кт», the fixed assets and the typed lines. Imports leave the month alone. Only the administrator can reopen it.{% endblocktranslate %}
+            </div>
+            <label for="close-note" class="form-label fs-3 mb-1">{% translate "Note (optional)" %}</label>
+            <input type="text" id="close-note" name="note" maxlength="255" class="form-control form-control-sm">
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn bg-secondary-subtle text-secondary" data-bs-dismiss="modal">{% translate "Cancel" %}</button>
+            <button type="submit" class="btn btn-primary"><iconify-icon icon="solar:lock-keyhole-minimalistic-line-duotone"></iconify-icon> {% translate "Close the month" %}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    {% endwith %}
+    {% if sheet.closed and request.user.is_superuser %}
+      <div class="modal fade" id="reopen-month-modal" tabindex="-1" aria-labelledby="reopen-month-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+          <form method="post" class="modal-content">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="reopen">
+            <div class="modal-header">
+              <h5 class="modal-title d-flex align-items-center gap-2" id="reopen-month-title">
+                <iconify-icon icon="solar:lock-keyhole-unlocked-line-duotone" class="text-warning fs-6"></iconify-icon>
+                {% translate "Reopen the month?" %} <span class="text-capitalize text-muted fw-normal">{{ month|date:"F Y" }}</span>
+              </h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate "Cancel" %}"></button>
+            </div>
+            <div class="modal-body">
+              <p class="mb-3">{% translate "Its figures follow the documents again, and the documents of the month (and of every month after it) can be changed. Close it again once it is corrected." %}</p>
+              <label for="reopen-note" class="form-label fs-3 mb-1">{% translate "Why is it reopened?" %} <span class="text-danger">*</span></label>
+              <input type="text" id="reopen-note" name="note" maxlength="255" class="form-control form-control-sm" required>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn bg-secondary-subtle text-secondary" data-bs-dismiss="modal">{% translate "Cancel" %}</button>
+              <button type="submit" class="btn btn-warning">{% translate "Reopen the month" %}</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+  {% endif %}
+{% endblock %}

@@ -37,3 +37,33 @@ def health(request: HttpRequest) -> JsonResponse:
     with connection.cursor() as cursor:
         cursor.execute("SELECT 1")
     return JsonResponse({"status": "ok"})
+
+
+def setup_transfer_page(request: HttpRequest) -> HttpResponse:
+    """«Перенос настроек» (the superuser): download this copy's setup, or load one from another copy (local → server).
+    A dry run first shows what would change; nothing is ever deleted."""
+    from django.core.exceptions import PermissionDenied
+
+    from . import setup_transfer
+
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    if request.method == "GET" and request.GET.get("download"):
+        response = HttpResponse(setup_transfer.dumps(setup_transfer.export()), content_type="application/json")
+        response["Content-Disposition"] = 'attachment; filename="setup.json"'
+        return response
+    report = error = None
+    if request.method == "POST":
+        upload = request.FILES.get("file")
+        if upload is None:
+            error = _("Choose the setup file.")
+        elif upload.size > 20 * 1024 * 1024:
+            error = _("The file is too large.")
+        else:
+            try:
+                package = setup_transfer.read(upload.read())
+            except setup_transfer.SetupError as problem:
+                error = str(problem)
+            else:
+                report = setup_transfer.load(package, dry_run="dry_run" in request.POST)
+    return render(request, "core/setup_transfer.html", {"report": report, "error": error})

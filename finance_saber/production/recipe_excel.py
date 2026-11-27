@@ -84,6 +84,9 @@ COLUMNS = {
         gettext_noop("Shelf life"): "shelf_life",
         gettext_noop("Minimum stock"): "min_stock",
         gettext_noop("In use"): "is_active",
+        # How «БАЛАНС» › «Зона сборки» calls it, so its uploads find the material without guessing.
+        gettext_noop("Code in the report"): "report_code",
+        gettext_noop("Name in the report"): "report_name",
         gettext_noop("Stock"): "stock",  # the materials file only; loaded as an opening balance when asked
     },
     RECIPES: {
@@ -198,6 +201,8 @@ def material_sheet(with_stock=True) -> Sheet:
             material.shelf_life,
             material.min_stock,
             _yes_no(material.is_active),
+            material.report_code,
+            material.report_name,
         ]
         if with_stock:
             row.append(stock.get(material.pk, Decimal(0)))
@@ -412,6 +417,8 @@ class RecipeLoader:
             "shelf_life": clean(row.get("shelf_life")) if "shelf_life" in row else material.shelf_life,
             "min_stock": min_stock if min_stock is not None else material.min_stock,
             "is_active": self.flag(row.get("is_active"), material.is_active),
+            "report_code": clean(row["report_code"])[:100] if "report_code" in row else material.report_code,
+            "report_name": clean(row["report_name"])[:255] if "report_name" in row else material.report_name,
         }
         if not values["unit"]:
             raise ValueError(_("the unit is required."))

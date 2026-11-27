@@ -149,6 +149,19 @@
 .form-compact .form-text {
   display: none;
 }
+/* Cash desk balances that filter by their account: a light box on hover, an outline when chosen. */
+.ledger-account-link {
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease;
+}
+.ledger-account-link:hover {
+  background-color: var(--bs-primary-bg-subtle);
+}
+.ledger-account-link.active {
+  border-color: var(--bs-primary);
+  background-color: var(--bs-primary-bg-subtle);
+}
 /* Cash desk toolbar buttons: icon and label side by side. */
 .ledger-toolbar .btn {
   display: inline-flex;
@@ -199,10 +212,12 @@
 
 /* Material receipt: a working width, and line columns sized to their content. */
 .receipt-form {
-  max-width: 1080px;
+  max-width: 1500px;  /* the invoice's columns as in 1C: price, amount, VAT % and VAT, total */
 }
 .receipt-lines .receipt-col-number { width: 44px; }
-.receipt-lines .receipt-col-quantity { width: 170px; }
+.receipt-lines .receipt-col-quantity { width: 130px; }
+.receipt-lines .receipt-col-vat { width: 120px; }
+.receipt-lines input[data-line-role="vat"] { background: var(--bs-tertiary-bg, #f5f5f5); }
 .receipt-lines .receipt-col-unit { width: 70px; }
 .receipt-lines .receipt-col-remove { width: 48px; }
 /* Supplier order: the full width, so its seven line columns fit without scrolling. */
@@ -229,6 +244,8 @@
 .ledger-table { font-size: 0.8125rem; }
 .ledger-table th { white-space: nowrap; vertical-align: middle; }
 .ledger-table td, .ledger-table th { padding: 0.4rem 0.45rem; }
+.pnl-form-table thead th { white-space: normal; }
+.pnl-form-table .pnl-form { min-width: 92px; }
 .ledger-table .num { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ledger-table .ledger-note { min-width: 160px; }
 .ledger-table .ledger-counterparty { min-width: 170px; }
@@ -651,3 +668,158 @@
 /* Production calculation: a long material name mustn't stretch the table past the card (the
    dropdown sizes itself to the longest option); the full name shows in the open list. */
 [data-calc-lines] .select2-container { width: 100% !important; max-width: 360px; }
+
+/* «Оборот»: groups fold to their subtotal; the header and the name column stay in view while scrolling. */
+.tv-help summary { cursor: pointer; width: fit-content; }
+.tv-toolbar { position: relative; z-index: 4; }
+.tv-search { position: relative; flex: 1 1 220px; max-width: 320px; }
+
+.tv-scroll { overflow: auto; max-height: calc(100vh - 220px); min-height: 320px; }
+.turnover-table { border-collapse: separate; border-spacing: 0; }
+.turnover-table thead th {
+  position: sticky; z-index: 3; background: var(--bs-tertiary-bg);
+  border-bottom: 1px solid var(--bs-border-color); font-weight: 600;
+}
+.turnover-table thead tr:first-child th { top: 0; }
+.turnover-table thead tr:nth-child(2) th { top: var(--tv-head, 1.9rem); font-weight: 500; color: var(--bs-secondary-color); }
+.turnover-table th.tv-desk { border-bottom: 2px solid color-mix(in srgb, var(--bs-primary) 35%, transparent); color: var(--bs-emphasis-color); }
+.turnover-table .tv-acc { min-width: 100px; }
+.turnover-table .tv-code { width: 56px; min-width: 56px; }
+.turnover-table .tv-name {
+  position: sticky; left: 0; z-index: 1; min-width: 220px; max-width: 300px;
+  background: var(--bs-card-bg, var(--bs-body-bg)); box-shadow: 1px 0 0 var(--bs-border-color);
+}
+.turnover-table thead .tv-name { z-index: 4; background: var(--bs-tertiary-bg); }
+.turnover-table td.tv-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.turnover-table .tv-total { background: rgba(var(--bs-primary-rgb), 0.05); font-weight: 600; }
+.turnover-table thead .tv-total { background: var(--bs-primary-bg-subtle); }
+.turnover-table .tv-in { color: var(--bs-success) !important; }
+
+/* A group's line: the subtotal, clickable to fold. */
+.turnover-table tr.tv-group > td {
+  background: var(--bs-tertiary-bg); font-weight: 600; color: var(--bs-emphasis-color);
+  border-top: 1px solid var(--bs-border-color); cursor: pointer;
+}
+.turnover-table tr.tv-group > td.tv-total { background: color-mix(in srgb, var(--bs-primary) 10%, var(--bs-tertiary-bg)); }
+.turnover-table tr.tv-group:hover > td { background: color-mix(in srgb, var(--bs-primary) 7%, var(--bs-tertiary-bg)); }
+.tv-toggle {
+  display: inline-flex; align-items: center; gap: 0.4rem; border: 0; background: none; padding: 0;
+  color: inherit; font: inherit; max-width: 100%;
+}
+.tv-toggle:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; border-radius: 4px; }
+.tv-group-label { overflow: hidden; text-overflow: ellipsis; }
+.tv-chevron { transition: transform 0.15s ease; transform: rotate(90deg); color: var(--bs-primary); flex: none; }
+.tv-section.collapsed .tv-chevron { transform: rotate(0deg); }
+.tv-section.collapsed .tv-row { display: none; }
+.tv-searching .tv-section.collapsed .tv-row { display: table-row; }
+.tv-searching .tv-section .tv-chevron { transform: rotate(90deg); }
+.turnover-table tr.tv-row.tv-hidden { display: none !important; }
+.turnover-table tr.tv-row > td.tv-name { padding-left: 1.6rem; }
+.turnover-table tr.tv-row:hover > td { background-color: rgba(var(--bs-primary-rgb), 0.04); }
+.turnover-table tr.tv-row:hover > td.tv-name { background-color: color-mix(in srgb, var(--bs-primary) 4%, var(--bs-card-bg, var(--bs-body-bg))); }
+
+/* The balances at the bottom stay visible. */
+.turnover-table tfoot td { background: var(--bs-card-bg, var(--bs-body-bg)); }
+.turnover-table tfoot tr:first-child td { border-top: 2px solid var(--bs-border-color); }
+.turnover-table tfoot tr.tv-closing td { background: var(--bs-primary-bg-subtle); color: var(--bs-emphasis-color); }
+.turnover-table tfoot tr.tv-closing td.tv-name { background: var(--bs-primary-bg-subtle); }
+
+/* "Totals only": the accounts out of the way. */
+.tv-totals-only .tv-acc { display: none; }
+.tv-totals-only .turnover-table thead tr:nth-child(2) { display: none; }
+
+.tv-legend { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; vertical-align: middle; }
+.tv-legend-out { background: var(--bs-body-color); }
+.tv-legend-in { background: var(--bs-success); }
+
+@media (max-width: 575.98px) {
+  .turnover-table .tv-name { min-width: 170px; max-width: 200px; }
+  .tv-scroll { max-height: none; }
+}
+.turnover-table a.tv-link { color: var(--bs-body-color); text-decoration: none; }
+.turnover-table a.tv-link:hover, .turnover-table a.tv-link:focus-visible { color: var(--bs-primary); text-decoration: underline; }
+/* A heading within a group («Местные», «Импорт», «Зарплата»), and rows without money this month. */
+.turnover-table tr.tv-sub > td { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--bs-secondary-color); padding-top: 0.5rem; }
+.turnover-table tr.tv-sub > td.tv-name { padding-left: 1.6rem; }
+.tv-searching .turnover-table tr.tv-sub { display: none !important; }
+.turnover-table tr.tv-zero > td { color: var(--bs-secondary-color); opacity: 0.7; }
+.tv-hide-empty .turnover-table tr.tv-zero { display: none !important; }
+
+/* «Дт-Кт» (settlements): the turnover table's look; "Totals only" keeps the Дт/Кт header row. */
+.tv-totals-only .dtkt-table thead tr:nth-child(2) { display: table-row; }
+.dtkt-table .tv-acc, .dtkt-table .dk-balance { min-width: 92px; }
+.dtkt-table thead tr:first-child th.dk-balance { border-bottom-color: color-mix(in srgb, var(--bs-secondary) 35%, transparent); }
+.dtkt-table td.tv-name { max-width: 320px; }
+.dtkt-compact { min-width: 760px; }
+.dtkt-compact td.num, .dtkt-compact th.num { min-width: 120px; }
+.dtkt-compact td.tv-name { max-width: 420px; }
+
+/* «Остаток в USD» (reporting/_stock_block.html): a finance screen that needs no sideways scrolling — one column per
+   movement, USD over quantity; the header, the names and the totals stay in view; figures in tabular digits. */
+.sz-card .sz-summary { font-size: 0.8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sz-scroll { max-height: calc(100vh - 210px); overflow: auto; }
+.stock-zone { table-layout: fixed; width: 100%; min-width: 760px; border-collapse: separate; border-spacing: 0; }
+.stock-zone .sz-col-name { width: 26%; }
+.stock-zone td, .stock-zone th { padding: 0.3rem 0.5rem; overflow: hidden; }
+.stock-zone td.num, .stock-zone th.num { text-overflow: ellipsis; }
+.stock-zone thead th {
+  position: sticky; top: 0; z-index: 2; background: var(--bs-body-bg);
+  font-size: 0.75rem; font-weight: 600; text-transform: none; border-bottom: 0;
+}
+.stock-zone thead tr.sz-units th {
+  top: 1.75rem; font-size: 0.6875rem; font-weight: 400; color: var(--bs-secondary-color);
+  border-bottom: 1px solid var(--bs-border-color);
+}
+.stock-zone tfoot td {
+  position: sticky; bottom: 0; z-index: 2; background: var(--bs-tertiary-bg, #f6f7f9);
+  border-top: 1px solid var(--bs-border-color); font-variant-numeric: tabular-nums;
+}
+.stock-zone .sz-name {
+  position: sticky; left: 0; z-index: 1; background: var(--bs-body-bg);
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.2;
+}
+.stock-zone .sz-name .sz-label { color: var(--bs-body-color); text-decoration: none; font-weight: 500; }
+.stock-zone .sz-name .sz-label:hover { color: var(--bs-primary); text-decoration: underline; }
+.stock-zone tr.sz-group td {
+  background: var(--bs-tertiary-bg, #f6f7f9); font-weight: 600; font-size: 0.75rem;
+  text-transform: uppercase; letter-spacing: 0.03em; color: var(--bs-secondary-color);
+}
+.stock-zone thead .sz-name, .stock-zone tfoot .sz-name { z-index: 3; }
+.stock-zone tfoot .sz-name { background: var(--bs-tertiary-bg, #f6f7f9); }
+.stock-zone tbody tr:hover td { background: var(--bs-primary-bg-subtle, #eef4ff); }
+.stock-zone .sz-usd { font-weight: 600; line-height: 1.15; }
+.stock-zone .sz-qty { font-size: 0.6875rem; line-height: 1.1; color: var(--bs-secondary-color); }
+.stock-zone .sz-price { opacity: 0.8; }
+.stock-zone .sz-none { color: var(--bs-secondary-color); opacity: 0.5; }
+.stock-zone .sz-link { color: inherit; text-decoration: none; display: block; }
+.stock-zone .sz-link:hover .sz-usd { color: var(--bs-primary); text-decoration: underline; }
+.stock-zone .sz-out .sz-usd { color: var(--bs-danger-text-emphasis, #a33); }
+.stock-zone td.sz-closing, .stock-zone th.sz-closing { background: var(--bs-primary-bg-subtle, #eef4ff); }
+.stock-zone td.sz-closing .sz-usd { color: var(--bs-primary-text-emphasis, #1f3864); }
+.stock-zone .sz-input { padding: 0.15rem 0.35rem; font-variant-numeric: tabular-nums; min-width: 0; }
+/* «Сравнительный отчёт»: names stay in view while the months scroll; one figure per month, its second under it */
+.cmp-scroll { max-height: 78vh; }
+.cmp-table { font-size: 0.8125rem; border-collapse: separate; border-spacing: 0; }
+.cmp-table thead th { position: sticky; top: 0; z-index: 2; background: var(--bs-body-bg); white-space: nowrap;
+  font-weight: 600; border-bottom: 2px solid var(--bs-border-color); padding: 0.55rem 0.75rem; }
+.cmp-table td { padding: 0.45rem 0.75rem; border-color: var(--bs-border-color-translucent); }
+.cmp-table .cmp-name { position: sticky; left: 0; z-index: 1; background: var(--bs-body-bg); min-width: 240px;
+  max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 1px 0 0 var(--bs-border-color); }
+.cmp-table thead .cmp-name { z-index: 3; }
+.cmp-table .cmp-trend { width: 96px; min-width: 96px; }
+.cmp-table .cmp-cell { min-width: 104px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cmp-value { font-weight: 500; }
+.cmp-second { font-size: 0.6875rem; color: var(--bs-secondary-color); }
+.cmp-section { cursor: default; }
+.cmp-section[role="button"] { cursor: pointer; }
+.cmp-section td { background: var(--bs-tertiary-bg); font-weight: 600; }
+.cmp-section .cmp-name { background: var(--bs-tertiary-bg); }
+.cmp-key td, .cmp-key .cmp-name { background: var(--bs-primary-bg-subtle); }
+.cmp-net td, .cmp-net .cmp-name { background: var(--bs-success-bg-subtle); font-weight: 700; }
+.cmp-line .cmp-name { padding-left: 2.1rem; }
+.cmp-chevron { transition: transform 0.15s ease; vertical-align: -2px; }
+.cmp-section[aria-expanded="true"] .cmp-chevron { transform: rotate(90deg); }
+.cmp-chevron-space { display: inline-block; width: 1em; }
+.cmp-spark { width: 88px; height: 26px; display: block; margin: 0 auto; }
+.cmp-spark.cmp-up polyline { stroke: var(--bs-success); }
+.cmp-spark.cmp-down polyline { stroke: var(--bs-danger); }

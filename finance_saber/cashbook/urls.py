@@ -24,6 +24,7 @@ urlpatterns = [
     path("companies/export/", views.companies_export, name="companies_export"),
     path("companies/project-file/", views.companies_seed, name="companies_seed"),
     path("companies/import/", views.companies_import, name="companies_import"),
+    path("companies/codes/", views.company_codes_import, name="company_codes_import"),
     path("companies/add/", views.CompanyCreateView.as_view(), name="company_add"),
     path("companies/<int:pk>/", views.CompanyDetailView.as_view(), name="company"),
     path("companies/<int:pk>/edit/", views.CompanyUpdateView.as_view(), name="company_edit"),
@@ -32,6 +33,8 @@ urlpatterns = [
     # Desk pages last: their slug would otherwise match the fixed paths above.
     path("<slug:desk>/", views.OperationListView.as_view(), name="operations"),
     path("<slug:desk>/statement/", views.upload_statement, name="statement_upload"),
+    path("<slug:desk>/fin-turnover/", views.upload_fin_turnover, name="fin_turnover_upload"),
+    path("<slug:desk>/fin-kassa/", views.upload_fin_kassa, name="fin_kassa_upload"),
     path("<slug:desk>/<int:pk>/edit/", views.OperationUpdateView.as_view(), name="operation_edit"),
     path("<slug:desk>/<int:pk>/cancel/", views.toggle_cancelled, name="operation_cancel"),
 ]

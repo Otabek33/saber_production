@@ -222,8 +222,33 @@ AREAS = [
         _perms("production", "view_productshipment"),
         _perms("production", "add_productshipment", "change_productshipment"),
     ),
+    Area(
+        "transfer_prices",
+        _("Transfer prices of group distributors"),
+        _perms("production", "view_transferprice"),
+        _perms("production", "add_transferprice", "change_transferprice", "delete_transferprice"),
+    ),
+    Area(
+        "service_tariffs",
+        _("Service tariffs of bottling contractors"),
+        _perms("production", "view_servicetariff"),
+        _perms("production", "add_servicetariff", "change_servicetariff", "delete_servicetariff"),
+    ),
     Area("production_import", _("Production import from Excel"), edit=_perms("production", "import_excel")),
     Area("costs", _("Production cost and margin"), _perms("production", "view_costs")),
+    Area(
+        "reporting",
+        _("Financial reports and report lines"),
+        _perms("reporting", "view_reportline"),
+        _perms(
+            "reporting",
+            "add_reportline",
+            "change_reportline",
+            "add_accrual",
+            "change_accrual",
+            "delete_accrual",
+        ),
+    ),
     # No role has it as standard: the superuser gives it under Roles and permissions.
     Area("batch_correction", _("Correcting a produced batch's materials"), edit=_perms("production", "correct_batch")),
     Area(
@@ -260,24 +285,25 @@ STANDARD_ACCESS: dict[str, dict[str, str]] = {
         "cash": EDIT, "handbook": EDIT, "counterparties": EDIT, "rates": EDIT, "cash_plan": EDIT,
         "collections": EDIT, "plan": EDIT, "shipments": EDIT, "settlements": EDIT, "purchases": EDIT,
         "recipes": VIEW, "production": VIEW, "materials": VIEW, "goods": VIEW, "costs": VIEW,
-        "period_close": EDIT,
+        "period_close": EDIT, "reporting": EDIT, "service_tariffs": EDIT, "transfer_prices": EDIT,
     },
     # Production only: Выпуск за день, Журнал выпуска, Сырьё на складе, Поступления сырья,
     # Готовая продукция, Рецептуры и нормы, Движения склада.
     Role.PLANNER: {
         "recipes": EDIT, "production": EDIT, "materials": EDIT, "goods": EDIT, "shipments": EDIT,
-        "period_close": VIEW,
+        "period_close": VIEW, "service_tariffs": VIEW,
     },
     Role.TECHNOLOGIST: {
         "recipes": EDIT, "production": EDIT, "materials": EDIT, "goods": EDIT, "shipments": EDIT,
-        "period_close": VIEW,
+        "period_close": VIEW, "service_tariffs": VIEW,
     },
     Role.OPERATOR: {"shipments": EDIT, "settlements": VIEW},
     Role.MANAGER: {
         "cash": EDIT, "handbook": EDIT, "counterparties": EDIT, "rates": EDIT, "cash_plan": EDIT,
         "collections": EDIT, "plan": EDIT, "shipments": EDIT, "settlements": EDIT, "purchases": EDIT,
         "recipes": EDIT, "production": EDIT, "materials": EDIT, "goods": EDIT, "production_import": EDIT,
-        "costs": VIEW, "period_close": EDIT,
+        "costs": VIEW, "period_close": EDIT, "reporting": EDIT, "service_tariffs": EDIT,
+        "transfer_prices": EDIT,
     },
 }  # fmt: skip
 

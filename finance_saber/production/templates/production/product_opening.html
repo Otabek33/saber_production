@@ -45,16 +45,18 @@
               <th class="num" style="width: 170px">{% translate "On the shelf today" %}</th>
               <th class="num" style="width: 170px">{% translate "Opening balance" %}</th>
               <th class="num">{% translate "Stock after" %}</th>
+              {% if show_cost %}<th class="num" style="width: 150px" title="{% translate "Cost per unit of the opening balance, in USD: used until the product's first batch." %}">{% translate "Cost per unit, USD" %}</th>{% endif %}
             </tr>
           </thead>
           <tbody>
-            {% for product, books, counted, opening in form.rows %}
+            {% for product, books, counted, opening, cost in form.rows %}
               <tr data-opening-row data-books="{{ books|stringformat:'s' }}">
                 <td class="fw-semibold">{{ product.name }}</td>
                 <td class="num {% if books < 0 %}text-danger fw-semibold{% endif %}">{{ books|floatformat:"0g" }}</td>
                 <td>{{ counted }}{% for error in counted.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</td>
                 <td>{{ opening }}{% for error in opening.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</td>
                 <td class="num fw-semibold" data-stock-after>—</td>
+                {% if show_cost %}<td>{{ cost }}{% for error in cost.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</td>{% endif %}
               </tr>
             {% endfor %}
           </tbody>

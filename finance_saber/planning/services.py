@@ -4,7 +4,7 @@ import datetime
 from collections import defaultdict
 from decimal import Decimal
 
-from django.db.models import Q, Sum
+from django.db.models import F, Q, Sum
 
 from finance_saber.cashbook.models import ACCOUNT_CURRENCY, Account, Article, ArticleKind, Kind, Operation, Region
 
@@ -36,11 +36,13 @@ def cash_fact(date_from, date_to, rate=None) -> dict:
     rows = (
         cash_operations(date_from, date_to)
         .values("category__article_id", "date", "account")
-        .annotate(total=Sum("amount"))
+        .annotate(total=Sum("amount"), total_uzs=Sum(F("amount") * F("rate")))
     )
     for row in rows:
         amount = row["total"]
-        if ACCOUNT_CURRENCY[row["account"]] == "USD":
+        if ACCOUNT_CURRENCY[row["account"]] == "RUB":  # at each operation's own rate (UZS per RUB)
+            amount = row["total_uzs"] or Decimal(0)
+        elif ACCOUNT_CURRENCY[row["account"]] == "USD":
             if not rate:
                 continue
             amount *= rate

@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils.translation import gettext as _
 
 from .models import Account, Article, CashDesk, Category, Counterparty, Kind, Operation
@@ -33,6 +34,11 @@ UNSORTED = {
     Kind.EXPENSE: "Не распределено (расход)",
 }
 UNSORTED_CATEGORY = "Требует проверки"
+# «Резервирование сум ср-в для конв…»: UZS put aside for a conversion. Not a payment: a transfer to
+# the conversion block (Account.BANK_BLOCK), where the desk keeps one (see fin_turnover).
+RESERVATION = re.compile(r"резервирование.*конв", re.IGNORECASE)
+RESERVATION_ARTICLE = "Конвертация"
+RESERVATION_CATEGORY = "Резервирование на конвертацию"
 
 # Header text (lower case, Cyrillic) that identifies each statement column.
 HEADERS = {
@@ -220,12 +226,27 @@ def unsorted_category(kind: str) -> Category:
     return category
 
 
-def bank_category(desk: CashDesk, counterparty: Counterparty, kind: str) -> tuple[Category, bool]:
-    """The category for a bank line, and whether it is classified (not "Не распределено")."""
+def reservation_category() -> Category:
+    article, _ = Article.objects.get_or_create(name=RESERVATION_ARTICLE, defaults={"kind": Kind.TRANSFER})
+    return Category.objects.get_or_create(article=article, name=RESERVATION_CATEGORY)[0]
+
+
+def bank_category(desk: CashDesk, counterparty: Counterparty, kind: str, purpose: str = "") -> tuple[Category, bool]:
+    """The category for a bank line, and whether it is classified (not "Не распределено").
+
+    The counterparty's own category first (finer than its article), else its article's category; a
+    payment to the state budget is then told apart by its purpose (НДС, акциз…: purpose_rules.py).
+    """
+    from . import purpose_rules
+
+    own = counterparty.category
+    if own is not None and own.is_active and own.article.is_active and own.article.accepts(kind):
+        if own.article.is_available_on(desk):
+            return purpose_rules.refine(own, purpose, kind), True
     article = counterparty.article
     if article and article.is_active and article.accepts(kind) and article.is_available_on(desk):
         category, _ = Category.objects.get_or_create(article=article, name=article.name)
-        return category, True
+        return purpose_rules.refine(category, purpose, kind), True
     return unsorted_category(kind), False
 
 
@@ -258,14 +279,31 @@ def record_lines(
             )
             counterparties[line.reference] = counterparty
             report.new_counterparties.append(counterparty)
-        category, classified = bank_category(desk, counterparty, line.kind)
+        category, classified = bank_category(desk, counterparty, line.kind, line.purpose)
+        kind, to_account, to_amount = line.kind, "", None
+        if line.kind == Kind.EXPENSE and Account.BANK_BLOCK in desk.accounts and RESERVATION.search(line.purpose):
+            # Loaded from «Фин оборот» before this statement: that transfer is this line.
+            loaded = desk.operations.filter(
+                source__startswith="fin:", kind=Kind.TRANSFER, account=Account.BANK, to_account=Account.BANK_BLOCK,
+                date=line.posted_at.date(), amount=line.amount,
+            ).first()  # fmt: skip
+            if loaded is not None:
+                loaded.source, loaded.counterparty, loaded.document_number = line.key, counterparty, line.document[:50]
+                loaded.save(update_fields=["source", "counterparty", "document_number", "updated_at"])
+                existing.add(line.key)
+                report.duplicates += 1
+                continue
+            kind, to_account, to_amount, classified = Kind.TRANSFER, Account.BANK_BLOCK, line.amount, True
+            category = reservation_category()
         operation = Operation(
             desk=desk,
-            kind=line.kind,
+            kind=kind,
             date=line.posted_at.date(),
             category=category,
             account=Account.BANK,
             amount=line.amount,
+            to_account=to_account,
+            to_amount=to_amount,
             counterparty=counterparty,
             document_number=line.document[:50],
             note=line.purpose[:500],
@@ -285,9 +323,10 @@ def reclassify(counterparty: Counterparty) -> int:
     """Re-file the counterparty's bank lines under its current article. Returns how many changed."""
     changed = 0
     for operation in counterparty.operations.select_related("desk", "category"):
-        if not operation.desk.is_bank:
+        # Transfers aren't classified by counterparty, nor rows from «Фин оборот» (classified by their код).
+        if not operation.desk.is_bank or operation.kind == Kind.TRANSFER or operation.source.startswith("fin:"):
             continue
-        category, _ = bank_category(operation.desk, counterparty, operation.kind)
+        category, _ = bank_category(operation.desk, counterparty, operation.kind, operation.note)
         if operation.category_id != category.pk:
             operation.category = category
             operation.save(update_fields=["category", "updated_at"])
@@ -296,5 +335,17 @@ def reclassify(counterparty: Counterparty) -> int:
 
 
 def unclassified_counterparties():
-    """Counterparties that still need an article."""
-    return Counterparty.objects.filter(article__isnull=True)
+    """Counterparties that still need an article.
+
+    Not those met only on transfers or on rows loaded from «Фин оборот» (correspondent banks, the
+    conversion accounts): those rows are classified by their код, so an article would change nothing.
+    """
+    from django.db.models import Exists, OuterRef
+
+    classified_elsewhere = Operation.objects.filter(counterparty=OuterRef("pk")).filter(
+        Q(kind=Kind.TRANSFER) | Q(source__startswith="fin:")
+    )
+    needs_one = Operation.objects.filter(counterparty=OuterRef("pk"), kind__in=[Kind.INCOME, Kind.EXPENSE]).exclude(
+        source__startswith="fin:"
+    )
+    return Counterparty.objects.filter(article__isnull=True).exclude(Exists(classified_elsewhere) & ~Exists(needs_one))

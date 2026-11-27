@@ -30,3 +30,8 @@ class Command(BaseCommand):
             return
         sent = daily_report.send_due()
         self.stdout.write(f"Daily reports sent: {sent}")
+        from finance_saber.reporting import daily
+
+        built = daily.build_due()  # the day's balance sheet and P&L, once an hour
+        if built:
+            self.stdout.write(f"Balance sheet and P&L worked out: {', '.join(f'{day:%d.%m.%Y}' for day in built)}")

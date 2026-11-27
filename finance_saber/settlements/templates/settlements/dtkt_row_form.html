@@ -1,0 +1,41 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{% comment %}A firm (or an item) of «Дт-Кт», added or changed (views.dtkt_row_edit).{% endcomment %}
+
+{% block title %}{% if row.pk %}{{ row.name }}{% else %}{% translate "Add a firm" %}{% endif %} · Дт-Кт{% endblock %}
+
+{% block page_header %}
+  {% translate "Settlements" as section %}
+  {% if row.pk %}{% include "partials/_page_header.html" with title=row.name section=section %}
+  {% else %}{% translate "Add a firm" as page_title %}{% include "partials/_page_header.html" with title=page_title section=section %}{% endif %}
+{% endblock %}
+
+{% block content %}
+  <div class="card" style="max-width: 760px">
+    <div class="card-body">
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="month" value="{{ month|date:'Y-m' }}">
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+        <div class="row g-3">
+          {% for field in form %}
+            <div class="{% if field.name == 'name' %}col-12{% elif field.name == 'is_active' or field.name == 'collects_vat' or field.name == 'collects_customs' %}col-12{% else %}col-md-6{% endif %}">
+              {% if field.name == "is_active" or field.name == "collects_vat" or field.name == "collects_customs" %}
+                <div class="form-check">{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
+              {% else %}
+                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+              {% endif %}
+              {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+              {% for error in field.errors %}<div class="text-danger fs-2">{{ error }}</div>{% endfor %}
+            </div>
+          {% endfor %}
+        </div>
+        <div class="d-flex gap-2 mt-4">
+          <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+          <a href="{% if row.pk %}{% url 'settlements:dtkt_row' row.pk %}{% else %}{% url 'settlements:dtkt' %}{% endif %}?month={{ month|date:'Y-m' }}" class="btn bg-secondary-subtle text-secondary">{% translate "Cancel" %}</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

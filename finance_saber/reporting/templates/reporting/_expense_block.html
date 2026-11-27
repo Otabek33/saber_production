@@ -1,0 +1,23 @@
+{% load i18n %}
+{# One section of the expenses report: its lines with money this month, grouped, and its total #}
+{% if block.total or not compact %}
+  <tr class="ledger-opening" id="section-{{ block.section }}"><td colspan="6" class="fw-semibold">{{ block.label }}</td></tr>
+  {% for row in block.rows %}
+    {% if row.total %}
+      {% ifchanged row.line.group %}{% if row.line.group %}<tr><td></td><td colspan="5" class="text-muted fs-2 fw-semibold">{{ row.line.group }}</td></tr>{% endif %}{% endifchanged %}
+      <tr>
+        <td class="text-muted fs-2">{{ row.line.code|default:"" }}</td>
+        <td>{{ row.label }}</td>
+        {% for column, cell in row.cells.items %}
+          <td class="num">{% if cell.usd %}<a href="{% url 'reporting:expense_detail' %}?month={{ month|date:'Y-m' }}&line={{ row.line.pk }}&column={{ column }}" class="text-body">{{ cell.usd|floatformat:"2g" }}</a>{% endif %}</td>
+        {% endfor %}
+        <td class="num fw-semibold"><a href="{% url 'reporting:expense_detail' %}?month={{ month|date:'Y-m' }}&line={{ row.line.pk }}" class="text-body">{{ row.total|floatformat:"2g" }}</a></td>
+      </tr>
+    {% endif %}
+  {% endfor %}
+  <tr class="fw-semibold border-top">
+    <td></td><td>{% translate "Total" %}: {{ block.label|lower }}</td>
+    {% for column, value in block.totals.items %}<td class="num">{% if value %}{{ value|floatformat:"2g" }}{% endif %}</td>{% endfor %}
+    <td class="num">{{ block.total|floatformat:"2g" }}</td>
+  </tr>
+{% endif %}

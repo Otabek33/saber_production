@@ -5,7 +5,7 @@ from .models import Article, CashDesk, Category, ExchangeRate, Operation
 
 @admin.register(CashDesk)
 class CashDeskAdmin(admin.ModelAdmin):
-    list_display = ["name", "slug", "is_active"]
+    list_display = ["name", "slug", "in_fin_turnover", "is_active"]
     prepopulated_fields = {"slug": ["name"]}
 
 

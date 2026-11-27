@@ -17,6 +17,7 @@ urlpatterns = [
     path("settlements/", include("finance_saber.settlements.urls")),
     path("purchases/", include("finance_saber.purchases.urls")),
     path("audit/", include("finance_saber.audit.urls")),
+    path("reports/", include("finance_saber.reporting.urls")),
     # Language switcher target; public so the sign-in page can switch too.
     path("i18n/setlang/", login_not_required(set_language), name="set_language"),
     path("", include("finance_saber.core.urls")),

@@ -1,0 +1,92 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{% comment %}
+  What a «БАЛАНС» upload did (views.stock_prices, balance_prices.py): prices written as materials'
+  «Учётная цена» and products' opening cost, prices left as they were, and rows to price by hand.
+{% endcomment %}
+
+{% block title %}{% translate "Prices from «БАЛАНС»" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Prices from «БАЛАНС»" as page_title %}
+  {% translate "Reports" as section %}
+  {% include "partials/_page_header.html" with title=page_title section=section %}
+{% endblock %}
+
+{% block content %}
+  <div class="card mb-3">
+    <div class="card-body py-3 px-4 d-flex flex-wrap gap-3 align-items-center">
+      <span class="badge bg-success-subtle text-success fs-3">{% translate "Set" %}: {{ result.set|length }}</span>
+      <span class="badge bg-secondary-subtle text-secondary fs-3">{% translate "Left as they were" %}: {{ result.kept|length }}</span>
+      <span class="badge bg-warning-subtle text-warning fs-3">{% translate "To price by hand" %}: {{ result.not_found|length }}</span>
+      <a href="{{ back }}" class="btn btn-sm btn-primary ms-auto">{% translate "Stock in USD" context "report" %}</a>
+    </div>
+  </div>
+
+  {% if result.not_found %}
+    <div class="card mb-3">
+      <div class="card-body py-3 px-4">
+        <h5 class="card-title mb-1">{% translate "To price by hand" %}</h5>
+        <p class="text-muted fs-2 mb-0">{% translate "These rows match no material or product here (they are named differently). Type the price on the material's page («Учётная цена», in USD) or on the products' opening balance (cost per unit)." %}</p>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 ledger-table">
+          <thead><tr><th>{% translate "In the workbook" %}</th><th class="num">{% translate "Price, USD" %}</th><th class="num">{% translate "Quantity" %}</th><th></th></tr></thead>
+          <tbody>
+            {% for row in result.not_found %}
+              <tr>
+                <td>{{ row.label }} <span class="text-muted fs-1">{{ row.unit }}</span></td>
+                <td class="num">{{ row.price|floatformat:"-4" }}</td>
+                <td class="num">{{ row.quantity|floatformat:"-3g" }}</td>
+                <td class="text-end">
+                  {% if row.block == "products" %}<a href="{% url 'production:product_opening' %}" class="btn btn-sm bg-primary-subtle text-primary">{% translate "Products' opening balance" %}</a>
+                  {% else %}<a href="{% url 'production:materials' %}" class="btn btn-sm bg-primary-subtle text-primary">{% translate "Materials" %}</a>{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if result.kept %}
+    <div class="card mb-3">
+      <div class="card-body py-3 px-4">
+        <h5 class="card-title mb-1">{% translate "Left as they were" %}</h5>
+        <p class="text-muted fs-2 mb-0">{% translate "These already have a price. To take the workbook's, load it again with «Replace prices already there»." %}</p>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 ledger-table">
+          <thead><tr><th>{% translate "Name" %}</th><th class="num">{% translate "Price here" %}</th><th class="num">{% translate "In the workbook, USD" %}</th></tr></thead>
+          <tbody>
+            {% for item, current, price in result.kept %}
+              <tr><td>{{ item }}</td><td class="num">{{ current }}</td><td class="num">{{ price|floatformat:"-4" }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if result.twice %}
+    <div class="alert alert-light border fs-2">
+      {% translate "Two rows of the workbook are one item here; the one with the larger stock was taken, these were left out:" %}
+      {% for item, row in result.twice %}«{{ row.label }}» → {{ item }} ({{ row.price|floatformat:"-4" }}){% if not forloop.last %}; {% endif %}{% endfor %}
+    </div>
+  {% endif %}
+
+  {% if result.set %}
+    <div class="card mb-3">
+      <div class="card-body py-3 px-4"><h5 class="card-title mb-0">{% translate "Set" %}</h5></div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 ledger-table">
+          <thead><tr><th>{% translate "Name" %}</th><th class="num">{% translate "Price, USD" %}</th></tr></thead>
+          <tbody>
+            {% for item, price in result.set %}<tr><td>{{ item }}</td><td class="num">{{ price|floatformat:"-4" }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}

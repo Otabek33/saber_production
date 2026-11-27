@@ -1,0 +1,12 @@
+{% load i18n %}
+{# One month of a «Сравнительный отчёт» row (include with row=… cell=…): the figure, its second under it #}
+<td class="num cmp-cell">
+  {% if cell and cell.value is not None %}
+    <div class="cmp-value{% if cell.value < 0 %} text-danger{% endif %}">{% if cell.url %}<a href="{{ cell.url }}" class="text-reset">{{ cell.value|floatformat:"0g" }}</a>{% else %}{{ cell.value|floatformat:"0g" }}{% endif %}</div>
+    {% if cell.second is not None and row.second %}
+      <div class="cmp-second">{% if row.second == "share" %}{{ cell.percent|floatformat:"1" }} %{% elif row.second == "units" %}$ {{ cell.second|floatformat:"3" }}{% else %}{{ cell.second|floatformat:"0g" }}{% endif %}</div>
+    {% endif %}
+  {% else %}
+    <span class="text-muted opacity-50">·</span>
+  {% endif %}
+</td>

@@ -1,0 +1,137 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{% comment %}
+  One item's stock card (views.stock_card, stock_zone.card): the month in figures (opening → movements → closing,
+  in quantity and USD, as the stock report has it), every movement of the month with its document and the stock
+  after it, the stock now and — a material — the deliveries it is in stock from (first in, first out).
+{% endcomment %}
+
+{% block title %}{{ card.item }} · {% translate "Stock card" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Stock card" as section %}
+  {% with title=card.item.name %}{% include "partials/_page_header.html" with title=title section=section %}{% endwith %}
+{% endblock %}
+
+{% block content %}
+  <div class="card mb-3">
+    <div class="card-body py-3 px-4 d-flex flex-wrap align-items-center gap-2">
+      <a href="?month={{ previous_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Previous month" %}">‹</a>
+      <span class="fs-5 fw-semibold text-capitalize">{{ month|date:"F Y" }}</span>
+      <a href="?month={{ next_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Next month" %}">›</a>
+      <span class="ms-2 badge bg-secondary-subtle text-secondary">{% if card.target == "materials" %}{{ card.item.get_kind_display }}{% else %}{% translate "Finished goods" %}{% endif %}</span>
+      <div class="ms-auto d-flex flex-wrap gap-2">
+        <a href="{{ back }}" class="btn btn-sm bg-primary-subtle text-primary">‹ {% translate "Stock in USD" context "report" %}</a>
+        <a href="{{ moves_url }}" class="btn btn-sm bg-secondary-subtle text-secondary">{% translate "All movements" %}</a>
+        {% if card.target == "materials" %}<a href="{% url 'production:material_edit' card.item.pk %}" class="btn btn-sm bg-secondary-subtle text-secondary">{% translate "Edit the material" %}</a>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  {# The stock now and the month, as the report has it #}
+  <div class="row g-3 mb-3 sc-kpis">
+    <div class="col-6 col-lg-3"><div class="card h-100 mb-0"><div class="card-body p-3">
+      <div class="text-muted fs-2">{% translate "In stock now" %}</div>
+      <div class="fs-6 fw-semibold{% if card.stock < 0 %} text-danger{% endif %}">{{ card.stock|floatformat:"-3g" }} <span class="fs-2 text-muted">{{ unit }}</span></div>
+    </div></div></div>
+    {% if card.line %}
+      <div class="col-6 col-lg-3"><div class="card h-100 mb-0"><div class="card-body p-3">
+        <div class="text-muted fs-2">{% translate "Closing" %} · {{ month|date:"F" }}</div>
+        <div class="fs-6 fw-semibold">$ {{ card.line.closing.usd|floatformat:"2g" }}</div>
+        <div class="fs-2 text-muted">{{ card.line.closing.quantity|floatformat:"-3g" }} {{ unit }}</div>
+      </div></div></div>
+      <div class="col-6 col-lg-3"><div class="card h-100 mb-0"><div class="card-body p-3">
+        <div class="text-muted fs-2">{% translate "Price of the month" %}</div>
+        <div class="fs-6 fw-semibold">$ {{ card.line.price|floatformat:"-4" }}</div>
+        <div class="fs-2 text-muted">{% translate "weighted average" %}</div>
+      </div></div></div>
+      <div class="col-6 col-lg-3"><div class="card h-100 mb-0"><div class="card-body p-3">
+        <div class="text-muted fs-2">{% translate "Opening" context "stock zone" %} · {{ month|date:"F" }}</div>
+        <div class="fs-6 fw-semibold">$ {{ card.line.opening.usd|floatformat:"2g" }}</div>
+        <div class="fs-2 text-muted">{{ card.line.opening.quantity|floatformat:"-3g" }} {{ unit }}</div>
+      </div></div></div>
+    {% endif %}
+  </div>
+
+  {% if card.line %}
+    <div class="card mb-3">
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 ledger-table stock-zone">
+          <thead>
+            <tr>
+              <th></th>
+              <th class="num">{% translate "Opening" context "stock zone" %}</th>
+              <th class="num">{% translate "Receipt" %}</th>
+              <th class="num">{% translate "Other receipt" %}</th>
+              <th class="num sz-out">{% translate "Issue" %}</th>
+              <th class="num sz-out">{% translate "Other issue" %}</th>
+              <th class="num sz-closing">{% translate "Closing" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="text-muted">{% translate "quantity" %}, {{ unit }}</td>
+              {% for name, cell in card.line.cells %}<td class="num{% if name == 'outgo' or name == 'other_out' %} sz-out{% endif %}{% if name == 'closing' %} sz-closing{% endif %}">{{ cell.quantity|floatformat:"-3g" }}</td>{% endfor %}
+            </tr>
+            <tr class="fw-semibold">
+              <td class="text-muted fw-normal">USD</td>
+              {% for name, cell in card.line.cells %}<td class="num{% if name == 'outgo' or name == 'other_out' %} sz-out{% endif %}{% if name == 'closing' %} sz-closing{% endif %}">{{ cell.usd|floatformat:"2g" }}</td>{% endfor %}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+
+  {# Every movement of the month, with the stock after it #}
+  <div class="card mb-3">
+    <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0">{% translate "Movements of the month" %}</h6></div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0 ledger-table">
+        <thead>
+          <tr>
+            <th>{% translate "Date" %}</th><th>{% translate "Type" %}</th><th>{% translate "Document" %}</th>
+            <th class="num">{% translate "In" %}</th><th class="num">{% translate "Out" %}</th><th class="num">{% translate "Stock after" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if card.line %}<tr class="ledger-opening"><td>{{ month|date:"d.m.Y" }}</td><td colspan="4" class="fw-semibold">{% translate "Opening" context "stock zone" %}</td><td class="num fw-semibold">{{ card.line.opening.quantity|floatformat:"-3g" }}</td></tr>{% endif %}
+          {% for row in card.moves %}
+            <tr>
+              <td class="text-nowrap">{{ row.move.date|date:"d.m.Y" }}</td>
+              <td class="text-nowrap">{{ row.label }}</td>
+              <td>{% if row.url %}<a href="{{ row.url }}">{{ row.document }}</a>{% else %}<span class="text-muted">{{ row.document }}</span>{% endif %}</td>
+              <td class="num text-success">{% if row.income %}+{{ row.income|floatformat:"-3g" }}{% endif %}</td>
+              <td class="num text-danger">{% if row.outgo %}−{{ row.outgo|floatformat:"-3g" }}{% endif %}</td>
+              <td class="num fw-semibold{% if row.balance < 0 %} text-danger{% endif %}">{{ row.balance|floatformat:"-3g" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="text-muted text-center py-3">{% translate "No movements this month." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if card.lots %}
+    <div class="card">
+      <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0">{% translate "In stock now, by delivery" %}</h6></div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 ledger-table">
+          <thead><tr><th>{% translate "Arrived" %}</th><th>{% translate "From" %}</th><th class="num">{% translate "Came in" %}</th><th class="num">{% translate "Left" %}</th></tr></thead>
+          <tbody>
+            {% for lot in card.lots %}
+              <tr>
+                <td class="text-nowrap">{{ lot.date|date:"d.m.Y" }}</td>
+                <td>{% if lot.receipt %}<a href="{% url 'production:receipt' lot.receipt.pk %}">{{ lot.label }}</a>{% else %}{{ lot.label }}{% endif %}</td>
+                <td class="num">{{ lot.quantity|floatformat:"-3g" }}</td>
+                <td class="num fw-semibold">{{ lot.remaining|floatformat:"-3g" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="px-3 py-2 border-top text-muted fs-2">{% translate "First in, first out: production takes the oldest delivery first." %}</div>
+    </div>
+  {% endif %}
+{% endblock %}
