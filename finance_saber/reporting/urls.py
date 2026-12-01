@@ -19,6 +19,7 @@ urlpatterns = [
     path("fixed-assets/", views.fixed_assets_page, name="fixed_assets"),
     path("profit-and-loss/", views.profit_and_loss_page, name="profit_and_loss"),
     path("comparison/", views.comparison_page, name="comparison"),
+    path("finance/", views.finance_overview_page, name="finance_overview"),
     path("stock/prices/", views.stock_prices, name="stock_prices"),
     path("stock/output/", views.stock_output, name="stock_output"),
     path("stock/opening/", views.stock_opening, name="stock_opening"),

@@ -1,0 +1,296 @@
+{% extends "layouts/app.html" %}
+{% load i18n static %}
+{% comment %}
+  The finance dashboard (views.finance_overview_page, finance_overview.py), for the director: the month's result in
+  one look — net profit large, seven headline figures with a year's sparkline, the bridge from revenue to profit,
+  the financial ratios, a year's trend, who bought and what sold, where the money is and what it was spent on, and
+  what needs attention. Every figure links to the page it comes from; «Печать / PDF» prints it on one sheet.
+{% endcomment %}
+
+{% block title %}{% translate "Finance overview" %}{% endblock %}
+
+{% block content %}
+  <div class="fo-dashboard">
+    {# The month #}
+    <div class="card mb-3 fo-head">
+      <div class="card-body py-3 px-4 d-flex flex-wrap align-items-center gap-2">
+        <div class="me-2">
+          <div class="text-muted fs-2 text-uppercase fw-semibold fo-eyebrow">{% translate "Finance overview" %}</div>
+          <div class="d-flex align-items-center gap-2">
+            <a href="?month={{ previous_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary fo-noprint" aria-label="{% translate "Previous month" %}">‹</a>
+            <span class="fs-6 fw-bold text-capitalize">{{ month|date:"F Y" }}</span>
+            <a href="?month={{ next_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary fo-noprint" aria-label="{% translate "Next month" %}">›</a>
+            {% if overview.closed %}<span class="badge bg-success-subtle text-success"><iconify-icon icon="solar:lock-keyhole-minimalistic-line-duotone"></iconify-icon> {% translate "closed" %}</span>
+            {% elif overview.day.month == today.month and overview.day.year == today.year %}<span class="badge bg-info-subtle text-info">{% blocktranslate with day=overview.day|date:"d.m.Y" %}to {{ day }}{% endblocktranslate %}</span>{% endif %}
+          </div>
+        </div>
+        <div class="ms-auto d-flex flex-wrap gap-2 fo-noprint">
+          <a href="{% url 'reporting:profit_and_loss' %}?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary"><iconify-icon icon="solar:graph-up-line-duotone"></iconify-icon> {% translate "Profit & loss" %}</a>
+          <a href="{% url 'reporting:balance_sheet' %}?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary"><iconify-icon icon="solar:scale-line-duotone"></iconify-icon> {% translate "Balance sheet" %}</a>
+          <a href="{% url 'reporting:comparison' %}" class="btn btn-sm bg-secondary-subtle text-secondary"><iconify-icon icon="solar:chart-2-line-duotone"></iconify-icon> {% translate "Comparative report" %}</a>
+          <button type="button" class="btn btn-sm btn-dark" data-fo-print><iconify-icon icon="solar:printer-minimalistic-line-duotone"></iconify-icon> {% translate "Print / PDF" %}</button>
+        </div>
+      </div>
+    </div>
+
+    {# The result, large; then the headline figures #}
+    <div class="row g-3 mb-3">
+      {% with hero=overview.hero %}
+        <div class="col-xl-4">
+          <a href="{{ hero.href }}" class="card fo-hero {% if hero.value < 0 %}fo-hero-loss{% endif %} h-100 mb-0 text-decoration-none">
+            <div class="card-body p-4 d-flex flex-column">
+              <div class="d-flex align-items-center gap-2 fo-hero-label"><iconify-icon icon="solar:wallet-money-line-duotone"></iconify-icon> {% translate "Net profit of the month" %}</div>
+              <div class="fo-hero-value">$ {{ hero.value|floatformat:"0g" }}</div>
+              <div class="fo-hero-sub">
+                {% with margin=overview.ratios.3 %}{% if margin.value is not None %}{% translate "net margin" %} {{ margin.value|floatformat:"1" }} %{% endif %}{% endwith %}
+                {% if hero.change is not None %} · {% if hero.change > 0 %}+{% endif %}$ {{ hero.change|floatformat:"0g" }} {% translate "to the month before" %}{% endif %}
+              </div>
+              {% if hero.spark %}
+                <svg viewBox="0 0 100 30" preserveAspectRatio="none" class="fo-hero-spark mt-auto" aria-hidden="true">
+                  <polygon points="{{ hero.spark_area }}" class="fo-hero-spark-area"/>
+                  <polyline points="{{ hero.spark }}" fill="none" stroke-width="2" vector-effect="non-scaling-stroke"/>
+                </svg>
+                <div class="fo-hero-foot">{% translate "the last 12 months" %}</div>
+              {% endif %}
+            </div>
+          </a>
+        </div>
+      {% endwith %}
+      <div class="col-xl-8">
+        <div class="row g-2 h-100">
+          {% for tile in overview.tiles %}
+            {% if forloop.counter != 3 %}
+              <div class="col-6 col-md-4 col-xl-4">
+                <a href="{{ tile.href }}" class="card fo-tile fo-tile-{{ tile.tone }} h-100 mb-0 text-reset text-decoration-none">
+                  <div class="card-body p-2 px-3">
+                    <div class="d-flex align-items-center gap-2">
+                      <span class="fo-tile-icon"><iconify-icon icon="{{ tile.icon }}"></iconify-icon></span>
+                      <div class="fo-tile-label text-truncate" title="{{ tile.label }}">{{ tile.label }}</div>
+                    </div>
+                    <div class="d-flex align-items-end gap-2 mt-1">
+                      <div class="min-w-0 flex-grow-1">
+                        <div class="fo-tile-value text-nowrap{% if not tile.percent and tile.value < 0 %} text-danger{% endif %}">
+                          {% if tile.value is None %}—{% elif tile.percent %}{{ tile.shown|floatformat:"1" }} %{% else %}$ {{ tile.value|floatformat:"0g" }}{% endif %}
+                        </div>
+                        {% if tile.change_display is not None %}
+                          <div class="fo-tile-change {% if tile.good %}text-success{% else %}text-danger{% endif %}">
+                            <iconify-icon icon="{% if tile.change >= 0 %}solar:arrow-right-up-line-duotone{% else %}solar:arrow-right-down-line-duotone{% endif %}"></iconify-icon>{% if tile.absolute %}{% if tile.change_display > 0 %}+{% endif %}$ {{ tile.change_display|floatformat:"0g" }}{% else %}{% if tile.change_display > 0 %}+{% endif %}{{ tile.change_display|floatformat:"1" }}{% if tile.percent %} {% translate "pp" %}{% else %} %{% endif %}{% endif %}
+                          </div>
+                        {% else %}
+                          <div class="fo-tile-change text-muted">{% translate "no previous month" %}</div>
+                        {% endif %}
+                      </div>
+                      {% if tile.spark %}<svg viewBox="0 0 100 30" preserveAspectRatio="none" class="fo-spark" aria-hidden="true"><polyline points="{{ tile.spark }}" fill="none" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>{% endif %}
+                    </div>
+                  </div>
+                </a>
+              </div>
+            {% endif %}
+          {% endfor %}
+          {# The ninth place: what needs attention, in one figure #}
+          <div class="col-6 col-md-4 col-xl-4">
+            <a href="#fo-attention" class="card fo-tile {% if overview.attention %}fo-tile-warning{% else %}fo-tile-success{% endif %} h-100 mb-0 text-reset text-decoration-none">
+              <div class="card-body p-2 px-3">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="fo-tile-icon"><iconify-icon icon="{% if overview.attention %}solar:danger-triangle-line-duotone{% else %}solar:check-circle-line-duotone{% endif %}"></iconify-icon></span>
+                  <div class="fo-tile-label">{% translate "Needs attention" %}</div>
+                </div>
+                <div class="fo-tile-value mt-1">{{ overview.attention|length }}</div>
+                <div class="fo-tile-change text-muted">{% if overview.attention %}{% translate "before closing the month" %}{% else %}{% translate "all in order" %}{% endif %}</div>
+              </div>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+      {# From revenue to net profit #}
+      <div class="col-xl-8">
+        <div class="card h-100 mb-0">
+          <div class="px-4 py-3 border-bottom d-flex align-items-center gap-2">
+            <h5 class="card-title mb-0">{% translate "From revenue to net profit" %}</h5>
+            <span class="text-muted fs-2 ms-auto fo-noprint">{% translate "click a bar to open its P&L line" %}</span>
+          </div>
+          <div class="card-body px-3 py-2"><div id="fo-bridge" style="min-height: 320px"></div></div>
+        </div>
+      </div>
+      {# Ratios #}
+      <div class="col-xl-4">
+        <div class="card h-100 mb-0">
+          <div class="px-4 py-3 border-bottom"><h5 class="card-title mb-0">{% translate "Financial ratios" %}</h5></div>
+          <div class="list-group list-group-flush">
+            {% for ratio in overview.ratios %}
+              <a href="{{ ratio.href }}" class="list-group-item list-group-item-action px-4 py-2 d-flex align-items-center gap-2" title="{{ ratio.hint }}">
+                <span class="fo-dot fo-dot-{{ ratio.status }}"></span>
+                <span class="fs-3 text-truncate">{{ ratio.label }}</span>
+                <span class="ms-auto fw-semibold text-nowrap">{% if ratio.value is None %}—{% elif ratio.unit == "x" %}{{ ratio.value|floatformat:"2" }}{% elif ratio.unit == "%" %}{{ ratio.value|floatformat:"1" }} %{% else %}{{ ratio.value|floatformat:"0" }} <span class="text-muted fw-normal fs-2">{{ ratio.unit }}</span>{% endif %}</span>
+              </a>
+            {% endfor %}
+          </div>
+          <div class="px-4 py-2 border-top text-muted fs-1">{% translate "Hover a ratio for what it means. Green — healthy, amber — watch, red — act." %}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+      {# A year of revenue and profit #}
+      <div class="col-xl-8">
+        <div class="card h-100 mb-0">
+          <div class="px-4 py-3 border-bottom d-flex align-items-center gap-2">
+            <h5 class="card-title mb-0">{% translate "Revenue and profit by month" %}</h5>
+            <span class="text-muted fs-2 ms-auto">{% translate "the system's months; earlier ones from the workbook's «Срав.таб»" %}</span>
+          </div>
+          <div class="card-body px-3 py-2">
+            {% if overview.chart.labels %}<div id="finance-chart" style="min-height: 300px"></div>{% else %}<div class="text-muted py-5 text-center">{% translate "No months with figures yet." %}</div>{% endif %}
+          </div>
+        </div>
+      </div>
+      {# What needs attention #}
+      <div class="col-xl-4" id="fo-attention">
+        <div class="card h-100 mb-0">
+          <div class="px-4 py-3 border-bottom"><h5 class="card-title mb-0">{% translate "Needs attention" %}</h5></div>
+          <ul class="list-group list-group-flush">
+            {% for tone, text, url in overview.attention %}
+              <li class="list-group-item px-4 py-2">
+                <a href="{{ url }}" class="d-flex gap-2 text-body text-decoration-none fo-attention">
+                  <iconify-icon icon="{% if tone == 'danger' %}solar:danger-circle-line-duotone{% elif tone == 'warning' %}solar:danger-triangle-line-duotone{% else %}solar:info-circle-line-duotone{% endif %}" class="text-{{ tone }} fs-5 flex-shrink-0"></iconify-icon>
+                  <span class="fs-3">{{ text }}</span>
+                  <iconify-icon icon="solar:alt-arrow-right-line-duotone" class="text-muted ms-auto flex-shrink-0"></iconify-icon>
+                </a>
+              </li>
+            {% empty %}
+              <li class="list-group-item px-4 py-4 text-success d-flex gap-2 align-items-center"><iconify-icon icon="solar:check-circle-line-duotone" class="fs-5"></iconify-icon> {% translate "Nothing to check: the month's figures are in order." %}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+      {# Who bought: the share bar, how much the month leans on a few, and each customer ranked #}
+      <div class="col-xl-5">
+        <div class="card h-100 mb-0 fo-customers">
+          <div class="px-4 py-3 border-bottom d-flex align-items-center gap-2">
+            <div>
+              <h5 class="card-title mb-0">{% translate "Revenue by customer" %}</h5>
+              <div class="text-muted fs-2">$ {{ overview.sold_total|floatformat:"0g" }} · {% blocktranslate count counter=overview.customer_count %}{{ counter }} customer{% plural %}{{ counter }} customers{% endblocktranslate %}</div>
+            </div>
+            <a href="{% url 'reporting:sales' %}?month={{ month|date:'Y-m' }}" class="ms-auto btn btn-sm bg-primary-subtle text-primary fo-noprint">{% translate "All" %} ›</a>
+          </div>
+          {% if overview.customers %}
+            {% with c=overview.concentration %}
+              <div class="px-4 pt-3">
+                <div class="fo-share-bar" role="img" aria-label="{% translate "Revenue by customer" %}">
+                  {% for customer in overview.customers %}<span style="width: {% widthratio customer.share 1 100 %}%; background: {{ customer.color }}" title="{{ customer.label }} · {% widthratio customer.share 1 100 %} %"></span>{% endfor %}
+                </div>
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                  <div class="fo-chip"><span class="text-muted">{% translate "Largest" %}</span> <b>{{ c.leader }}</b> {{ c.top1|floatformat:"1" }} %</div>
+                  <div class="fo-chip"><span class="text-muted">{% translate "Top 3" %}</span> <b>{{ c.top3|floatformat:"1" }} %</b></div>
+                  <div class="fo-chip fo-chip-{{ c.risk }}" title="{% translate "The largest customer's share: from 40 % the month depends on one buyer, from 25 % — watch it." %}">
+                    <iconify-icon icon="{% if c.risk == 'high' %}solar:danger-triangle-line-duotone{% elif c.risk == 'medium' %}solar:eye-line-duotone{% else %}solar:shield-check-line-duotone{% endif %}"></iconify-icon>
+                    {% if c.risk == "high" %}{% translate "depends on one customer" %}{% elif c.risk == "medium" %}{% translate "concentration — watch" %}{% else %}{% translate "well spread" %}{% endif %}
+                  </div>
+                </div>
+              </div>
+            {% endwith %}
+            <div class="list-group list-group-flush mt-2">
+              {% for customer in overview.customers %}
+                <a href="{{ customer.url }}" class="list-group-item list-group-item-action px-4 py-2 fo-customer">
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="fo-rank" style="--rank-color: {{ customer.color }}">{% if customer.color != "#adb5bd" %}{{ forloop.counter }}{% else %}…{% endif %}</span>
+                    <div class="min-w-0 flex-grow-1">
+                      <div class="d-flex align-items-baseline gap-2">
+                        <span class="fw-semibold text-truncate" title="{{ customer.label }}">{{ customer.name }}</span>
+                        {% if customer.short and customer.short != customer.label %}<span class="text-muted fs-1 text-truncate d-none d-md-inline" title="{{ customer.label }}">{{ customer.label }}</span>{% endif %}
+                        <span class="ms-auto fw-semibold text-nowrap">$ {{ customer.revenue|floatformat:"0g" }}</span>
+                      </div>
+                      <div class="d-flex align-items-center gap-2 mt-1">
+                        <div class="progress fo-bar flex-grow-1"><div class="progress-bar" style="width: {% widthratio customer.share 1 100 %}%; background: {{ customer.color }}"></div></div>
+                        <span class="fs-1 text-muted text-nowrap fo-num">{% widthratio customer.share 1 100 %} %</span>
+                      </div>
+                      <div class="d-flex flex-wrap gap-2 mt-1 fs-1 text-muted">
+                        <span>{{ customer.units|floatformat:"0g" }} {% translate "units" %}</span>
+                        {% if customer.margin is not None %}<span>· {% translate "margin" %} <b class="{% if customer.margin >= 45 %}text-success{% elif customer.margin >= 30 %}text-warning{% else %}text-danger{% endif %}">{{ customer.margin|floatformat:"1" }} %</b></span>{% endif %}
+                        {% if customer.change is not None %}<span class="{% if customer.change >= 0 %}text-success{% else %}text-danger{% endif %}">· <iconify-icon icon="{% if customer.change >= 0 %}solar:arrow-right-up-line-duotone{% else %}solar:arrow-right-down-line-duotone{% endif %}"></iconify-icon>{% if customer.change > 0 %}+{% endif %}{{ customer.change|floatformat:"0" }} % {% translate "to the month before" %}</span>{% endif %}
+                      </div>
+                    </div>
+                  </div>
+                </a>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="text-muted py-5 text-center">{% translate "No sales this month." %}</div>
+          {% endif %}
+        </div>
+      </div>
+      {# What sold #}
+      <div class="col-xl-7">
+        <div class="card h-100 mb-0">
+          <div class="px-4 py-3 border-bottom d-flex align-items-center"><h5 class="card-title mb-0">{% translate "Best-selling products" %}</h5><a href="{% url 'reporting:sales' %}?month={{ month|date:'Y-m' }}&by=products" class="ms-auto fs-2 fo-noprint">{% translate "All" %} ›</a></div>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 fo-products">
+              <thead><tr><th>{% translate "Product" %}</th><th class="num">{% translate "Units" %}</th><th class="num">{% translate "Revenue" %}</th><th class="num">{% translate "Cost" %}</th><th class="num">{% translate "Margin" %}</th></tr></thead>
+              <tbody>
+                {% for name, revenue, cost, percent, units, share in overview.products %}
+                  <tr>
+                    <td><div class="text-truncate fo-product-name" title="{{ name }}">{{ name }}</div><div class="progress fo-bar mt-1"><div class="progress-bar" style="width: {% widthratio share 1 100 %}%"></div></div></td>
+                    <td class="num text-muted">{{ units|floatformat:"0g" }}</td>
+                    <td class="num fw-semibold">$ {{ revenue|floatformat:"0g" }}</td>
+                    <td class="num text-muted">$ {{ cost|floatformat:"0g" }}</td>
+                    <td class="num">{% if percent is not None %}<span class="badge {% if percent >= 45 %}bg-success-subtle text-success{% elif percent >= 30 %}bg-warning-subtle text-warning{% else %}bg-danger-subtle text-danger{% endif %}">{{ percent|floatformat:"1" }} %</span>{% endif %}</td>
+                  </tr>
+                {% empty %}
+                  <tr><td colspan="5" class="text-muted py-4 text-center">{% translate "No sales this month." %}</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      {# Where the money is #}
+      <div class="col-lg-5">
+        <div class="card h-100 mb-0">
+          <div class="px-4 py-3 border-bottom d-flex align-items-center"><h5 class="card-title mb-0">{% translate "Where the money is" %}</h5><span class="ms-auto fw-semibold">$ {{ overview.cash_total|floatformat:"0g" }}</span></div>
+          <div class="card-body px-4 py-3">
+            {% for label, amount, url in overview.cash %}
+              <a href="{{ url }}" class="d-block text-body text-decoration-none mb-2 fo-bar-row">
+                <div class="d-flex justify-content-between fs-3"><span class="text-truncate me-2">{{ label }}</span><span class="text-nowrap">$ {{ amount|floatformat:"0g" }}</span></div>
+                <div class="progress fo-bar"><div class="progress-bar bg-success" style="width: {% widthratio amount overview.cash_total 100 %}%"></div></div>
+              </a>
+            {% empty %}
+              <div class="text-muted">{% translate "No money on the accounts." %}</div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      {# What the month was spent on #}
+      <div class="col-lg-7">
+        <div class="card h-100 mb-0">
+          <div class="px-4 py-3 border-bottom d-flex align-items-center"><h5 class="card-title mb-0">{% translate "What the month was spent on" %}</h5><span class="ms-auto fw-semibold">$ {{ overview.expenses_total|floatformat:"0g" }}</span></div>
+          <div class="card-body px-4 py-3">
+            {% for label, amount, share, url in overview.expenses %}
+              <a href="{{ url }}" class="d-block text-body text-decoration-none mb-2 fo-bar-row">
+                <div class="d-flex justify-content-between fs-3"><span class="text-truncate me-2">{{ label }}</span><span class="text-nowrap">$ {{ amount|floatformat:"0g" }} <span class="text-muted fs-2">· {% widthratio amount overview.expenses_total 100 %} %</span></span></div>
+                <div class="progress fo-bar"><div class="progress-bar bg-danger" style="width: {% widthratio amount overview.expenses_total 100 %}%"></div></div>
+              </a>
+            {% empty %}
+              <div class="text-muted">{% translate "No expenses this month." %}</div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {{ overview.chart|json_script:"finance-chart-data" }}
+  {{ bridge|json_script:"fo-bridge-data" }}
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'matdash/libs/apexcharts/dist/apexcharts.min.js' %}"></script>
+  <script src="{% static 'js/finance_overview.js' %}"></script>
+{% endblock %}

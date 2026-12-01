@@ -120,6 +120,8 @@ class Item:
     workbook_start: Decimal | None = None
     register: bool = False  # from the month's «ОС» register (lines 100–110)
     url: str = ""  # the page the figure comes from (``LINKS``)
+    start_url: str = ""  # and the page the opening comes from (the same page's opening, the cash book to the eve)
+    closed_start: Decimal | None = None  # the previous month's end as closed, when it differs from the opening
 
     @property
     def heading(self) -> bool:
@@ -177,8 +179,55 @@ class Sheet:
 
     @property
     def balanced(self) -> bool:
+        return abs(self.difference) < CENT
+
+    @property
+    def difference(self) -> Decimal:
+        """Total assets (430) less total liabilities (750) at the end: zero when the sheet balances."""
         items = self.items
-        return abs(items["430"].end - items["750"].end) < CENT
+        return items["430"].end - items["750"].end
+
+    @property
+    def start_difference(self) -> Decimal:
+        """The same at the start (the previous month's end, as closed or worked out)."""
+        items = self.items
+        return items["430"].start - items["750"].start
+
+    @property
+    def workbook_difference(self) -> Decimal | None:
+        """The same in the workbook's «Баланс», when loaded for the month."""
+        items = self.items
+        if items["430"].workbook_end is None or items["750"].workbook_end is None:
+            return None
+        return items["430"].workbook_end - items["750"].workbook_end
+
+    @property
+    def opening_differences(self) -> list:
+        """The lines whose opening (from the sources) differs from the previous month's end as it was closed."""
+        return [item for item in self.assets + self.liabilities if item.closed_start is not None]
+
+    @property
+    def start_balanced(self) -> bool:
+        return abs(self.start_difference) < CENT
+
+    @property
+    def start_rounding(self) -> bool:
+        """The opening differs by less than a dollar: the workbook's rounding, not a missing figure."""
+        return abs(self.start_difference) < TOLERANCE
+
+    @property
+    def rounding(self) -> bool:
+        return abs(self.difference) < TOLERANCE
+
+    @property
+    def check(self) -> str:
+        """Assets against liabilities: "ok" — equal, at the start and the end; "warn" — equal at the end, but the
+        opening differs (or the end by less than a dollar, rounding); "bad" — the end differs."""
+        if not self.balanced and not self.rounding:
+            return "bad"
+        if not self.balanced or not self.start_balanced or self.opening_differences:
+            return "warn"
+        return "ok"
 
     @property
     def has_workbook(self) -> bool:
@@ -325,19 +374,15 @@ FIXED = ("100", "105", "106", "110")
 
 
 def fixed_assets(month: datetime.date) -> dict | None:
-    """{100: at the start, 105: came in, 106: went out, 110: depreciation} of the month's «ОС» register (loaded
-    from the workbook), or None when it has none."""
-    from django.db.models import Sum
+    """{100: at the start, 105: came in, 106: went out, 110: depreciation} of the month's «ОС» register — its own, or
+    carried from the month before (register.py) — or None when it has none."""
+    from . import register
 
-    from .models import FixedAssetLine
-
-    lines = FixedAssetLine.objects.filter(month=month)
-    if not lines.exists():
+    lines, source = register.register(month)
+    if source not in (register.STORED, register.CARRIED):
         return None
-    sums = lines.aggregate(opening=Sum("opening"), added=Sum("added"), disposed=Sum("disposed"),
-                           depreciation=Sum("depreciation"))  # fmt: skip
-    return {"100": sums["opening"] or ZERO, "105": sums["added"] or ZERO, "106": sums["disposed"] or ZERO,
-            "110": sums["depreciation"] or ZERO}  # fmt: skip
+    sums = register.totals(lines)
+    return {"100": sums["opening"], "105": sums["added"], "106": sums["disposed"], "110": sums["depreciation"]}
 
 
 def _fixed_end(month: datetime.date, depth: int = 0) -> Decimal:
@@ -411,6 +456,51 @@ def _totals(result: dict, balancing: bool):
             result[code] = total(source)
 
 
+def opening(month: datetime.date) -> dict:
+    """{code: USD} at the month's start, each from its source's opening — the figures the pages open the month with:
+    stock: «Остатки в USD»'s opening; receivables and payables: each «Дт-Кт» row's opening; cash: the cash desks
+    and the bank at the previous day's end; fixed assets: the «ОС» register's start; typed lines: as typed up to the
+    previous month. Line 650 balances it. Nothing here is typed over: correct the source and the opening follows."""
+    from finance_saber.settlements import dtkt
+    from finance_saber.settlements.models import SUPPLIER_SECTIONS
+
+    from . import stock_zone
+
+    month = first_of(month)
+    eve = month - datetime.timedelta(days=1)
+    previous = previous_month(month)
+    result = {}
+    carried = typed(previous)
+    before = figures_at(eve)  # the previous month's end: what has no source of its own here is carried from it
+    for code, _label, source in ASSETS + LIABILITIES:
+        if source == "input":
+            result[code] = carried[code] if code in carried else before.get(code, ZERO)
+    zone = stock_zone.build(month)
+    if zone.has_opening:
+        result["150"] = sum((line.opening.usd for line in zone.materials.lines
+                             if line.item.kind != line.item.Kind.SERVICE), ZERO)  # fmt: skip
+        result["180"] = sum((line.opening.usd for line in zone.goods.lines), ZERO)
+    else:
+        result["150"], result["180"] = before.get("150", ZERO), before.get("180", ZERO)
+    sums = {"250": ZERO, "260": ZERO, "630": ZERO, "640": ZERO}
+    for line in dtkt.build(month).lines:
+        if not line.counted:
+            continue
+        supplier = line.row.section in SUPPLIER_SECTIONS
+        if line.opening > 0:
+            sums["260" if supplier else "250"] += line.opening
+        elif line.opening < 0:
+            sums["640" if supplier else "630"] -= line.opening
+    result.update(sums)
+    cash = Figures(eve)
+    result["340"], result["360"] = cash.cash_desk(), cash.bank()
+    result["370"], result["380"] = cash.bank_currency(), cash.card()
+    register = fixed_assets(month)
+    result["120"] = register["100"] if register is not None else _fixed_end(previous)
+    _totals(result, balancing=True)
+    return {code: value.quantize(CENT) if isinstance(value, Decimal) else value for code, value in result.items()}
+
+
 def figures_at(day: datetime.date) -> dict:
     """{code: USD} at the end of ``day``: a closed month's end as closed, else worked out."""
     month = first_of(day)
@@ -463,6 +553,35 @@ def _link(code: str, month: datetime.date, day: datetime.date) -> str:
     return f"{url}?month={month:%Y-%m}{extra}"
 
 
+def _start_link(code: str, month: datetime.date) -> str:
+    """The page behind a line's opening: the month's own page (its opening column), the cash book up to the eve,
+    the «ОС» register's start; a typed line, the previous month's balance sheet."""
+    from urllib.parse import urlencode
+
+    from django.urls import NoReverseMatch, reverse
+
+    eve = month - datetime.timedelta(days=1)
+    if code == "120":
+        return f"{reverse('reporting:fixed_assets')}?month={month:%Y-%m}"
+    if code in TYPED or code == "650":
+        return f"{reverse('reporting:balance_sheet')}?month={eve:%Y-%m}"
+    if code not in LINKS or code in FIXED:
+        return ""
+    name, kwargs, extra = LINKS[code]
+    try:
+        url = reverse(name, kwargs=kwargs)
+    except NoReverseMatch:
+        return ""
+    if name == "cashbook:operations":  # the previous month's operations: its balance at the eve
+        query = {"date_from": eve.replace(day=1).isoformat(), "date_to": eve.isoformat()}
+        if extra:
+            query["account"] = extra
+        return f"{url}?{urlencode(query)}"
+    if name == "reporting:profit_and_loss":
+        return ""
+    return f"{url}?month={month:%Y-%m}{extra}"
+
+
 def build(day: datetime.date) -> Sheet:
     """The balance sheet at the end of ``day``, opening with the previous month's end, beside the workbook's."""
     from .models import BalanceWorkbook
@@ -472,8 +591,13 @@ def build(day: datetime.date) -> Sheet:
     is_month_end = day >= month_end
     day = min(day, month_end)
     end = figures_at(day)
-    previous_end = month - datetime.timedelta(days=1)
-    start = figures_at(previous_end)
+    from . import pnl
+
+    start = opening(month)  # from the sources' openings, as the end is from the sources
+    following = (month_end + datetime.timedelta(days=1)).replace(day=1)
+    before_system = is_month_end and not pnl.counted(month) and pnl.counted(following)
+    closed_before = _closed(previous_month(month))
+    kept_before = closed_before.figures if closed_before is not None else None
     workbook = {line.code: line for line in BalanceWorkbook.objects.filter(form="balance", month=month)}
 
     def items(rows):
@@ -482,7 +606,15 @@ def build(day: datetime.date) -> Sheet:
             item = Item(code, label, source)
             if code is not None:
                 item.end, item.start = end.get(code, ZERO), start.get(code, ZERO)
-                item.url = _link(code, month, day)
+                # A month before the system: its end is the next month's opening, on that month's pages.
+                item.url = _start_link(code, following) if before_system else _link(code, month, day)
+                if before_system and (code in TYPED or code == "650"):
+                    item.url = ""  # typed here, or balancing: no other page behind it
+                item.start_url = _start_link(code, month)
+                if kept_before is not None and not isinstance(source, tuple) and code in kept_before:
+                    kept = Decimal(kept_before[code])
+                    if abs(kept - item.start) >= TOLERANCE:
+                        item.closed_start = kept
                 line = workbook.get(code)
                 if line is not None and is_month_end:
                     item.workbook_end, item.workbook_start = line.end, line.start
@@ -508,11 +640,14 @@ def close(month: datetime.date, user=None, note: str = ""):
     from finance_saber.production import periods
     from finance_saber.production.models import ClosedPeriod
 
+    from . import pnl
     from .models import BalanceClose
 
     month_end = month_span(month)[1]
     if not BalanceClose.objects.filter(month=month).exists():  # closed already (the workbook's opening): kept
-        figures = compute(month_end)
+        following = month_end + datetime.timedelta(days=1)
+        # A month before the system has no sources of its own: its end is the next month's opening.
+        figures = compute(month_end) if pnl.counted(month) else opening(following)
         BalanceClose.objects.create(
             month=month, figures={code: str(value.quantize(CENT)) for code, value in figures.items()}, closed_by=user
         )
@@ -520,6 +655,25 @@ def close(month: datetime.date, user=None, note: str = ""):
     if until is None or until < month_end:
         note = (note or "Баланс: месяц закрыт")[:255]
         ClosedPeriod.objects.create(closed_until=month_end, note=note, created_by=user)
+
+
+LEAVES = [code for code, _label, source in ASSETS + LIABILITIES if code is not None and not isinstance(source, tuple)]
+
+
+def _containing(code: str) -> list[str]:
+    """The totals a line is in, directly or through another total (120 → 130 → 430)."""
+    parents = {}
+    for total, _label, source in ASSETS + LIABILITIES:
+        if isinstance(source, tuple):
+            for part in source:
+                parents.setdefault(part, []).append(total)
+    found, todo = [], list(parents.get(code, []))
+    while todo:
+        total = todo.pop()
+        if total not in found:
+            found.append(total)
+            todo.extend(parents.get(total, []))
+    return found
 
 
 def locked(month: datetime.date) -> bool:
@@ -648,4 +802,7 @@ def load_fixed_assets(book, month: datetime.date) -> int:
         line.work_out_depreciation()
     FixedAssetLine.objects.filter(month=month).delete()
     FixedAssetLine.objects.bulk_create(lines)
+    from . import register
+
+    register.sync_next(month)  # the next month opens with this one's closing
     return len(lines)

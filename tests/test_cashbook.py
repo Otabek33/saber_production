@@ -226,6 +226,25 @@ def test_edit_operation(signed_in, desk, salary):
     assert (operation.amount, operation.date) == (D("150"), datetime.date(2026, 10, 21))
 
 
+def test_the_edit_page(signed_in, desk, salary):
+    """The edit page: the three steps, the preview, where the operation came from and cancelling it; in a closed
+    month it says so and can't be saved."""
+    from finance_saber.production.models import ClosedPeriod
+
+    operation = make(desk, salary, Kind.EXPENSE, Account.CARD, "100")
+    Operation.objects.filter(pk=operation.pk).update(source="fin-kassa:2026-10-01:card:expense:100")
+    url = reverse("cashbook:operation_edit", kwargs={"desk": desk.slug, "pk": operation.pk})
+    page = signed_in.get(url)
+    html = page.content.decode()
+    assert page.status_code == 200 and "data-op-preview" in html and "data-operation-edit" in html
+    assert page.context["source_label"] and page.context["currencies"]["cash_usd"] == "USD"
+    assert reverse("cashbook:operation_cancel", kwargs={"desk": desk.slug, "pk": operation.pk}) in html
+    assert not page.context["locked"]
+    ClosedPeriod.objects.create(closed_until=operation.date)
+    page = signed_in.get(url)
+    assert page.context["locked"] and "data-op-save" in page.content.decode()
+
+
 def test_cancel_and_restore_operation(signed_in, desk, salary):
     operation = make(desk, salary, Kind.EXPENSE, Account.CARD, "100")
     url = reverse("cashbook:operation_cancel", kwargs={"desk": desk.slug, "pk": operation.pk})

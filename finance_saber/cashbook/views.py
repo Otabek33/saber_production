@@ -256,7 +256,31 @@ class OperationUpdateView(PermissionMixin, DeskMixin, SuccessMessageMixin, Updat
         return safe_next(self.request, self.request.GET.get("next"), self.desk.get_absolute_url())
 
     def get_context_data(self, **kwargs):
-        return super().get_context_data(back_url=self.get_success_url(), **kwargs)
+        from finance_saber.production import periods
+
+        until = periods.closed_until()
+        locked = periods.message(until) if periods.is_closed(self.object.date, until) else ""
+        return super().get_context_data(
+            back_url=self.get_success_url(),
+            currencies={str(account): currency for account, currency in ACCOUNT_CURRENCY.items()},
+            locked=locked,
+            source_label=_source_label(self.object.source),
+            **kwargs,
+        )
+
+
+SOURCES = (  # where an operation came from, by its ``source`` prefix
+    ("fin-kassa:", _("«Фин касса» import")),
+    ("fin:", _("«Фин оборот» import")),
+    ("bank", _("Bank statement")),
+    ("correction", _("Correction")),
+)
+
+
+def _source_label(source: str) -> str:
+    if not source:
+        return ""
+    return next((str(label) for prefix, label in SOURCES if source.startswith(prefix)), _("Import"))
 
 
 @require_POST

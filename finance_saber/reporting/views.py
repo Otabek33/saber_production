@@ -95,13 +95,21 @@ def expense_detail(request):
     column = request.GET.get("column") if request.GET.get("column") in expenses.COLUMNS else ""
     categories = [int(pk) for pk in request.GET.get("categories", "").split(",") if pk.isdigit()]
     items = expenses.detail(start, end, line, column, categories)
+    total = sum((item["usd"] or expenses.ZERO) for item in items)
+    in_pnl = None
+    if line is not None and line.with_vat:  # the P&L takes a bank payment without its 12 % VAT, as «Расходы» does
+        from .pnl import VAT_SHARE
+
+        def taken(item):
+            operation = item.get("operation")
+            bank = operation is not None and expenses.column_of(operation) == "bank"
+            return (item["usd"] or expenses.ZERO) * (VAT_SHARE if bank else 1)
+
+        in_pnl = sum((taken(item) for item in items), expenses.ZERO)
     return render(
         request,
         "reporting/expense_detail.html",
-        {
-            "month": month, "line": line, "column": column, "items": items,
-            "total": sum((item["usd"] or expenses.ZERO) for item in items),
-        },
+        {"month": month, "line": line, "column": column, "items": items, "total": total, "in_pnl": in_pnl},
     )  # fmt: skip
 
 
@@ -694,6 +702,7 @@ def profit_and_loss_page(request):
     return render(request, "reporting/profit_and_loss.html", {
         "statement": statement, "month": month, "previous_month": previous, "next_month": following,
         "history": daily.month_history(month), "can_edit": request.user.has_perms(BALANCE_EDIT),
+        "open_line": request.GET.get("open", ""),
     })  # fmt: skip
 
 
@@ -703,7 +712,7 @@ def fixed_assets_page(request):
     out, its depreciation and what it is left at; the balance sheet's lines 100–120 are its sums."""
     from django.contrib import messages as flash
 
-    from . import balance_sheet
+    from . import balance_sheet, register
     from .models import FixedAssetLine
 
     month = _month(request)
@@ -712,7 +721,18 @@ def fixed_assets_page(request):
         from finance_saber.settlements.models import DtKtRow
 
         rows = DtKtRow.objects.in_bulk()
+        first = register.previous_closing(month) is None  # the register's first month: its opening may be corrected
         for line in FixedAssetLine.objects.filter(month=month):
+            opening = (request.POST.get(f"opening-{line.pk}") or "").replace(" ", "").replace(" ", "")
+            if first and opening:
+                try:
+                    value = Decimal(opening.replace(",", ".")).quantize(Decimal("0.01"))
+                except InvalidOperation:
+                    flash.error(request, _("%(name)s: the opening is not a number.") % {"name": line.name})
+                else:
+                    if value != line.opening:
+                        line.opening = value
+                        line.opening_price = value / line.opening_quantity if line.opening_quantity else Decimal(0)
             value = request.POST.get(f"paid-{line.pk}")
             if value is not None:
                 line.paid_from = rows.get(int(value)) if value.isdigit() else None
@@ -726,8 +746,15 @@ def fixed_assets_page(request):
                 except InvalidOperation:
                     flash.error(request, _("%(name)s: the initial cost is not a number.") % {"name": line.name})
             line.work_out_depreciation()
-            line.save(update_fields=["paid_from", "useful_life", "cost", "depreciation"])
+            line.save(update_fields=["paid_from", "useful_life", "cost", "depreciation", "opening", "opening_price"])
+        register.sync_next(month)  # the next month opens with this one's closing
         flash.success(request, _("Saved: depreciation worked out, and the «Дт-Кт» rows credited with what came in."))
+        return redirect(here)
+    if request.method == "POST" and request.POST.get("action") == "keep":
+        count = register.keep(month)
+        if count:
+            flash.success(request, _("The month's register is kept: %(count)s assets, opening at last month's closing.")
+                          % {"count": count})  # fmt: skip
         return redirect(here)
     if request.method == "POST" and request.FILES.get("file"):
         import openpyxl
@@ -743,13 +770,18 @@ def fixed_assets_page(request):
             else:
                 flash.error(request, _("The workbook has no «ОС» sheet, or it lists no assets."))
         return redirect(f"{reverse('reporting:fixed_assets')}?month={month:%Y-%m}")
-    lines = list(FixedAssetLine.objects.filter(month=month))
-    totals = {name: sum((getattr(line, name) for line in lines), Decimal(0))
-              for name in ("opening", "added", "disposed", "depreciation", "closing")}  # fmt: skip
-    previous_end = balance_sheet.figures_at(month - datetime.timedelta(days=1)).get("120") if lines else None
+    lines, source = register.register(month)
+    totals = register.totals(lines)
+    differences = register.opening_differences(month, lines) if source == register.STORED else []
+    previous_end = None
+    if source == register.STORED and register.previous_closing(month) is None:  # no register before: line 120
+        previous_end = balance_sheet.figures_at(month - datetime.timedelta(days=1)).get("120")
     start_difference = (totals["opening"] - previous_end) if previous_end is not None else None
     if start_difference is not None and abs(start_difference) < 1:
         start_difference = None
+    from finance_saber.production import periods
+
+    locked = periods.is_closed(month)
     previous, following = _months(month)
     # Each «Дт-Кт» row assets were paid from: what it was paid this month, what came in, what is left
     payments = []
@@ -767,6 +799,10 @@ def fixed_assets_page(request):
 
     return render(request, "reporting/fixed_assets.html", {
         "month": month, "previous_month": previous, "next_month": following, "lines": lines, "totals": totals,
+        "source": source, "differences": differences, "locked": locked,
+        "editable": source == register.STORED and request.user.has_perms(BALANCE_EDIT),
+        "opening_editable": source == register.STORED and request.user.has_perms(BALANCE_EDIT)
+        and register.previous_closing(month) is None and not locked,
         "previous_end": previous_end, "start_difference": start_difference, "payments": payments,
         "rows": DtKtRow.objects.filter(is_active=True).order_by("name") if request.user.has_perms(BALANCE_EDIT)
         else [], "can_edit": request.user.has_perms(BALANCE_EDIT),
@@ -832,3 +868,24 @@ def _comparison_xlsx(report):
     money = set(range(1, len(headers)))
     sheet = exports.Sheet(_("Comparative report"), headers, rows, money_columns=money)
     return exports.xlsx_response(exports.dated_filename("comparative_report"), [sheet])
+
+
+@permission(view="reporting.view_reportline")
+@memo_on_get
+def finance_overview_page(request):
+    """The finance dashboard: the month's P&L and balance sheet in headline figures beside the month before, a year's
+    trend, where the money is, what the month was spent on, and what needs attention before closing it."""
+    from . import finance_overview
+
+    month = _month(request)
+    overview = finance_overview.build(month, request.user)
+    previous, following = _months(month)
+    bridge = []  # each step as a floating bar: a total from zero, a change from the running total before it
+    for label, amount, running, kind, url in overview.bridge:
+        start = 0.0 if kind == "total" else float(running - amount)
+        bridge.append({"label": str(label), "start": round(start), "end": round(float(running)), "kind": kind,
+                       "amount": round(float(amount)), "url": url})  # fmt: skip
+    return render(request, "reporting/finance_overview.html", {
+        "overview": overview, "month": month, "previous_month": previous, "next_month": following,
+        "today": timezone.localdate(), "bridge": bridge,
+    })  # fmt: skip

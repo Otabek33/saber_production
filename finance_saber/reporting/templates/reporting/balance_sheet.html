@@ -73,6 +73,46 @@
     </div>
   {% endwith %}
 
+  {# Assets against liabilities: they must be equal #}
+  {% with items=sheet.items %}
+    <div class="card mb-3 bs-check bs-check-{{ sheet.check }}" role="status">
+      <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-3">
+        <span class="bs-check-icon"><iconify-icon icon="{% if sheet.check == 'ok' %}solar:check-circle-line-duotone{% else %}solar:danger-triangle-line-duotone{% endif %}"></iconify-icon></span>
+        <div class="me-auto">
+          <div class="fw-semibold">{% if sheet.check == "ok" %}{% translate "The balance sheet balances: total assets equal total liabilities." %}{% elif sheet.check == "warn" and sheet.balanced and sheet.opening_differences %}{% translate "The balance sheet balances; its opening differs from the previous month as closed." %}{% elif sheet.check == "warn" and sheet.balanced %}{% translate "The balance sheet balances at the end, but not at the start." %}{% elif sheet.check == "warn" %}{% translate "Total assets and total liabilities differ by less than a dollar." %}{% else %}{% translate "The balance sheet doesn't balance: total assets and total liabilities differ." %}{% endif %}</div>
+          <div class="fs-2 text-muted">{% translate "Line 650 (owed to the founders) is the balancing item: worked out by the system, the sheet always balances. A difference comes from figures kept as they are — a closed month, the opening taken from the workbook." %}</div>
+        </div>
+        <div class="bs-check-figures">
+          <div><span class="text-muted">{% translate "Assets" %} (430)</span><b>{{ items.430.end|floatformat:"2g" }}</b></div>
+          <div><span class="text-muted">{% translate "Liabilities" %} (750)</span><b>{{ items.750.end|floatformat:"2g" }}</b></div>
+          <div><span class="text-muted">{% translate "Difference" %}</span><b class="{% if sheet.balanced %}text-success{% elif sheet.rounding %}text-warning{% else %}text-danger{% endif %}">{% if sheet.balanced %}0{% else %}{{ sheet.difference|floatformat:"2g" }}{% endif %}</b></div>
+        </div>
+      </div>
+      {% if not sheet.balanced or not sheet.start_balanced or sheet.workbook_difference or sheet.opening_differences %}
+        <div class="card-body pt-0 pb-2 px-3 fs-3">
+          <ul class="mb-0 ps-3">
+            {% if not sheet.balanced %}
+              <li>{% blocktranslate with day=sheet.day|date:"d.m.Y" difference=sheet.difference|floatformat:"2g" %}At {{ day }}: assets exceed liabilities by {{ difference }} (a negative figure: liabilities exceed assets).{% endblocktranslate %}
+                {% if sheet.rounding %}<span class="text-muted">{% translate "Less than a dollar: the workbook's rounding." %}</span>{% elif sheet.closed %}{% translate "The month is closed: its figures are kept as they were closed. Reopen it (the administrator), correct what is wrong and close it again." %}{% else %}{% translate "Check the lines typed by finance." %}{% endif %}</li>
+            {% endif %}
+            {% if not sheet.start_balanced %}
+              <li>{% blocktranslate with assets=items.430.start|floatformat:"2g" liabilities=items.750.start|floatformat:"2g" difference=sheet.start_difference|floatformat:"2g" %}At the start: assets {{ assets }}, liabilities {{ liabilities }} — they differ by {{ difference }}. The opening is the previous month's end as closed (or taken from the workbook): check that month's balance sheet.{% endblocktranslate %}
+                {% if sheet.start_rounding %}<span class="text-muted">{% translate "Less than a dollar: the workbook's rounding." %}</span>{% endif %}
+                <a href="?month={{ previous_month|date:'Y-m' }}">{% translate "Previous month" %} ›</a></li>
+            {% endif %}
+            {% if sheet.opening_differences %}
+              <li>{% translate "The opening comes from the sources (each figure opens its page); the previous month was closed with other figures here — correct the source, not the balance sheet:" %}
+                {% for item in sheet.opening_differences %}<a href="{{ item.start_url }}"><b>{{ item.code }}</b></a> {{ item.start|floatformat:"2g" }} <span class="text-muted">({% translate "closed" %} {{ item.closed_start|floatformat:"2g" }})</span>{% if not forloop.last %}; {% endif %}{% endfor %}</li>
+            {% endif %}
+            {% if sheet.workbook_difference %}
+              <li class="text-muted">{% blocktranslate with difference=sheet.workbook_difference|floatformat:"2g" %}The workbook's own «Баланс» doesn't balance either: its assets and liabilities differ by {{ difference }}.{% endblocktranslate %}</li>
+            {% endif %}
+          </ul>
+        </div>
+      {% endif %}
+    </div>
+  {% endwith %}
+
   {% if owed_by_pnl is not None %}
     {% with balance_owed=sheet.items|get:"650" %}
       <div class="card mb-3">
@@ -140,6 +180,7 @@
     </div>
   </div>
   {% if editing %}</form>{% endif %}
+
 
   {% if can_edit %}
     <div class="card mt-3">

@@ -21,7 +21,9 @@
     var cost = row.querySelector("input[name^='cost-']");
     if (!life) return;
     var months = number(life.value);
-    var start = number(row.dataset.opening) + number(row.dataset.added);
+    var openingInput = row.querySelector("[data-fa-opening]");
+    var opening = openingInput && number(openingInput.value) !== null ? number(openingInput.value) : number(row.dataset.opening);
+    var start = opening + number(row.dataset.added);
     var left = start - number(row.dataset.disposed);
     var charge;
     var how;
@@ -43,9 +45,31 @@
     row.classList.add("table-warning");
   }
 
+  // The register's first month: the openings typed add up beside the previous month's line 120.
+  var total = document.querySelector("[data-fa-opening-total]");
+  function sumOpenings() {
+    if (!total) return;
+    var sum = 0;
+    document.querySelectorAll("[data-fa-row]").forEach(function (row) {
+      var input = row.querySelector("[data-fa-opening]");
+      sum += input && number(input.value) !== null ? number(input.value) : number(row.dataset.opening) || 0;
+    });
+    total.querySelector("[data-fa-opening-sum]").textContent = money(sum);
+    var target = number(total.dataset.target);
+    var diff = total.querySelector("[data-fa-opening-diff]");
+    if (diff && target !== null) {
+      var gap = Math.round((sum - target) * 100) / 100 || 0;
+      if (Math.abs(gap) < 0.005) gap = 0;
+      diff.textContent = money(gap);
+      total.classList.toggle("bg-success-subtle", Math.abs(gap) < 0.01);
+      total.classList.toggle("bg-warning-subtle", Math.abs(gap) >= 0.01);
+    }
+  }
+
   document.querySelectorAll("[data-fa-row]").forEach(function (row) {
-    row.querySelectorAll("input[name^='life-'], input[name^='cost-']").forEach(function (input) {
-      input.addEventListener("input", function () { work(row); });
+    row.querySelectorAll("input[name^='life-'], input[name^='cost-'], [data-fa-opening]").forEach(function (input) {
+      input.addEventListener("input", function () { work(row); sumOpenings(); });
     });
   });
+  sumOpenings();
 })();

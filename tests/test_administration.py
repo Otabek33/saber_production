@@ -226,7 +226,7 @@ def test_operator_enters_sales_and_sees_nothing_else(client, operator):
     sections = {str(entry.label): [str(child.label) for child in entry.links] for entry in menu}
     assert set(sections) == {"Главная", "Производство", "Финансы"}
     assert sections["Производство"] == ["Отгрузки"]
-    assert sections["Финансы"] == ["Взаиморасчёты", "Компенсации дистрибьюторам"]  # in «Фин оборот»
+    assert sections["Финансы"] == ["Дт-Кт", "Компенсации"]  # in «Взаиморасчёты»
     assert client.get(reverse("production:shipments")).status_code == 200
     assert client.get(reverse("production:shipments_import")).status_code == 200
     assert client.get(reverse("settlements:balances")).status_code == 200

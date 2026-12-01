@@ -16,6 +16,7 @@
       <span class="fs-5 fw-semibold text-capitalize ms-2">{{ month|date:"F Y" }}</span>
       {% if column %}<span class="badge bg-secondary-subtle text-secondary">{% if column == "cash" %}CASH{% elif column == "bank" %}{% translate "Bank" %}{% else %}{% translate "Other" context "expenses column" %}{% endif %}</span>{% endif %}
       <span class="ms-auto">{% translate "Total" %}: <strong>$ {{ total|floatformat:"2g" }}</strong></span>
+      {% if in_pnl is not None %}<span class="badge bg-info-subtle text-info fs-2" title="{% translate "The line is paid with VAT: the P&L takes the bank payments without their 12 % VAT (the VAT is offset)." %}">{% translate "in the P&L, bank without VAT 12 %" %}: <strong>$ {{ in_pnl|floatformat:"2g" }}</strong></span>{% endif %}
     </div>
   </div>
   <div class="card">

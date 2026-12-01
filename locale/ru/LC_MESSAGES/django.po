@@ -10654,3 +10654,421 @@ msgid_plural "%(counter)s months"
 msgstr[0] "%(counter)s месяц"
 msgstr[1] "%(counter)s месяца"
 msgstr[2] "%(counter)s месяцев"
+
+msgid "Bank statement"
+msgstr "Банковская выписка"
+
+msgid "By"
+msgstr "Кем"
+
+msgid "Cancel this operation? It stops counting towards the balance; it can be restored."
+msgstr "Отменить операцию? Она перестанет учитываться в остатке; её можно восстановить."
+
+msgid "Cancelled, it stays in the list struck through and stops counting."
+msgstr "Отменённая операция остаётся в списке зачёркнутой и не учитывается."
+
+msgid "Choosing a counterparty picks its article."
+msgstr "При выборе контрагента подставляется его статья."
+
+msgid "Correction"
+msgstr "Корректировка"
+
+msgid "Details"
+msgstr "Детали"
+
+msgid "Empty: the same amount."
+msgstr "Пусто — та же сумма."
+
+msgid "From account"
+msgstr "Со счёта"
+
+msgid "Last changed"
+msgstr "Изменено"
+
+msgid "No changes yet."
+msgstr "Изменений пока нет."
+
+msgid "Only the categories of the chosen type are listed."
+msgstr "Показаны только категории выбранного типа."
+
+msgid "Restored, it counts towards the balance again."
+msgstr "Восстановленная операция снова учитывается в остатке."
+
+msgid "Whose money it is: counted in that company's settlement."
+msgstr "Чьи это деньги: учитываются во взаиморасчётах этой компании."
+
+msgid "You have unsaved changes."
+msgstr "Есть несохранённые изменения."
+
+msgid "between our accounts"
+msgstr "между нашими счетами"
+
+msgid "money comes in"
+msgstr "деньги поступают"
+
+msgid "money goes out"
+msgstr "деньги уходят"
+
+msgid "«Фин касса» import"
+msgstr "Загрузка «Фин касса»"
+
+msgid "«Фин оборот» import"
+msgstr "Загрузка «Фин оборот»"
+
+msgid "Assets"
+msgstr "Актив"
+
+msgid "Liabilities"
+msgstr "Пассив"
+
+msgid "At %(day)s: assets exceed liabilities by %(difference)s (a negative figure: liabilities exceed assets)."
+msgstr "На %(day)s актив больше пассива на %(difference)s (отрицательная цифра — пассив больше актива)."
+
+msgid "At the start: assets %(assets)s, liabilities %(liabilities)s — they differ by %(difference)s. The opening is the previous month's end as closed (or taken from the workbook): check that month's balance sheet."
+msgstr "На начало: актив %(assets)s, пассив %(liabilities)s — разница %(difference)s. Начало — это конец прошлого месяца, как он закрыт (или взят из книги): проверьте баланс того месяца."
+
+msgid "The workbook's own «Баланс» doesn't balance either: its assets and liabilities differ by %(difference)s."
+msgstr "В самой книге «Баланс» тоже не сходится: актив и пассив расходятся на %(difference)s."
+
+msgid "Check the lines typed by finance."
+msgstr "Проверьте строки, введённые финансистом."
+
+msgid "Line 650 (owed to the founders) is the balancing item: worked out by the system, the sheet always balances. A difference comes from figures kept as they are — a closed month, the opening taken from the workbook."
+msgstr "Строка 650 (задолженность учредителям) — балансирующая: когда баланс считает система, он всегда сходится. Разница возникает из сохранённых цифр — закрытого месяца или начала, взятого из книги."
+
+msgid "The balance sheet balances: total assets equal total liabilities."
+msgstr "Баланс сходится: итог актива равен итогу пассива."
+
+msgid "The balance sheet doesn't balance: total assets and total liabilities differ."
+msgstr "Баланс не сходится: итог актива и итог пассива различаются."
+
+msgid "The month is closed: its figures are kept as they were closed. Reopen it (the administrator), correct what is wrong and close it again."
+msgstr "Месяц закрыт: его цифры сохранены как при закрытии. Откройте его снова (администратор), исправьте ошибку и закройте заново."
+
+msgid "Less than a dollar: the workbook's rounding."
+msgstr "Меньше доллара — округление книги."
+
+msgid "The balance sheet balances at the end, but not at the start."
+msgstr "Баланс сходится на конец, но не на начало."
+
+msgid "Total assets and total liabilities differ by less than a dollar."
+msgstr "Итог актива и итог пассива расходятся меньше чем на доллар."
+
+msgctxt "menu group"
+msgid "Money"
+msgstr "Деньги"
+
+msgctxt "menu group"
+msgid "Settlements"
+msgstr "Взаиморасчёты"
+
+msgctxt "menu group"
+msgid "Reports"
+msgstr "Отчёты"
+
+msgctxt "menu group"
+msgid "Accounting"
+msgstr "Учёт"
+
+msgctxt "menu"
+msgid "Dt-Kt"
+msgstr "Дт-Кт"
+
+msgctxt "menu"
+msgid "Compensations"
+msgstr "Компенсации"
+
+msgctxt "menu"
+msgid "Stock in USD"
+msgstr "Склад в USD"
+
+msgctxt "menu"
+msgid "Cash flow"
+msgstr "Движение денег"
+
+msgctxt "menu"
+msgid "Cash plan"
+msgstr "План ДДС"
+
+msgid "Correct the figures"
+msgstr "Исправить цифры"
+
+msgid "Corrected: %(lines)s. The totals follow."
+msgstr "Исправлено: %(lines)s. Итоги пересчитаны."
+
+msgid "Correcting a closed month: change the lines that are wrong (each total over them moves by as much). Line 650 is kept as you type it — to keep the sheet balanced, move it by the same amount. Say why below; the correction stays in the month's history."
+msgstr "Исправление закрытого месяца: измените неверные строки (итоги над ними сдвинутся на ту же сумму). Строка 650 сохраняется так, как вы её введёте — чтобы баланс сходился, сдвиньте её на ту же сумму. Укажите причину ниже; исправление останется в истории месяца."
+
+msgid "Corrections of the closed month"
+msgstr "Исправления закрытого месяца"
+
+msgid "Only the administrator can correct a closed month."
+msgstr "Исправить закрытый месяц может только администратор."
+
+msgid "Say why the figures are corrected."
+msgstr "Укажите, почему исправляются цифры."
+
+msgid "The month is not closed: type its figures instead."
+msgstr "Месяц не закрыт: введите цифры обычным способом."
+
+msgid "Why are the figures corrected?"
+msgstr "Почему исправляются цифры?"
+
+msgid "balance sheet correction"
+msgstr "исправление баланса"
+
+msgid "balance sheet corrections"
+msgstr "исправления баланса"
+
+msgid "reason"
+msgstr "причина"
+
+msgid "Where the opening comes from"
+msgstr "Откуда взято начало"
+
+msgid "The previous month's end as it was closed"
+msgstr "Конец прошлого месяца, как он был закрыт"
+
+msgid "The balance sheet balances; its opening differs from the previous month as closed."
+msgstr "Баланс сходится; начало расходится с закрытием прошлого месяца."
+
+msgid "The opening comes from the sources (each figure opens its page); the previous month was closed with other figures here — correct the source, not the balance sheet:"
+msgstr "Начало берётся из источников (каждая цифра открывает свою страницу); прошлый месяц закрыт с другими цифрами — исправляйте источник, а не баланс:"
+
+msgid "Carried from last month: each asset opens at last month's closing, nothing came in or went out, depreciation goes on (by its life, else as last month). It counts in the balance sheet as it is; load the month's «ОС» to change it."
+msgstr "Перенесено с прошлого месяца: каждое средство начинается с остатка на конец прошлого месяца, поступлений и выбытия нет, амортизация продолжается (по сроку, иначе как в прошлом месяце). В балансе учитывается как есть; чтобы изменить, загрузите «ОС» за месяц."
+
+msgid "Keep as the month's register"
+msgstr "Сохранить как реестр месяца"
+
+msgid "Before the system: the month ends where %(next)s opens (shown here as its closing). Its own movements — what came in, the depreciation — aren't in the system."
+msgstr "До системы: месяц заканчивается тем, с чего начинается %(next)s (показано как остаток на конец). Движений самого месяца — поступлений, амортизации — в системе нет."
+
+msgid "These assets don't open at last month's closing:"
+msgstr "Эти средства начинаются не с остатка на конец прошлого месяца:"
+
+msgid "last month's closing"
+msgstr "остаток на конец прошлого месяца"
+
+msgid "Saving last month's register brings its closing over (unless this month is closed)."
+msgstr "При сохранении реестра прошлого месяца его остаток переносится сюда (если этот месяц не закрыт)."
+
+msgid "The month's register is kept: %(count)s assets, opening at last month's closing."
+msgstr "Реестр месяца сохранён: средств — %(count)s, начало — остаток прошлого месяца."
+
+msgid "This is the register's first month: an asset's opening can be corrected here (the next months open at this one's closing)."
+msgstr "Это первый месяц реестра: начальный остаток средства можно исправить здесь (следующие месяцы начинаются с конца этого)."
+
+msgid "previous month's line 120"
+msgstr "строка 120 прошлого месяца"
+
+msgid "%(name)s: the opening is not a number."
+msgstr "%(name)s: начальный остаток — не число."
+
+msgid "%(count)s stock items are valued at a stand-in price (no price of their own)."
+msgstr "Позиций склада по условной цене (без своей цены): %(count)s."
+
+msgid "%(count)s «Дт-Кт» credits ($ %(total)s) go to no P&L line."
+msgstr "Кредиты «Дт-Кт» не попали в ОФР: %(count)s ($ %(total)s)."
+
+msgid "%(month)s is over but not closed."
+msgstr "%(month)s закончился, но не закрыт."
+
+msgid "to %(day)s"
+msgstr "на %(day)s"
+
+msgid "Finance overview"
+msgstr "Обзор финансов"
+
+msgid "Money on the accounts"
+msgstr "Деньги на счетах"
+
+msgid "Needs attention"
+msgstr "Требует внимания"
+
+msgid "No expenses this month."
+msgstr "Расходов в этом месяце нет."
+
+msgid "No money on the accounts."
+msgstr "На счетах денег нет."
+
+msgid "No months with figures yet."
+msgstr "Месяцев с цифрами пока нет."
+
+msgid "Nothing to check: the month's figures are in order."
+msgstr "Проверять нечего: цифры месяца в порядке."
+
+msgid "Other lines"
+msgstr "Прочие строки"
+
+msgid "Payables"
+msgstr "Кредиторская задолженность"
+
+msgid "Receivables"
+msgstr "Дебиторская задолженность"
+
+msgid "Revenue and profit by month"
+msgstr "Выручка и прибыль по месяцам"
+
+msgid "Stock value"
+msgstr "Склад"
+
+msgid "The opening differs from the previous month as closed on %(count)s lines."
+msgstr "Начало расходится с закрытием прошлого месяца по строкам: %(count)s."
+
+msgid "This month is over: check it and close it on the balance sheet."
+msgstr "Месяц закончился: проверьте и закройте его в балансе."
+
+msgid "What the month was spent on"
+msgstr "На что ушли деньги месяца"
+
+msgid "Where the money is"
+msgstr "Где деньги"
+
+msgid "no previous month"
+msgstr "нет прошлого месяца"
+
+msgid "the system's months; earlier ones from the workbook's «Срав.таб»"
+msgstr "месяцы системы; более ранние — из «Срав.таб» книги (*)"
+
+msgctxt "menu"
+msgid "Overview"
+msgstr "Обзор"
+
+msgid "in the P&L, bank without VAT 12 %%"
+msgstr "в ОФР, банк без НДС 12 %%"
+
+msgid "The line is paid with VAT: the P&L takes the bank payments without their 12 %% VAT (the VAT is offset)."
+msgstr "Строка оплачивается с НДС: в ОФР банковские платежи идут без НДС 12 %% (НДС зачитывается)."
+
+msgid "Administrative"
+msgstr "Административные"
+
+msgid "Best-selling products"
+msgstr "Лучшие продукты"
+
+msgid "Cash covers"
+msgstr "Денег хватит на"
+
+msgid "Cost of sales"
+msgstr "Себестоимость"
+
+msgid "Current assets ÷ current liabilities (without the founders' account): above 1.5 — comfortable, below 1 — short."
+msgstr "Оборотные активы ÷ текущие обязательства (без счёта учредителей): выше 1,5 — спокойно, ниже 1 — не хватает."
+
+msgid "Current liquidity"
+msgstr "Текущая ликвидность"
+
+msgid "Customers' and the group's debt ÷ revenue × days of the month: how many days of sales are not paid yet."
+msgstr "Долг покупателей и группы ÷ выручка × дни месяца: сколько дней продаж ещё не оплачено."
+
+msgid "Debt to raw material suppliers ÷ cost of sales × days."
+msgstr "Долг поставщикам сырья ÷ себестоимость × дни."
+
+msgid "Financial"
+msgstr "Финансовые"
+
+msgid "Financial ratios"
+msgstr "Финансовые показатели"
+
+msgid "From revenue to net profit"
+msgstr "От выручки к чистой прибыли"
+
+msgid "Gross profit ÷ revenue."
+msgstr "Валовая прибыль ÷ выручка."
+
+msgid "Hover a ratio for what it means. Green — healthy, amber — watch, red — act."
+msgstr "Наведите на показатель — увидите, что он значит. Зелёный — в норме, жёлтый — следить, красный — действовать."
+
+msgid "Money on the accounts ÷ the month's expenses × days: how long the money lasts without new income."
+msgstr "Деньги на счетах ÷ расходы месяца × дни: на сколько хватит денег без новых поступлений."
+
+msgid "Net margin"
+msgstr "Чистая маржа"
+
+msgid "Net profit of the month"
+msgstr "Чистая прибыль месяца"
+
+msgid "Net profit ÷ revenue."
+msgstr "Чистая прибыль ÷ выручка."
+
+msgid "No sales this month."
+msgstr "Продаж в этом месяце нет."
+
+msgid "Other operating"
+msgstr "Прочие операционные"
+
+msgid "Print / PDF"
+msgstr "Печать / PDF"
+
+msgid "Quick liquidity"
+msgstr "Быстрая ликвидность"
+
+msgid "Receivables and cash ÷ current liabilities: without selling the stock. Above 1 — comfortable."
+msgstr "Дебиторка и деньги ÷ текущие обязательства: без продажи запасов. Выше 1 — спокойно."
+
+msgid "Receivables collected in"
+msgstr "Дебиторка собирается за"
+
+msgid "Revenue by customer"
+msgstr "Выручка по покупателям"
+
+msgid "Selling"
+msgstr "Реализация"
+
+msgid "Stock lasts"
+msgstr "Запасов хватит на"
+
+msgid "Stock ÷ cost of sales × days: how many days of sales the stock covers."
+msgstr "Запасы ÷ себестоимость × дни: на сколько дней продаж хватит запасов."
+
+msgid "Suppliers paid in"
+msgstr "Поставщикам платим за"
+
+msgid "all in order"
+msgstr "всё в порядке"
+
+msgid "before closing the month"
+msgstr "до закрытия месяца"
+
+msgid "click a bar to open its P&L line"
+msgstr "нажмите на столбец — откроется строка ОФР"
+
+msgid "days"
+msgstr "дн."
+
+msgid "net margin"
+msgstr "чистая маржа"
+
+msgid "the last 12 months"
+msgstr "последние 12 месяцев"
+
+msgid "Largest"
+msgstr "Крупнейший"
+
+msgid "Others (%(count)s)"
+msgstr "Остальные (%(count)s)"
+
+msgid "The largest customer's share: from 40 %% the month depends on one buyer, from 25 %% — watch it."
+msgstr "Доля крупнейшего покупателя: от 40 %% месяц зависит от одного покупателя, от 25 %% — стоит следить."
+
+msgid "Top 3"
+msgstr "Топ‑3"
+
+msgid "concentration — watch"
+msgstr "концентрация — следить"
+
+msgid "depends on one customer"
+msgstr "зависимость от одного покупателя"
+
+msgid "margin"
+msgstr "маржа"
+
+msgid "well spread"
+msgstr "покупатели распределены"
+
+msgid "%(counter)s customer"
+msgid_plural "%(counter)s customers"
+msgstr[0] "%(counter)s покупатель"
+msgstr[1] "%(counter)s покупателя"
+msgstr[2] "%(counter)s покупателей"

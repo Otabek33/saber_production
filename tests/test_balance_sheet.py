@@ -37,6 +37,7 @@ def books(db, monkeypatch):
     sugar = Material.objects.create(name="Т Сахар Баланс", unit="кг")
 
     class Zone:
+        has_opening = True  # the month's opening: zero (no opening cells)
         goods = stock_zone.Block(
             stock_zone.PRODUCTS,
             [stock_zone.Line(item=tea, target=stock_zone.PRODUCTS, closing=stock_zone.Cell(D(10), D(4000)))],
@@ -92,7 +93,10 @@ def test_closing_keeps_the_figures_and_the_workbook_sits_beside(client, finance,
     # The opening from the workbook: September closed with its «На начало».
     client.post(url + "?month=2026-10", {"action": "opening"})
     assert BalanceClose.objects.get(month=datetime.date(2026, 9, 1)).figures["430"] == "9000.00"
-    assert client.get(url, {"month": "2026-10"}).context["sheet"].items["430"].start == D(9000)
+    october = client.get(url, {"month": "2026-10"}).context["sheet"]
+    # The opening comes from the sources (no money in the bank yet on 30.09); the closed 500 is shown beside it.
+    assert october.items["360"].start == 0 and october.items["360"].closed_start == D(500)
+    assert october.opening_differences and october.check == "warn"
     # Closed, the month keeps its figures even when a document changes.
     client.post(url + "?month=2026-10", {"action": "close"})
     DtKtEntry.objects.filter(row=books["supplier"]).update(credit=D(9999))
@@ -291,3 +295,88 @@ def test_the_day_is_worked_out_automatically(client, finance, books):
     DailyReport.objects.all().delete()
     later = timezone.make_aware(datetime.datetime(2026, 11, 1, 3, 0))
     assert daily.build_due(later) == [datetime.date(2026, 11, 1)]  # 31 October is closed
+
+
+def test_assets_against_liabilities(client, finance, books):
+    """Worked out, the sheet balances (650 balances it) and says so; a closed month whose kept figures don't balance
+    is shown as not balancing, with the difference, in that month and as the next month's opening."""
+    client.force_login(finance)
+    url = reverse("reporting:balance_sheet")
+    page = client.get(url, {"month": "2026-10"})
+    sheet = page.context["sheet"]
+    assert sheet.balanced and sheet.difference == 0 and sheet.check == "ok" and "bs-check-ok" in page.content.decode()
+    BalanceClose.objects.create(month=OCT, figures={"360": "123.00", "430": "1000.00", "750": "990.00"})
+    sheet = client.get(url, {"month": "2026-10"}).context["sheet"]
+    assert not sheet.balanced and sheet.difference == D(10) and sheet.check == "bad"
+    november = client.get(url, {"month": "2026-11"})  # its opening from the sources: the bank's 1 000, not 123
+    sheet = november.context["sheet"]
+    assert sheet.items["360"].start == D(1000) and sheet.items["360"].closed_start == D(123)
+    assert sheet.check == "warn" and "bs-check-warn" in november.content.decode()
+    assert sheet.items["360"].start_url.startswith(reverse("cashbook:operations", kwargs={"desk": "bank"}))
+
+
+def test_a_month_before_the_system_ends_where_the_next_one_opens(monkeypatch, client, finance, books):
+    """September has no sources in the system: closed (again), it takes October's opening from the sources, not
+    zeros; its figures open October's pages."""
+    from finance_saber.reporting import pnl
+
+    monkeypatch.setattr(pnl, "counted", lambda month: month >= OCT)
+    sep = datetime.date(2026, 9, 1)
+    balance_sheet.close(sep)
+    assert BalanceClose.objects.get(month=sep).figures == {
+        code: str(value) for code, value in balance_sheet.opening(OCT).items()
+    }
+    client.force_login(finance)
+    sheet = client.get(reverse("reporting:balance_sheet"), {"month": "2026-09"}).context["sheet"]
+    assert sheet.items["150"].url == reverse("reporting:stock_zone") + "?month=2026-10#sz-materials"
+    assert not client.get(reverse("reporting:balance_sheet"), {"month": "2026-10"}).context["sheet"].opening_differences
+
+
+def test_the_register_runs_month_to_month(client, finance, books):
+    """October's register: November opens at its closing (carried, depreciation going on straight-line) and counts
+    in the balance sheet; September (before it) ends where October opens; saving October brings its closing over
+    to a stored November; November can be kept as its own register."""
+    from finance_saber.reporting import register
+    from finance_saber.reporting.models import FixedAssetLine
+
+    nov = datetime.date(2026, 11, 1)
+    car = FixedAssetLine.objects.create(month=OCT, position=1, name="Т Чанган", opening_quantity=D(3),
+                                        opening_price=D(1000), opening=D(3000), useful_life=30)  # fmt: skip
+    car.work_out_depreciation()
+    car.save()
+    FixedAssetLine.objects.create(month=OCT, position=2, name="Т Паддон", opening=D(50), sheet_depreciation=D(5),
+                                  depreciation=D(5))  # fmt: skip
+    lines, source = register.register(nov)
+    assert source == register.CARRIED and [line.opening for line in lines] == [D(2900), D(45)]
+    assert [line.depreciation for line in lines] == [D(100), D(5)]  # 3 000 ÷ 30 each month; the sheet's 5 goes on
+    assert balance_sheet.fixed_assets(nov) == {"100": D(2945), "105": 0, "106": 0, "110": D(105)}
+    september, source = register.register(datetime.date(2026, 9, 1))
+    assert source == register.FROM_NEXT and sum(line.closing for line in september) == D(3050)
+    assert register.keep(nov) == 2 and register.register(nov)[1] == register.STORED
+    client.force_login(finance)
+    client.post(reverse("reporting:fixed_assets") + "?month=2026-10", {"action": "links", f"life-{car.pk}": "15"})
+    kept = FixedAssetLine.objects.get(month=nov, name="Т Чанган")
+    assert kept.opening == D(2800)  # October now wears off 200: November opens at 2 800
+    page = client.get(reverse("reporting:fixed_assets"), {"month": "2026-09"})
+    assert page.context["source"] == register.FROM_NEXT and not page.context["editable"]
+
+
+def test_the_first_register_month_opening_is_corrected_in_the_system(client, finance, books):
+    """October is the register's first month: an asset's opening is corrected on the page (its price follows, the
+    month's closing too) and November opens at it; a month after it opens at the previous closing, not typed."""
+    from finance_saber.reporting import register
+    from finance_saber.reporting.models import FixedAssetLine
+
+    car = FixedAssetLine.objects.create(month=OCT, position=1, name="Т Чанган", opening_quantity=D(3),
+                                        opening_price=D(1000), opening=D(3000))  # fmt: skip
+    url = reverse("reporting:fixed_assets")
+    client.force_login(finance)
+    page = client.get(url, {"month": "2026-10"})
+    assert page.context["opening_editable"] and f'name="opening-{car.pk}"' in page.content.decode()
+    client.post(url + "?month=2026-10", {"action": "links", f"opening-{car.pk}": "3 842,40"})
+    car.refresh_from_db()
+    assert (car.opening, round(car.opening_price, 2)) == (D("3842.40"), D("1280.80"))
+    nov_lines, source = register.register(datetime.date(2026, 11, 1))
+    assert source == register.CARRIED and nov_lines[0].opening == D("3842.40")
+    register.keep(datetime.date(2026, 11, 1))
+    assert not client.get(url, {"month": "2026-11"}).context["opening_editable"]  # November opens at October's end

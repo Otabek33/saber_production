@@ -89,6 +89,25 @@ class Part:
     rows: list = field(default_factory=list)  # («Дт-Кт» row, amount)
     url: str = ""  # the page behind it: the operations, the sales, the balance sheet
     note: str = ""  # e.g. units sold
+    source_url: str = ""  # where its amount comes from (``source_link``): the operations, a «Дт-Кт» row, the register…
+
+    def source_link(self, month: datetime.date, code: str) -> str:
+        """The page its amount comes from: the operations when only paid; the «Дт-Кт» row when charged by one row;
+        typed accruals; the «ОС» register; the P&L line opened when paid and charged, or by several rows."""
+        from django.urls import reverse
+
+        tag = f"?month={month:%Y-%m}"
+        if self.source == "register":
+            return reverse("reporting:fixed_assets") + tag
+        if self.source == "balance":
+            return reverse("reporting:balance_sheet") + tag
+        if self.source == "typed" and not self.paid:
+            return reverse("reporting:accruals") + tag
+        if self.rows and not self.paid and len(self.rows) == 1:
+            return reverse("settlements:dtkt_row", args=[self.rows[0][0].pk]) + tag
+        if self.charged and (self.paid or self.rows):
+            return f"{reverse('reporting:profit_and_loss')}{tag}&open={code}#line-{code}"
+        return self.url
 
     @property
     def total(self) -> Decimal:
@@ -354,6 +373,9 @@ def build(month: datetime.date, with_previous: bool = True) -> Statement:
     for code, _label, how in LINES:
         if isinstance(how, tuple):
             values[code] = sum((sign * values.get(other, ZERO) for sign, other in how), ZERO)
+    for code, parts in details.items():
+        for part in parts:
+            part.source_url = part.source_link(month, code)
     stored = {line.code: line for line in BalanceWorkbook.objects.filter(form="pnl", month=month)}
     lines = [Line(code, label, values.get(code, ZERO), details.get(code, []),
                   stored[code].end if code in stored else None) for code, label, _how in LINES]  # fmt: skip

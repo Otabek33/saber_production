@@ -202,3 +202,55 @@ def test_the_comparative_report(month, monkeypatch, client, finance):
     assert client.get(url, {"from": "2026-09", "to": "2026-10", "export": "xlsx"}).status_code == 200
     upload = client.post(url, {"file": SimpleUploadedFile("b.xlsx", data.getvalue())})
     assert upload.status_code == 302
+
+
+def test_the_finance_overview(month, monkeypatch, client, finance, technologist):
+    """The finance dashboard: the month's headline figures beside the month before (the workbook's «Срав.таб» for
+    a month before the system), each a link; the year's trend; what needs attention; finance only."""
+    from finance_saber.reporting import balance_sheet, finance_overview, stock_zone
+    from finance_saber.reporting.models import ComparisonFigure
+
+    zone = stock_zone.Zone(OCT, OCT, stock_zone.Block(stock_zone.PRODUCTS, []), stock_zone.Block("materials", []))
+    monkeypatch.setattr(stock_zone, "build", lambda *args, **kwargs: zone)
+    monkeypatch.setattr(balance_sheet, "build", lambda day: _sheet(day))
+    sep = datetime.date(2026, 9, 1)
+    for section, value in (("revenue", 900), ("gross", 450), ("net", 50)):
+        ComparisonFigure.objects.create(month=sep, section=section, label="", value=D(value))
+    overview = finance_overview.build(OCT, finance)
+    revenue = overview.tiles[0]
+    assert revenue.value == D(1000) and revenue.previous == D(900) and round(revenue.change_display, 1) == D("11.1")
+    assert revenue.href.startswith(reverse("reporting:sales"))
+    assert overview.chart["labels"][-1] == "09.2026" and overview.chart["sources"][-1] == "workbook"
+    lines = overview.statement.by_code
+    assert overview.bridge[0][1] == D(1000) and overview.bridge[-1][2] == lines["200"].amount  # revenue → net
+    assert len(overview.ratios) == 8 and overview.hero is overview.tiles[2]
+    assert overview.customers == [] and overview.concentration["risk"] == "low"  # no customers in this month
+    client.force_login(technologist)
+    assert client.get(reverse("reporting:finance_overview")).status_code == 403
+    client.force_login(finance)
+    page = client.get(reverse("reporting:finance_overview"), {"month": "2026-10"})
+    assert page.status_code == 200 and "finance-chart-data" in page.content.decode()
+
+
+def _sheet(day):
+    """A balanced sheet of zeros, for the dashboard's tiles."""
+    from finance_saber.reporting import balance_sheet
+
+    items = [balance_sheet.Item(code, label, source) for code, label, source in balance_sheet.ASSETS]
+    others = [balance_sheet.Item(code, label, source) for code, label, source in balance_sheet.LIABILITIES]
+    return balance_sheet.Sheet(day=day, month=day.replace(day=1), is_month_end=True, assets=items, liabilities=others)
+
+
+def test_each_expense_opens_where_its_amount_comes_from(month, client, finance):
+    """Charged by one «Дт-Кт» row: that row; paid only: its operations, the P&L's share (the bank without VAT) on
+    the page; the P&L line opens from a link."""
+    lines = pnl.build(OCT).by_code
+    salaries = next(part for part in lines["60"].parts if part.label == "Зарплата")
+    assert salaries.source_url.startswith(reverse("settlements:dtkt_row", args=[salaries.rows[0][0].pk]))
+    rent = next(part for part in lines["60"].parts if part.label == "Аренда")
+    assert rent.source_url == rent.url  # paid only: its operations
+    client.force_login(finance)
+    detail = client.get(rent.url)
+    assert round(detail.context["in_pnl"], 2) == round(rent.total, 2) and detail.context["total"] == D(100)
+    page = client.get(reverse("reporting:profit_and_loss"), {"month": "2026-10", "open": "60"})
+    assert 'id="line-60"' in page.content.decode() and page.context["open_line"] == "60"

@@ -34,15 +34,10 @@ def test_each_cash_desk_has_its_own_menu_item(client, user, desk):
     finance = next(entry for entry in response.context["nav_menu"] if entry.url == "" and entry.active)
     assert finance.label == "Финансы"
     groups = {str(group.label): [child.url for child in group.children] for group in finance.children}
-    assert list(groups) == ["Кассы и банк", "Фин оборот", "Планирование", "Учёт и отчёты"]
-    assert groups["Кассы и банк"] == [
-        "/cash/bon/",
-        "/cash/inkassa/",
-        "/cash/bank/",
-        "/reports/turnover/",
-        "/cash/import/",
-    ]
-    assert groups["Фин оборот"][:2] == ["/reports/expenses/", "/reports/accruals/"]
+    assert list(groups) == ["Деньги", "Взаиморасчёты", "Отчёты", "Учёт", "Планирование"]
+    assert groups["Деньги"] == ["/cash/bon/", "/cash/inkassa/", "/cash/bank/", "/cash/import/"]
+    assert groups["Отчёты"][:3] == ["/reports/finance/", "/reports/turnover/", "/reports/expenses/"]
+    assert groups["Учёт"][:2] == ["/reports/profit-and-loss/", "/reports/balance-sheet/"]
     active = [child.url for group in finance.children for child in group.children if child.active]
     assert active == [url]
 
@@ -67,13 +62,13 @@ def test_sales_pages_are_in_the_sales_section(client, user):
     assert not any(child.url.startswith("/sales/") for child in production.links)
 
 
-def test_settlements_are_in_fin_turnover(client, user):
+def test_settlements_have_their_own_group(client, user):
     client.force_login(user)
     response = client.get(reverse("settlements:balances"))
     active = [entry for entry in response.context["nav_menu"] if entry.active]
     assert [entry.label for entry in active] == ["Финансы"]
     groups = {str(group.label): [child.url for child in group.children] for group in active[0].children}
-    assert reverse("settlements:dtkt") in groups["Фин оборот"]  # «Дт-Кт», active on the акты сверки too
+    assert reverse("settlements:dtkt") in groups["Взаиморасчёты"]  # «Дт-Кт», active on the акты сверки too
     sales = next(entry for entry in response.context["nav_menu"] if entry.label == "Продажи")
     assert reverse("settlements:dtkt") not in [child.url for child in sales.links]
 
@@ -108,7 +103,7 @@ def test_production_is_split_into_four_groups(client, superuser):
     assert [page.url for page in production.links if page.active] == [reverse("production:orders")]
     content = response.content.decode()
     assert 'class="collapse first-level nav-groups"' in content
-    assert content.count('class="nav-group-title"') == 8  # Производство's four, and Финансы' four
+    assert content.count('class="nav-group-title"') == 9  # Производство's four, and Финансы' five
 
 
 def test_a_group_the_user_cannot_open_is_left_out(client, operator):
