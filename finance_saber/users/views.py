@@ -42,6 +42,7 @@ from .roles import (
     AREAS,
     AREAS_BY_KEY,
     DESCRIPTIONS,
+    GROUPS,
     LEVEL_LABELS,
     SUPERUSER,
     Role,
@@ -49,11 +50,11 @@ from .roles import (
     change_access,
     changed_levels,
     reset_access,
+    role_actions,
     role_choices,
     role_label,
-    role_levels,
     set_role,
-    standard_level,
+    standard_actions,
     user_role,
 )
 
@@ -381,8 +382,8 @@ def role_edit(request, role):
     if role not in Role.values:
         raise Http404
     label = Role(role).label
-    current = role_levels(role)
-    form = RoleAccessForm(request.POST or None, initial=current)
+    current = role_actions(role)
+    form = RoleAccessForm(request.POST or None, initial={key: sorted(keys) for key, keys in current.items()})
     if request.method == "POST" and ("reset" in request.POST or form.is_valid()):
         if "reset" in request.POST:
             changes = reset_access(role, request.user)
@@ -398,24 +399,38 @@ def role_edit(request, role):
             messages.info(request, _("Nothing changed."))
         return redirect("users:role_edit", role=role)
 
-    rows = []
-    for area in AREAS:
-        standard = standard_level(role, area)
-        rows.append(
-            {
-                "area": area,
-                "field": form[area.key] if area.editable else None,
-                "level": current[area.key],
-                "standard": LEVEL_LABELS[standard],
-                "changed": current[area.key] != standard,
-            }
-        )
+    groups, changed = [], 0
+    for key, group_label in GROUPS:
+        rows = []
+        for area in (area for area in AREAS if area.group == key):
+            keys, standard = current[area.key], standard_actions(role, area)
+            changed += keys != standard
+            rows.append({
+                "area": area, "editable": area.editable, "level": area.level_of(keys),
+                "standard": LEVEL_LABELS[area.level_of(standard)], "changed": keys != standard,
+                "work": " ".join(sorted(area.actions_for("edit"))),
+                "actions": [{"key": action.key, "label": action.label, "checked": action.key in keys,
+                             "view": action.key == "view", "extra": not action.standard,
+                             "standard": action.key in standard} for action in area.actions],
+            })  # fmt: skip
+        groups.append({"label": group_label, "rows": rows})
+
+    def labels(change, side):
+        """A logged change's actions by their labels; one logged before actions, its level."""
+        area = AREAS_BY_KEY.get(change.area)
+        keys = getattr(change, f"{side}_actions")
+        if area is None or keys is None:
+            level = getattr(change, f"{side}_level")
+            return LEVEL_LABELS.get(level, level)
+        names = [str(action.label) for action in area.actions if action.key in keys]
+        return ", ".join(names) or LEVEL_LABELS[""]
+
     history = [
         {
             "change": change,
             "area": AREAS_BY_KEY[change.area].label if change.area in AREAS_BY_KEY else change.area,
-            "old": LEVEL_LABELS.get(change.old_level, change.old_level),
-            "new": LEVEL_LABELS.get(change.new_level, change.new_level),
+            "old": labels(change, "old"),
+            "new": labels(change, "new"),
         }
         for change in RoleAccessChange.objects.filter(role=role).select_related("changed_by")[:30]
     ]
@@ -426,8 +441,8 @@ def role_edit(request, role):
             "role": role,
             "label": label,
             "description": DESCRIPTIONS[role],
-            "rows": rows,
-            "changed": sum(row["changed"] for row in rows),
+            "groups": groups,
+            "changed": changed,
             "history": history,
             "users": User.objects.filter(groups__name=role, is_superuser=False).order_by("username"),
             "level_labels": LEVEL_LABELS,

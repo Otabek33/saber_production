@@ -19,6 +19,7 @@
     <div class="card-body py-3 px-4">
       <div class="d-flex flex-wrap align-items-center gap-2">
         <h4 class="card-title mb-0 me-2">{% translate "Dashboard" %}</h4>
+        {% if perms.reporting.view_reportline %}<a href="{% url 'core:home' %}" class="btn btn-sm bg-primary-subtle text-primary me-2"><iconify-icon icon="solar:arrow-left-line-duotone"></iconify-icon> {% translate "The company today" %}</a>{% endif %}
         <ul class="nav nav-pills gap-1">
           {% for key, label in presets.items %}
             <li class="nav-item"><a class="nav-link py-1 px-3{% if period.preset == key %} active{% endif %}" href="?period={{ key }}">{{ label }}</a></li>

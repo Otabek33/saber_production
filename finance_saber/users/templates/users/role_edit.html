@@ -1,5 +1,11 @@
 {% extends "layouts/app.html" %}
-{% load i18n %}
+{% load i18n static %}
+{% comment %}
+  A role's access (views.role_edit, users/roles.py): the sections grouped by menu section, each with its actions as
+  checkboxes — «view» and what may be done (add, change, cancel, delete, load from Excel, download…). «No / View /
+  Works» set a row at once; any action ticks «view», unticking «view» clears the row (js/roles.js). An action that
+  isn't part of the section's standard «works» is marked. Cells changed from the role's standard are highlighted.
+{% endcomment %}
 
 {% block title %}{{ label }} · {% translate "Roles and permissions" %}{% endblock %}
 
@@ -10,9 +16,8 @@
 
 {% block content %}
   <div class="row">
-    {# The role's access, section by section #}
-    <div class="col-xl-8">
-      <form method="post" class="card" novalidate>
+    <div class="col-xl-9">
+      <form method="post" class="card" novalidate data-role-form>
         {% csrf_token %}
         <div class="px-4 py-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
           <div>
@@ -27,42 +32,41 @@
             <span class="badge bg-success-subtle text-success">{% translate "Standard access" %}</span>
           {% endif %}
         </div>
-        <div class="table-responsive">
-          <table class="table table-sm align-middle mb-0">
-            <thead>
-              <tr>
-                <th class="ps-4">{% translate "Section" %}</th>
-                <th>{% translate "Access" %}</th>
-                <th class="pe-4 text-muted fw-normal">{% translate "Standard" %}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for row in rows %}
-                <tr{% if row.changed %} class="table-warning"{% endif %}>
-                  <td class="ps-4">{{ row.area.label }}</td>
-                  <td>
-                    {% if row.field %}
-                      <div class="d-flex flex-wrap gap-3">
-                        {% for choice in row.field %}
-                          <div class="form-check mb-0">
-                            {{ choice.tag }}
-                            <label class="form-check-label" for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label>
-                          </div>
-                        {% endfor %}
-                      </div>
-                    {% else %}
-                      <span class="text-muted fs-2">{% translate "Superuser only: not given to roles" %}</span>
-                    {% endif %}
-                  </td>
-                  <td class="pe-4 text-muted fs-2">
-                    {% if row.field %}{{ row.standard }}{% if row.changed %} · <span class="text-warning fw-semibold">{% translate "changed" %}</span>{% endif %}{% endif %}
-                  </td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        <div class="d-flex flex-wrap gap-2 px-4 py-3 border-top">
+
+        {% for group in groups %}
+          <div class="px-4 py-2 bg-body-tertiary border-bottom fw-semibold text-uppercase fs-2 text-muted rl-group">{{ group.label }}</div>
+          {% for row in group.rows %}
+            <div class="px-4 py-3 border-bottom rl-row{% if row.changed %} rl-changed{% endif %}" data-role-row data-work="{{ row.work }}">
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="fw-semibold">{{ row.area.label }}</span>
+                {% if row.changed %}<span class="badge bg-warning-subtle text-warning">{% translate "changed" %}</span>{% endif %}
+                {% if row.editable %}
+                  <div class="btn-group btn-group-sm ms-auto" role="group" aria-label="{% translate "Set the section at once" %}">
+                    <button type="button" class="btn bg-secondary-subtle text-secondary" data-role-set="none">{% translate "No access" %}</button>
+                    {% if row.area.view %}<button type="button" class="btn bg-info-subtle text-info" data-role-set="view">{% translate "Views" %}</button>{% endif %}
+                    <button type="button" class="btn bg-success-subtle text-success" data-role-set="work">{% translate "Works" %}</button>
+                  </div>
+                {% endif %}
+              </div>
+              {% if row.editable %}
+                <div class="d-flex flex-wrap gap-2">
+                  {% for action in row.actions %}
+                    <label class="rl-action{% if action.view %} rl-view{% endif %}{% if action.extra %} rl-extra{% endif %}"{% if action.extra %} title="{% translate "Not part of «works»: given by itself" %}"{% endif %}>
+                      <input type="checkbox" class="form-check-input mt-0" name="{{ row.area.key }}" value="{{ action.key }}"{% if action.checked %} checked{% endif %}{% if action.view %} data-role-view{% endif %}>
+                      <span>{{ action.label }}</span>
+                      {% if action.standard != action.checked %}<span class="rl-dot" title="{% if action.standard %}{% translate "In the standard, taken away" %}{% else %}{% translate "Not in the standard, given" %}{% endif %}"></span>{% endif %}
+                    </label>
+                  {% endfor %}
+                </div>
+                <div class="text-muted fs-1 mt-1">{% translate "Standard" %}: {{ row.standard }}</div>
+              {% else %}
+                <span class="text-muted fs-2">{% translate "Superuser only: not given to roles" %}</span>
+              {% endif %}
+            </div>
+          {% endfor %}
+        {% endfor %}
+
+        <div class="d-flex flex-wrap gap-2 px-4 py-3 rl-actions-bar">
           <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
           {% if changed %}
             <button type="submit" name="reset" value="1" class="btn bg-warning-subtle text-warning"
@@ -73,15 +77,15 @@
       </form>
     </div>
 
-    <div class="col-xl-4">
+    <div class="col-xl-3">
       <div class="card bg-info-subtle shadow-none">
-        <div class="card-body p-4">
-          <p class="mb-2">{% translate "“Works”: sees the section and enters or changes its data. “Views”: sees it only. “No access”: the section isn't in the menu and its pages are closed." %}</p>
-          <p class="mb-0">{% translate "Changes apply to everyone with this role at once, stay after program updates and are recorded below. “Reset to standard” returns the role to the access the program defines for it." %}</p>
+        <div class="card-body p-4 fs-3">
+          <p class="mb-2">{% translate "Each section has its actions: «View» opens its pages, the others enter, change, cancel, delete, load from Excel or download. An action brings «View» with it." %}</p>
+          <p class="mb-2">{% translate "«Works» ticks the section's standard actions; a dashed one (deleting what others entered) is given by itself." %}</p>
+          <p class="mb-0">{% translate "Changes apply to everyone with this role at once, stay after program updates and are recorded below. A dot marks an action changed from the standard." %}</p>
         </div>
       </div>
 
-      {# Who has this role #}
       <div class="card">
         <div class="px-4 py-3 border-bottom"><h6 class="mb-0">{% translate "Users with this role" %}: {{ users|length }}</h6></div>
         <div class="card-body px-4 py-3">
@@ -93,7 +97,6 @@
         </div>
       </div>
 
-      {# What was changed, by whom and when #}
       <div class="card">
         <div class="px-4 py-3 border-bottom"><h6 class="mb-0">{% translate "History of changes" %}</h6></div>
         <ul class="list-group list-group-flush">
@@ -111,3 +114,6 @@
   </div>
 {% endblock %}
 
+{% block scripts %}
+  <script src="{% static 'js/roles.js' %}"></script>
+{% endblock %}

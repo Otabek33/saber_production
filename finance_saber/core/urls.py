@@ -13,10 +13,7 @@ urlpatterns = [
 # implemented, replace its entry here with the module's own URLs and point the
 # matching item in navigation.py at them.
 COMING_SOON = [
-    ("finance/accounts/", "accounts"),
-    ("finance/journal/", "journal"),
     ("finance/banking/", "banking"),
     ("sales/invoices/", "invoices"),
-    ("reports/cash-flow/", "cash_flow"),
 ]
 urlpatterns += [path(route, views.ComingSoonView.as_view(), name=name) for route, name in COMING_SOON]

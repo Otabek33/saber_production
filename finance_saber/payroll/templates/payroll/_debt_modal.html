@@ -1,0 +1,33 @@
+{% load i18n %}
+{% comment %}
+  A loan or a repayment in a window (include with modal_id=… form=… title=… icon=… submit=… next=…): who, when, how
+  much, how (a repayment), a note. A button opening it with data-debt-employee="<pk>" chooses the person (payroll.js).
+{% endcomment %}
+<div class="modal fade" id="{{ modal_id }}" tabindex="-1" aria-labelledby="{{ modal_id }}-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" action="{% url 'payroll:debts' %}" class="modal-content">
+      {% csrf_token %}
+      {{ form.kind }}
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      <div class="modal-header py-2">
+        <h5 class="modal-title d-flex align-items-center gap-2" id="{{ modal_id }}-title"><iconify-icon icon="{{ icon }}" class="text-primary fs-5"></iconify-icon> {{ title }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate "Cancel" %}"></button>
+      </div>
+      <div class="modal-body">
+        {% for error in form.non_field_errors %}<div class="alert alert-danger py-2">{{ error }}</div>{% endfor %}
+        {% include "forms/_field.html" with field=form.employee %}
+        <div class="row g-2">
+          <div class="col-6">{% include "forms/_field.html" with field=form.date %}</div>
+          <div class="col-6">{% include "forms/_field.html" with field=form.amount %}</div>
+        </div>
+        {% if form.initial.kind == "repayment" or form.data.kind == "repayment" %}{% include "forms/_field.html" with field=form.method %}{% endif %}
+        {% include "forms/_field.html" with field=form.note %}
+        <div class="form-text">{% if form.initial.kind == "loan" or form.data.kind == "loan" %}{% translate "A new borrower, or more to one who owes. It is repaid from the salary (the payroll's «Рассрочка») or in cash / by bank." %}{% else %}{% translate "A repayment in cash or by bank. What is taken from the salary comes from the payroll by itself." %}{% endif %}</div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn bg-secondary-subtle text-secondary" data-bs-dismiss="modal">{% translate "Cancel" %}</button>
+        <button type="submit" class="btn btn-primary">{{ submit }}</button>
+      </div>
+    </form>
+  </div>
+</div>

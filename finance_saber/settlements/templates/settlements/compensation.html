@@ -82,7 +82,7 @@
             <div class="col-12">{% include "forms/_field.html" with field=form.note %}</div>
             <div class="col-12 d-flex gap-2"><button type="submit" class="btn btn-sm btn-primary">{% translate "Save" %}</button></div>
           </form>
-          {% if item %}
+          {% if item and perms.settlements.delete_compensation %}
             <form method="post" action="{% url 'settlements:compensation_delete' item.pk %}" class="mt-2">
               {% csrf_token %}<button type="submit" class="btn btn-sm bg-danger-subtle text-danger" data-confirm="{% translate "Delete this compensation?" %}">{% translate "Delete" %}</button>
             </form>

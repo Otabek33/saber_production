@@ -72,7 +72,7 @@ class DtKtRowForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = DtKtRow
         fields = ["section", "name", "short_name", "company_code", "line", "company", "opening_month", "opening",
-                  "position", "expense_line", "expense_from", "collects_vat", "collects_customs",
+                  "position", "expense_line", "expense_from", "collects_vat", "collects_customs", "collects_excise",
                   "is_active"]  # fmt: skip
 
     def __init__(self, *args, **kwargs):

@@ -128,7 +128,7 @@ def test_the_pages(client, finance, money):
     url = reverse("settlements:dtkt_row", args=[ou7.pk])
     detail = client.get(url, {"month": "2026-10"})
     assert detail.status_code == 200 and len(detail.context["operations"]) == 1
-    breakdown = {label: (debit, credit) for label, debit, credit, _source in detail.context["breakdown"]}
+    breakdown = {label: (debit, credit) for label, debit, credit, _source, _url in detail.context["breakdown"]}
     assert breakdown["Перечисления"] == (0, D(10000)) and breakdown["Склад"] == (D(15000), 0)
     saved = client.post(f"{url}?month=2026-11", {"month": "2026-11", "warehouse_auto": "on", "vat_debit": "250",
                                                   "fx": "-10"})  # fmt: skip

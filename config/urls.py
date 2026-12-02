@@ -15,6 +15,7 @@ urlpatterns = [
     path("sales/", include("finance_saber.sales.urls")),
     path("planning/", include("finance_saber.planning.urls")),
     path("settlements/", include("finance_saber.settlements.urls")),
+    path("payroll/", include("finance_saber.payroll.urls")),
     path("purchases/", include("finance_saber.purchases.urls")),
     path("audit/", include("finance_saber.audit.urls")),
     path("reports/", include("finance_saber.reporting.urls")),

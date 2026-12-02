@@ -8,7 +8,7 @@ workbook's «ОФР» and compared with it.
 * **50 / 60 / 70 / 80 / 110–140 / 160**: each report line of «Отчёт по затратам» of the section: what was paid by
   cash and bank (a line «paid with VAT»: the bank part without its 12 %, as «Расходы» does) and what was charged
   without money — the workbook's «ПРОЧИЕ» column:
-  - typed on «Начисления» for the line, else
+  - an accrual entered before for the line (no longer entered), else
   - the «Дт-Кт» rows charged to it (DtKtRow.expense_line, set on each row): their month's «Услуги» — with
     «Прочие» (and, a tax row, «Склад») unless the row says «Услуги» only — salaries, SmartUp, rent, excise, a
     distributor's promotions; the VAT account's VAT credit for «НДС». What no line takes is listed to check;
@@ -22,6 +22,8 @@ import datetime
 from collections import defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal
+
+from finance_saber.core.memo import memoized
 
 from .expenses import month_span
 
@@ -93,7 +95,7 @@ class Part:
 
     def source_link(self, month: datetime.date, code: str) -> str:
         """The page its amount comes from: the operations when only paid; the «Дт-Кт» row when charged by one row;
-        typed accruals; the «ОС» register; the P&L line opened when paid and charged, or by several rows."""
+        the «ОС» register; the P&L line opened when paid and charged, or by several rows."""
         from django.urls import reverse
 
         tag = f"?month={month:%Y-%m}"
@@ -101,8 +103,6 @@ class Part:
             return reverse("reporting:fixed_assets") + tag
         if self.source == "balance":
             return reverse("reporting:balance_sheet") + tag
-        if self.source == "typed" and not self.paid:
-            return reverse("reporting:accruals") + tag
         if self.rows and not self.paid and len(self.rows) == 1:
             return reverse("settlements:dtkt_row", args=[self.rows[0][0].pk]) + tag
         if self.charged and (self.paid or self.rows):
@@ -262,6 +262,7 @@ def dtkt_charges(month: datetime.date) -> dict:
     return found
 
 
+@memoized
 def counted(month: datetime.date) -> bool:
     """Whether the system has the month in full: «Дт-Кт» counts it and it has sales — else its P&L would be partial."""
     from finance_saber.production.models import ProductShipment

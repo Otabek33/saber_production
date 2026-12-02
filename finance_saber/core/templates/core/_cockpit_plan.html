@@ -1,0 +1,12 @@
+{% load i18n %}
+{# A product's month so far against its plan (include with part={plan, fact, percent} progress=…): the bar, the line of the month gone #}
+<td class="hm-plan-col">
+  {% if part.plan or part.fact %}
+    <div class="d-flex align-items-center gap-2">
+      <div class="hm-meter flex-grow-1" style="--hm-gone: {{ cockpit.progress }}%">
+        <div class="hm-meter-fill {% if part.percent is None or part.percent >= cockpit.progress %}hm-ahead{% else %}hm-behind{% endif %}" style="width: {% if part.percent is None %}100{% elif part.percent > 100 %}100{% else %}{{ part.percent }}{% endif %}%"></div>
+      </div>
+      <span class="fs-2 text-nowrap text-end hm-meter-text">{{ part.fact|floatformat:"0g" }} / {{ part.plan|floatformat:"0g" }}</span>
+    </div>
+  {% else %}<span class="text-muted">—</span>{% endif %}
+</td>

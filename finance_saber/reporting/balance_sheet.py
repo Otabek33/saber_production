@@ -257,6 +257,26 @@ def typed(month: datetime.date) -> dict:
     return found
 
 
+def dtkt_lines(day: datetime.date) -> list:
+    """Each «Дт-Кт» row at a day's end: the month's at its end, else what the system has moved up to the day."""
+    from finance_saber.settlements import dtkt
+
+    month = first_of(day)
+    return dtkt.build(month).lines if day >= month_span(month)[1] else dtkt.on_day(day)
+
+
+def parties(day: datetime.date, count: int = 6) -> dict:
+    """The largest debtors and creditors of «Дт-Кт» at a day's end, as lines 250/260 and 630/640 count them:
+    {"debtors": [[row pk, name, USD]], "creditors": [...]}, the largest first."""
+    lines = [line for line in dtkt_lines(day) if line.counted]
+    debtors = sorted((line for line in lines if line.closing >= CENT), key=lambda line: -line.closing)
+    creditors = sorted((line for line in lines if line.closing <= -CENT), key=lambda line: line.closing)
+    return {
+        "debtors": [[line.row.pk, line.row.name, str(line.closing.quantize(CENT))] for line in debtors[:count]],
+        "creditors": [[line.row.pk, line.row.name, str((-line.closing).quantize(CENT))] for line in creditors[:count]],
+    }
+
+
 class Figures:
     """The system's figures at a day's end."""
 
@@ -297,13 +317,9 @@ class Figures:
     # «Дт-Кт» -------------------------------------------------------------------------------------------------
     def dtkt(self):
         if self._dtkt is None:
-            from finance_saber.settlements import dtkt
             from finance_saber.settlements.models import SUPPLIER_SECTIONS
 
-            if self.day >= self.month_end:
-                lines = dtkt.build(self.month).lines
-            else:
-                lines = dtkt.on_day(self.day)
+            lines = dtkt_lines(self.day)
             sums = {"group_debit": ZERO, "group_credit": ZERO, "suppliers_debit": ZERO, "suppliers_credit": ZERO}
             for line in lines:
                 if not line.counted:
@@ -651,6 +667,9 @@ def close(month: datetime.date, user=None, note: str = ""):
         BalanceClose.objects.create(
             month=month, figures={code: str(value.quantize(CENT)) for code, value in figures.items()}, closed_by=user
         )
+    from . import summary
+
+    summary.forget(month)  # closed: «Свод» works the month out once more and keeps it for good
     until = periods.closed_until()
     if until is None or until < month_end:
         note = (note or "Баланс: месяц закрыт")[:255]
@@ -692,6 +711,9 @@ def reopen(month: datetime.date, user=None, note: str = ""):
     from .models import BalanceClose
 
     BalanceClose.objects.filter(month__gte=month).delete()
+    from . import summary
+
+    summary.forget(month)
     until = periods.closed_until()
     if until is not None and until >= month:
         ClosedPeriod.objects.create(closed_until=month - datetime.timedelta(days=1), note=note[:255],

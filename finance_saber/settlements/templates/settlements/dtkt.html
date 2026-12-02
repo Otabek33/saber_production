@@ -27,13 +27,15 @@
         <div class="ms-auto d-flex flex-wrap gap-2">
           {% if perms.settlements.add_openingbalance %}
             <a href="{% url 'settlements:dtkt_row_add' %}?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary"><iconify-icon icon="solar:add-circle-line-duotone"></iconify-icon> {% translate "Add a firm" %}</a>
+          {% endif %}
+          {% if perms.settlements.import_settlements %}
             <button type="button" class="btn btn-sm bg-secondary-subtle text-secondary" data-bs-toggle="collapse" data-bs-target="#dtkt-upload" aria-expanded="false"><iconify-icon icon="solar:upload-line-duotone"></iconify-icon> {% translate "Load from Excel" %}</button>
           {% endif %}
           <a href="{% url 'settlements:balances' %}" class="btn btn-sm bg-secondary-subtle text-secondary">{% translate "Reconciliation statements" %}</a>
-          <a href="?month={{ month|date:'Y-m' }}&export=xlsx" class="btn btn-sm bg-success-subtle text-success"><iconify-icon icon="solar:file-download-line-duotone"></iconify-icon> {% translate "Download Excel" %}</a>
+          {% if perms.settlements.export_settlements %}<a href="?month={{ month|date:'Y-m' }}&export=xlsx" class="btn btn-sm bg-success-subtle text-success"><iconify-icon icon="solar:file-download-line-duotone"></iconify-icon> {% translate "Download Excel" %}</a>{% endif %}
         </div>
       </div>
-      {% if perms.settlements.add_openingbalance %}
+      {% if perms.settlements.import_settlements %}
         <div class="collapse{% if not has_rows %} show{% endif %}" id="dtkt-upload">
           <form method="post" action="{% url 'settlements:dtkt_import' %}" enctype="multipart/form-data" class="row g-2 align-items-end mt-2 form-compact">
             {% csrf_token %}

@@ -19,8 +19,8 @@
         {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
         <div class="row g-3">
           {% for field in form %}
-            <div class="{% if field.name == 'name' %}col-12{% elif field.name == 'is_active' or field.name == 'collects_vat' or field.name == 'collects_customs' %}col-12{% else %}col-md-6{% endif %}">
-              {% if field.name == "is_active" or field.name == "collects_vat" or field.name == "collects_customs" %}
+            <div class="{% if field.name == 'name' %}col-12{% elif field.name == 'is_active' or field.name == 'collects_vat' or field.name == 'collects_customs' or field.name == 'collects_excise' %}col-12{% else %}col-md-6{% endif %}">
+              {% if field.name == "is_active" or field.name == "collects_vat" or field.name == "collects_customs" or field.name == "collects_excise" %}
                 <div class="form-check">{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
               {% else %}
                 <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>

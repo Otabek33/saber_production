@@ -38,6 +38,10 @@ class OpeningBalance(models.Model):
         ordering = ["company__name"]
         verbose_name = _("opening balance")
         verbose_name_plural = _("opening balances")
+        permissions = [
+            ("import_settlements", _("Can load «Дт-Кт» and openings from the workbook")),
+            ("export_settlements", _("Can download settlements to Excel")),
+        ]
 
     def __str__(self):
         return f"{self.company}: {self.amount} ({self.date:%d.%m.%Y})"
@@ -131,6 +135,12 @@ class DtKtRow(models.Model):
     collects_customs = models.BooleanField(
         _("customs account"), default=False,
         help_text=_("The imports' ГТД (fee, duty, excise, VAT) not owed to a firm of their own are its credit."),
+    )  # fmt: skip
+    # The excise («Акциз» in «Прочие»): the month's excise on sales (excise.py) as its «Прочие» credit, by itself.
+    collects_excise = models.BooleanField(
+        _("excise account"), default=False,
+        help_text=_("Its «Прочие» credit is the month's excise on sales, worked out from «Продажа» and the excise "
+                    "rates (Handbooks › Excise)."),
     )  # fmt: skip
     is_active = models.BooleanField(_("active"), default=True)
 

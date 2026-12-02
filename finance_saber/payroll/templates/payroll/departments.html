@@ -1,0 +1,55 @@
+{% extends "layouts/app.html" %}
+{% load i18n static %}
+{% comment %}
+  «Свод по участкам» (views.departments_page): each department's salary fund month by month (a chart of the largest),
+  and the fund, headcount and average salary of each department in the latest months.
+{% endcomment %}
+
+{% block title %}{% translate "By department" context "menu" %}{% endblock %}
+
+{% block content %}
+  <div class="card mb-3">
+    <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2">
+      <div>
+        <div class="text-muted text-uppercase fw-semibold fo-eyebrow">{% translate "Salaries" %}</div>
+        <div class="fs-6 fw-bold">{% translate "Salary fund and headcount by department" %}</div>
+      </div>
+      <a href="{% url 'payroll:month' %}" class="ms-auto btn btn-sm bg-secondary-subtle text-secondary">{% translate "Payroll" context "menu" %} ›</a>
+    </div>
+  </div>
+  {% if not months %}
+    <div class="card"><div class="card-body text-center text-muted p-5">{% translate "No salaries kept yet: load the payroll workbook." %}</div></div>
+  {% else %}
+    <div class="card mb-3">
+      <div class="px-3 py-2 border-bottom"><h6 class="card-title mb-0">{% translate "Salary fund by month, UZS" %}</h6></div>
+      <div class="card-body px-2 py-1"><div id="pr-departments-chart" style="min-height: 260px"></div></div>
+    </div>
+    <div class="card mb-0">
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 pr-table">
+          <thead><tr><th>{% translate "Department" %}</th>{% for month in months %}<th class="num text-capitalize">{{ month|date:"M y" }}</th>{% endfor %}</tr></thead>
+          <tbody>
+            {% for item in table %}
+              <tr>
+                <td class="fw-semibold text-capitalize">{{ item.label }}</td>
+                {% for cell in item.cells %}
+                  <td class="num">{% if cell.fund %}{{ cell.fund|floatformat:"0g" }}<div class="fs-1 text-muted">{{ cell.people }} {% translate "ppl." %} · {{ cell.average|floatformat:"0g" }}</div>{% else %}<span class="text-muted opacity-50">·</span>{% endif %}</td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr class="fw-bold ledger-opening"><td>{% translate "Total" %}</td>{% for cell in totals %}<td class="num">{{ cell.fund|floatformat:"0g" }}<div class="fs-1 fw-normal text-muted">{{ cell.people }} {% translate "ppl." %} · {{ cell.average|floatformat:"0g" }}</div></td>{% endfor %}</tr>
+          </tfoot>
+        </table>
+      </div>
+      <div class="px-3 py-2 border-top fs-2 text-muted">{% translate "The salary (оклад) of each month from «формирование оклада», every person counted in their department; under it, how many and the average." %}</div>
+    </div>
+  {% endif %}
+  {{ chart|json_script:"pr-departments-data" }}
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'matdash/libs/apexcharts/dist/apexcharts.min.js' %}"></script>
+  <script src="{% static 'js/payroll.js' %}"></script>
+{% endblock %}

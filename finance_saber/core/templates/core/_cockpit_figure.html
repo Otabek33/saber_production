@@ -1,0 +1,31 @@
+{% load i18n %}
+{# One figure of the home page (include with figure=… compare=True to show the change to the month before). The whole card opens figure.href; its own links (the cash desks, the card, the bank) open their pages, above it. #}
+<div class="card fo-tile fo-tile-{{ figure.tone }} h-100 mb-0">
+  <div class="card-body p-2 px-3">
+    <div class="d-flex align-items-center gap-2">
+      <span class="fo-tile-icon"><iconify-icon icon="{{ figure.icon }}"></iconify-icon></span>
+      <a href="{{ figure.href }}" class="fo-tile-label text-truncate text-reset text-decoration-none stretched-link" title="{{ figure.label }}">{{ figure.label }}</a>
+      {% if figure.plan_percent is not None %}<span class="badge rounded-pill ms-auto {% if figure.plan_percent >= progress %}bg-success-subtle text-success{% else %}bg-warning-subtle text-warning{% endif %}" title="{% translate "of the month's plan" %}">{{ figure.plan_percent }} %</span>{% endif %}
+    </div>
+    <div class="fo-tile-value text-nowrap mt-1{% if figure.value < 0 %} text-danger{% endif %}">
+      {% if figure.value is None %}—{% elif figure.unit == "$" %}$ {{ figure.value|floatformat:"0g" }}{% else %}{{ figure.value|floatformat:"0g" }} <span class="fs-2 fw-normal text-muted">{% if figure.unit == "pcs" %}{% translate "pcs" %}{% else %}{{ figure.unit }}{% endif %}</span>{% endif %}
+    </div>
+    {% if compare %}
+      {% if figure.change is not None and figure.absolute or figure.change_percent is not None %}
+        <div class="fo-tile-change {% if figure.good %}text-success{% else %}text-danger{% endif %}">
+          <iconify-icon icon="{% if figure.change >= 0 %}solar:arrow-right-up-line-duotone{% else %}solar:arrow-right-down-line-duotone{% endif %}"></iconify-icon>
+          {% if figure.absolute %}{% if figure.change > 0 %}+{% endif %}$ {{ figure.change|floatformat:"0g" }}{% else %}{% if figure.change_percent > 0 %}+{% endif %}{{ figure.change_percent|floatformat:"1" }} %{% endif %} <span class="text-muted">· {% translate "was" %} $ {{ figure.previous|floatformat:"0g" }}</span>
+        </div>
+      {% else %}
+        <div class="fo-tile-change text-muted">{% translate "no previous month" %}</div>
+      {% endif %}
+    {% endif %}
+    {% if figure.note %}<div class="fo-tile-change text-muted">{{ figure.note }}</div>{% endif %}
+    {% for label, value, unit in figure.parts %}
+      <div class="fo-tile-change text-muted">{{ label }}: {% if unit == "$" %}$ {% endif %}{{ value|floatformat:"0g" }}{% if unit == "pcs" %} {% translate "pcs" %}{% elif unit and unit != "$" %} {{ unit }}{% endif %}</div>
+    {% endfor %}
+    {% for label, value, url in figure.links %}
+      <a href="{{ url }}" class="fo-tile-link d-flex align-items-center gap-1 position-relative">{{ label }}<span class="ms-auto fw-semibold">$ {{ value|floatformat:"0g" }}</span><iconify-icon icon="solar:arrow-right-up-line-duotone"></iconify-icon></a>
+    {% endfor %}
+  </div>
+</div>

@@ -551,11 +551,15 @@
   border-radius: 50%;
 }
 .nav-new[hidden], .nav-new-dot[hidden] { display: none !important; }
-/* In the narrow drawer the «Новое» badge shrinks to a dot beside the name, so a long name («Продажи по
-   организациям») keeps nearly the full width and wraps by whole words, not squeezed beside a pill. */
+/* In the narrow drawer a section's pages keep to one line each: no bullet (the group headings structure them),
+   tighter spacing, the «Новое» badge a dot — so the longest name («Продажи по организациям») fits in full; on a
+   screen narrower still, a name ends in «…» and shows whole on hover (its title). */
 @media (max-width: 1299.98px) {
-  .sidebar-link:has(.nav-new) { gap: 12px; }
-  .sidebar-link:has(.nav-new) .hide-menu { flex: 1 1 auto; min-width: 0; white-space: normal; line-height: 1.3; }
+  #sidebarnav ul.first-level .sidebar-item > .sidebar-link { gap: 8px; padding-left: 14px; padding-right: 10px; }
+  #sidebarnav ul.first-level .sidebar-item > .sidebar-link > .ti-circle { display: none; }
+  #sidebarnav ul.first-level .sidebar-item > .sidebar-link .hide-menu {
+    flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
   .sidebar-link .nav-new { width: 8px; height: 8px; padding: 0; font-size: 0; border-radius: 50%; align-self: center; }
 }
 
@@ -585,7 +589,10 @@
   html[data-layout="horizontal"] .sidebar-nav #sidebarnav > .sidebar-item:hover > ul.first-level.collapse.nav-groups {
     display: grid;
     grid-auto-flow: column;  /* one column per group, however many there are */
-    grid-auto-columns: minmax(170px, auto);
+    /* As wide as the screen allows. The menu bar is centred: Финансы opens at about 282px + half of what the
+       screen has beyond 1300px, so its six groups (with the dropdown's padding and borders) fit when each is
+       (50vw + 290px) / 6 — 157px at 1300, 190 at most. */
+    grid-auto-columns: clamp(150px, calc((50vw + 290px) / 6), 190px);
   }
   .nav-groups .nav-group + .nav-group {
     margin-top: 0;
@@ -595,8 +602,24 @@
   .nav-groups .nav-group-title {
     padding-top: 6px;
   }
-  html[data-layout="horizontal"] .sidebar-nav .nav-groups .sidebar-link {
-    white-space: nowrap;
+  /* Each group a column of its own width: a long name («Продажи по организациям», «Поступления по регионам»)
+     wraps by whole words under itself instead of running into the next column; «Новое» is a dot. */
+  html[data-layout="horizontal"] #sidebarnav .nav-groups .sidebar-item > .sidebar-link {
+    white-space: normal;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 7px 10px;
+  }
+  html[data-layout="horizontal"] #sidebarnav .nav-groups .sidebar-item > .sidebar-link .hide-menu {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.3;
+  }
+  html[data-layout="horizontal"] #sidebarnav .nav-groups .sidebar-item > .sidebar-link > .ti-circle { display: none; }
+  html[data-layout="horizontal"] #sidebarnav .nav-groups .sidebar-item > .sidebar-link .nav-new {
+    width: 8px; height: 8px; padding: 0; font-size: 0; border-radius: 50%; margin-top: 6px; flex-shrink: 0;
   }
 }
 
@@ -951,3 +974,84 @@
 .fo-customer .fo-bar { height: 5px; }
 .fo-customer:hover .fw-semibold { color: var(--bs-primary); }
 .fo-num { min-width: 2.6rem; text-align: right; font-variant-numeric: tabular-nums; }
+/* «Свод»: a year on one screen — twelve month cards, a month's figures in a window */
+.sv-months { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; }
+@media (min-width: 1600px) { .sv-months { grid-template-columns: repeat(6, 1fr); } }
+@media (max-width: 575.98px) { .sv-months { grid-template-columns: repeat(2, 1fr); } }
+.sv-card { display: flex; flex-direction: column; gap: .15rem; text-align: left; padding: .55rem .65rem; border-radius: .6rem;
+  border: 1px solid var(--bs-border-color); border-left: 3px solid var(--bs-success); background: var(--bs-body-bg);
+  color: var(--bs-body-color); transition: box-shadow .15s, transform .15s; min-height: 108px; font-variant-numeric: tabular-nums; }
+.sv-card:hover { box-shadow: 0 6px 18px rgba(0, 0, 0, .08); transform: translateY(-2px); }
+.sv-card-loss { border-left-color: var(--bs-danger); }
+.sv-card-best { box-shadow: 0 0 0 2px rgba(var(--bs-warning-rgb), .45); }
+.sv-card-empty { border-style: dashed; border-left-width: 1px; opacity: .55; align-items: flex-start; }
+.sv-card-empty:hover { box-shadow: none; transform: none; }
+.sv-card-empty-text { margin: auto; color: var(--bs-secondary-color); }
+.sv-card-month { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--bs-secondary-color); }
+.sv-card-src { font-size: .7rem; color: var(--bs-secondary-color); }
+.sv-card-growth { font-size: .68rem; font-weight: 600; }
+.sv-card-revenue { font-size: 1rem; font-weight: 700; line-height: 1.2; }
+.sv-card-bar { height: 4px; border-radius: 2px; background: var(--bs-tertiary-bg); overflow: hidden; }
+.sv-card-bar span { display: block; height: 100%; background: var(--bs-primary); border-radius: 2px; }
+.sv-card-net { font-size: .75rem; font-weight: 600; }
+.sv-card-units { font-size: .68rem; color: var(--bs-secondary-color); }
+.sv-group-title { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--bs-primary);
+  border-bottom: 1px solid var(--bs-border-color); padding-bottom: .25rem; margin-bottom: .35rem; }
+.sv-figures { display: grid; grid-template-columns: 1fr auto; gap: .2rem .75rem; font-size: .8rem; }
+.sv-figures dt { font-weight: 400; color: var(--bs-secondary-color); }
+.sv-figures dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sv-before { display: inline-block; min-width: 4.5rem; margin-left: .5rem; font-weight: 400; color: var(--bs-secondary-color); font-size: .72rem; }
+/* Salaries */
+.pr-table { font-size: .8125rem; }
+.pr-table td, .pr-table th { padding: .4rem .65rem; font-variant-numeric: tabular-nums; }
+.pr-group td { background: var(--bs-tertiary-bg); cursor: pointer; }
+.pr-group[aria-expanded="true"] .sv-chevron { transform: rotate(90deg); }
+.pr-avatar { width: 2rem; height: 2rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0; font-weight: 700; font-size: .8rem; color: var(--bs-primary); background: var(--bs-primary-bg-subtle); }
+.pr-avatar-lg { width: 3.2rem; height: 3.2rem; font-size: 1.2rem; }
+
+/* Home page of finance and the director (core/home_finance.html) */
+.hm-plan td, .hm-plan th { white-space: nowrap; padding-top: .3rem; padding-bottom: .3rem; }
+.hm-plan td:first-child { max-width: 14rem; }
+.hm-plan-col { width: 34%; min-width: 11rem; }
+.hm-meter { position: relative; height: .5rem; border-radius: 1rem; background: var(--bs-secondary-bg); overflow: visible; }
+.hm-meter::after { content: ""; position: absolute; left: var(--hm-gone); top: -3px; bottom: -3px; width: 2px;
+  background: var(--bs-body-color); opacity: .45; }
+.hm-meter-fill { height: 100%; border-radius: 1rem; }
+.hm-ahead { background: var(--bs-success); }
+.hm-behind { background: var(--bs-warning); }
+.hm-meter-text { min-width: 7.5rem; font-variant-numeric: tabular-nums; }
+.hm-tick-legend { display: inline-block; width: 2px; height: .75rem; background: var(--bs-body-color); opacity: .45;
+  vertical-align: middle; }
+.hm-trend { display: flex; align-items: flex-end; gap: .35rem; height: 9rem; }
+.hm-bar { flex: 1 1 0; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end;
+  height: 100%; text-decoration: none; min-width: 0; }
+.hm-bar-fill { position: relative; display: block; background: var(--bs-primary); border-radius: .25rem .25rem 0 0;
+  opacity: .85; transition: opacity .15s; }
+.hm-bar-workbook .hm-bar-fill { opacity: .35; }
+.hm-bar:hover .hm-bar-fill { opacity: 1; }
+.hm-bar-current .hm-bar-fill { background: var(--bs-success); opacity: 1; }
+.hm-bar-dot { position: absolute; top: -.3rem; left: 50%; width: .6rem; height: .6rem; margin-left: -.3rem;
+  border-radius: 50%; background: var(--bs-success); border: 2px solid var(--bs-body-bg); }
+.hm-bar-loss { background: var(--bs-danger); }
+.hm-bar-label { font-size: .6875rem; color: var(--bs-secondary-color); text-align: center; margin-top: .2rem; }
+/* A part of a home-page figure with a page of its own (the cash desks, the card, the bank): above the card's link. */
+.fo-tile-link { z-index: 2; font-size: .75rem; color: var(--bs-secondary-color); text-decoration: none;
+  border-radius: .25rem; padding: 1px 4px; margin: 0 -4px; }
+.fo-tile-link:hover { color: var(--bs-primary); background: var(--bs-primary-bg-subtle); }
+.fo-tile-link iconify-icon { opacity: .5; }
+.fo-tile:has(.stretched-link):hover { box-shadow: 0 4px 16px rgba(0, 0, 0, .08); }
+.hm-anchor { scroll-margin-top: 90px; }  /* a section jumped to (#result) clears the sticky header */
+
+/* A role's access (users/role_edit.html): each section's actions as chips with a checkbox. */
+.rl-row.rl-changed { background: var(--bs-warning-bg-subtle); }
+.rl-action { display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .65rem; border-radius: 2rem;
+  border: 1px solid var(--bs-border-color); font-size: .8125rem; cursor: pointer; user-select: none;
+  background: var(--bs-body-bg); }
+.rl-action:has(input:checked) { border-color: var(--bs-primary); background: var(--bs-primary-bg-subtle); }
+.rl-action.rl-view:has(input:checked) { border-color: var(--bs-info); background: var(--bs-info-bg-subtle); }
+.rl-action.rl-extra { border-style: dashed; }
+.rl-action.rl-extra:has(input:checked) { border-color: var(--bs-danger); background: var(--bs-danger-bg-subtle); }
+.rl-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--bs-warning); }
+.rl-actions-bar { position: sticky; bottom: 0; background: var(--bs-body-bg); border-top: 1px solid var(--bs-border-color);
+  z-index: 2; }

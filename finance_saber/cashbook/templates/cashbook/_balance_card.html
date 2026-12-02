@@ -1,4 +1,5 @@
-{# One account's balance in the summary strip. Usage: {% include "cashbook/_balance_card.html" with label=... value=... color="primary" icon=... currency="UZS" %} #}
+{% load i18n %}
+{# One account's balance in the summary strip: the opening, what came in and went out, the closing. Usage: {% include "cashbook/_balance_card.html" with label=... value=... color="primary" icon=... currency="UZS" opening=... money_in=... money_out=... %} #}
 <div class="d-flex align-items-center gap-2">
   <span class="d-flex align-items-center justify-content-center round-40 rounded-circle bg-{{ color }}-subtle flex-shrink-0">
     <iconify-icon icon="{{ icon }}" class="fs-5 text-{{ color }}"></iconify-icon>
@@ -6,11 +7,10 @@
   <div class="lh-sm">
     <div class="fs-2 text-muted">{{ label }}</div>
     <div class="fs-5 fw-semibold text-nowrap{% if value < 0 %} text-danger{% endif %}">
-      {{ value|floatformat:"2g" }} <span class="fs-2 fw-normal text-muted">{{ currency }}</span>
+      {{ value|floatformat:"-2g" }} <span class="fs-2 fw-normal text-muted">{{ currency }}</span>
     </div>
-    {% if money_in or money_out %}
-      {# What moved through it in the period: a balance of 0 can still have had money pass through #}
-      <div class="fs-1 text-nowrap"><span class="text-success">+{{ money_in|default:0|floatformat:"0g" }}</span> / <span class="text-danger">−{{ money_out|default:0|floatformat:"0g" }}</span></div>
-    {% endif %}
+    {# The period's movement: opening + in − out = the balance above (the same figures as the table's total row) #}
+    {% if opening is not None %}<div class="fs-1 text-nowrap text-muted">{% translate "opening" %} {{ opening|default:0|floatformat:"-2g" }}</div>{% endif %}
+    {% if money_in or money_out %}<div class="fs-1 text-nowrap"><span class="text-success">+{{ money_in|default:0|floatformat:"-2g" }}</span> <span class="text-danger">−{{ money_out|default:0|floatformat:"-2g" }}</span></div>{% endif %}
   </div>
 </div>

@@ -49,14 +49,17 @@
         </thead>
         <tbody>
           {% for row in rows %}
+            {% ifchanged row.group %}<tr class="table-light"><td colspan="{{ columns|length|add:1 }}" class="ps-4 fw-semibold text-uppercase fs-2 text-muted">{{ row.group }}</td></tr>{% endifchanged %}
             <tr>
               <td class="ps-4">{{ row.label }}</td>
               {% for cell in row.cells %}
-                <td class="text-center{% if cell.changed %} table-warning{% endif %}"{% if cell.changed %} title="{% translate "Changed from the standard" %}"{% endif %}>
+                <td class="text-center{% if cell.changed %} table-warning{% endif %}" title="{% if cell.actions %}{{ cell.actions|join:", " }}{% endif %}{% if cell.changed %} · {% translate "Changed from the standard" %}{% endif %}">
                   {% if cell.level == "edit" %}
                     <span class="badge bg-success-subtle text-success">{% translate "Works" %}</span>
                   {% elif cell.level == "view" %}
                     <span class="badge bg-info-subtle text-info">{% translate "Views" %}</span>
+                  {% elif cell.level == "custom" %}
+                    <span class="badge bg-primary-subtle text-primary">{% translate "Partly" %} {{ cell.count }}/{{ cell.total }}</span>
                   {% else %}
                     <span class="text-muted">—</span>
                   {% endif %}
@@ -72,7 +75,7 @@
   <div class="card bg-info-subtle shadow-none">
     <div class="card-body p-4">
       <p class="mb-2">{% translate "Each role has a standard access defined by the program. “Edit access” changes it section by section; the changes stay after program updates, are recorded in the role's history, and “Reset to standard” undoes them. Cells changed from the standard are highlighted." %}</p>
-      <p class="mb-0">{% translate "“Works”: sees the section and enters or changes its data. “Views”: sees it only. Records are cancelled rather than deleted; only the superuser deletes." %}</p>
+      <p class="mb-0">{% translate "“Works”: the section's standard actions. “Views”: sees it only. “Partly”: some of its actions (point at a cell to see which). Money records are cancelled rather than deleted." %}</p>
     </div>
   </div>
 {% endblock %}

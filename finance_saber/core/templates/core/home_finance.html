@@ -1,0 +1,150 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{% comment %}
+  The home page of finance and the director (core/cockpit.py): now — money, debts, stock; the month so far — sales,
+  production and money against their plans, by product; the result of a month beside the one before, with a year's
+  trend; what needs attention; the month's largest customers and the largest debtors. Every figure opens its page.
+  «Денежный вид» opens the cash dashboard (home.html) with its plans.
+{% endcomment %}
+
+{% block title %}{% translate "Dashboard" %}{% endblock %}
+
+{% block content %}
+  <div class="card mb-3">
+    <div class="card-body py-3 px-4 d-flex flex-wrap align-items-center gap-2">
+      <div class="me-2">
+        <div class="text-muted fs-2 text-uppercase fw-semibold fo-eyebrow">{{ cockpit.today|date:"l, j E Y" }}{% if cockpit.rate %} · {% translate "USD rate" %} {{ cockpit.rate|floatformat:"2g" }}{% endif %}</div>
+        <div class="fs-6 fw-bold">{% if cockpit.is_today %}{% translate "The company today" %}{% else %}{% blocktranslate with day=cockpit.today|date:"d.m.Y" %}The company on {{ day }}{% endblocktranslate %}{% endif %}</div>
+      </div>
+      {# The day the page is for: money, debts and stock at its end, its month up to it #}
+      <form method="get" class="d-flex align-items-center gap-1">
+        <a href="{% querystring day=cockpit.yesterday|date:'Y-m-d' %}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Previous day" %}">‹</a>
+        <input type="date" name="day" value="{{ cockpit.today|date:'Y-m-d' }}" max="{% now 'Y-m-d' %}" class="form-control form-control-sm w-auto" aria-label="{% translate "Day" %}" data-autosubmit>
+        {% if cockpit.tomorrow %}<a href="{% querystring day=cockpit.tomorrow|date:'Y-m-d' %}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Next day" %}">›</a>{% endif %}
+        {% if not cockpit.is_today %}<a href="{% querystring day=None %}" class="btn btn-sm btn-primary">{% translate "Today" %}</a>{% endif %}
+      </form>
+      <div class="ms-auto d-flex flex-wrap gap-2">
+        <a href="{% url 'reporting:finance_overview' %}" class="btn btn-sm bg-primary-subtle text-primary"><iconify-icon icon="solar:chart-square-line-duotone"></iconify-icon> {% translate "Finance overview" %}</a>
+        <a href="{% url 'reporting:summary' %}" class="btn btn-sm bg-primary-subtle text-primary"><iconify-icon icon="solar:document-text-line-duotone"></iconify-icon> {% translate "Summary" context "menu" %}</a>
+        <a href="?view=cash" class="btn btn-sm bg-secondary-subtle text-secondary"><iconify-icon icon="solar:wallet-line-duotone"></iconify-icon> {% translate "Cash view" %}</a>
+      </div>
+    </div>
+  </div>
+
+  {# Now #}
+  <div class="d-flex align-items-baseline gap-2 mb-2"><h6 class="mb-0">{% if cockpit.is_today %}{% translate "Now" %}{% else %}{% blocktranslate with day=cockpit.today|date:"d.m.Y" %}At the end of {{ day }}{% endblocktranslate %}{% endif %}</h6><span class="text-muted fs-2">{% translate "money at the day's end; debts and stock as the balance sheet has them" %}{% if cockpit.as_of and cockpit.is_today %} · {% blocktranslate with when=cockpit.as_of|date:"d.m H:i" %}worked out {{ when }}{% endblocktranslate %}{% endif %}</span></div>
+  <div class="row g-2 mb-3">
+    {% for figure in cockpit.now %}<div class="col-12 col-sm-6 col-xl-3">{% include "core/_cockpit_figure.html" %}</div>{% endfor %}
+  </div>
+
+  <div class="row g-3 mb-3">
+    {# The month so far #}
+    <div class="col-xl-8">
+      <div class="card mb-0">
+        <div class="card-body py-2 px-3 border-bottom d-flex flex-wrap align-items-center gap-2">
+          <h6 class="mb-0 text-capitalize">{{ cockpit.month|date:"F Y" }}</h6>
+          {% if cockpit.progress >= 100 %}<span class="badge bg-secondary-subtle text-secondary">{% translate "the whole month" %}</span>
+          {% else %}<span class="text-muted fs-2">{% blocktranslate with day=cockpit.month_until|date:"d.m" progress=cockpit.progress %}to {{ day }} · {{ progress }}% of the month gone{% endblocktranslate %}</span>{% endif %}
+        </div>
+        <div class="card-body p-3">
+          <div class="row g-2 mb-3">
+            {% for figure in cockpit.sofar %}<div class="col-12 col-sm-6 col-lg-3">{% include "core/_cockpit_figure.html" with progress=cockpit.progress %}</div>{% endfor %}
+          </div>
+          {% if cockpit.products %}
+            <div class="table-responsive">
+              <table class="table table-sm align-middle mb-0 hm-plan">
+                <thead><tr><th>{% translate "Product" %}</th><th class="hm-plan-col">{% translate "Production: made / plan" %}</th><th class="hm-plan-col">{% translate "Sales: sold / plan" %}</th></tr></thead>
+                <tbody>
+                  {% for row in cockpit.products %}
+                    <tr>
+                      <td class="text-truncate" title="{{ row.product.name }}">{{ row.product.name }}</td>
+                      {% with part=row.production %}{% include "core/_cockpit_plan.html" %}{% endwith %}
+                      {% with part=row.sales %}{% include "core/_cockpit_plan.html" %}{% endwith %}
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            <div class="text-muted fs-2 mt-2"><span class="hm-tick-legend"></span> {% translate "the line marks how much of the month is gone: a bar past it is ahead of the plan." %}</div>
+          {% else %}
+            <div class="text-muted text-center py-3">{% translate "No plans or results for this month yet." %}</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    {# Attention, customers, debtors #}
+    <div class="col-xl-4 d-flex flex-column gap-3">
+      <div class="card mb-0">
+        <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0">{% translate "Needs attention" %}</h6></div>
+        <ul class="list-group list-group-flush">
+          {% for tone, text, url in cockpit.attention %}
+            <li class="list-group-item px-3 py-2"><a href="{{ url }}" class="d-flex align-items-start gap-2 text-reset text-decoration-none fs-3">
+              <iconify-icon icon="{% if tone == 'danger' %}solar:danger-circle-line-duotone{% elif tone == 'warning' %}solar:danger-triangle-line-duotone{% else %}solar:info-circle-line-duotone{% endif %}" class="text-{{ tone }} fs-5 flex-shrink-0"></iconify-icon><span>{{ text }}</span></a></li>
+          {% empty %}
+            <li class="list-group-item px-3 py-3 text-success fs-3"><iconify-icon icon="solar:check-circle-line-duotone"></iconify-icon> {% translate "Everything is in order." %}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div class="card mb-0">
+        <div class="card-body py-2 px-3 border-bottom d-flex align-items-center"><h6 class="mb-0">{% translate "Largest customers this month" %}</h6><a href="{% url 'reporting:sales' %}?month={{ cockpit.month|date:'Y-m' }}" class="ms-auto fs-2">{% translate "All" %}</a></div>
+        <ul class="list-group list-group-flush">
+          {% for name, usd, units, share, url in cockpit.customers %}
+            <li class="list-group-item px-3 py-2">
+              <div class="d-flex align-items-center gap-2 fs-3"><span class="text-truncate">{{ name }}</span><span class="ms-auto fw-semibold text-nowrap">$ {{ usd|floatformat:"0g" }}</span></div>
+              <div class="progress mt-1" style="height: 4px" role="progressbar" aria-label="{{ name }}" aria-valuenow="{{ share|floatformat:'0' }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width: {{ share|floatformat:'0' }}%"></div></div>
+            </li>
+          {% empty %}
+            <li class="list-group-item px-3 py-3 text-muted fs-3">{% translate "No sales this month yet." %}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  {# Who owes us and whom we owe (Дт-Кт), side by side #}
+  <div class="row g-3 mb-3">
+    <div class="col-lg-6">{% include "core/_cockpit_parties.html" with title=_("Largest debtors") parties=cockpit.debtors tone="success" empty=_("Nobody owes us.") known=cockpit.parties_known %}</div>
+    <div class="col-lg-6">{% include "core/_cockpit_parties.html" with title=_("Largest creditors") parties=cockpit.creditors tone="danger" empty=_("We owe nobody.") known=cockpit.parties_known %}</div>
+  </div>
+
+  {# The result of a month #}
+  <div class="card mb-0 hm-anchor" id="result">
+    <div class="card-body py-2 px-3 border-bottom d-flex flex-wrap align-items-center gap-2">
+      <h6 class="mb-0">{% translate "Result of the month" %}: <span class="text-capitalize">{{ cockpit.result_month|date:"F Y" }}</span></h6>
+      <span class="text-muted fs-2">{% if cockpit.result_note %}{{ cockpit.result_note }}{% else %}{% blocktranslate with day=cockpit.today|date:"d.m.Y" %}the last month before {{ day }}{% endblocktranslate %}{% endif %}</span>
+      <a href="{% url 'reporting:profit_and_loss' %}?month={{ cockpit.result_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary ms-auto">{% translate "Profit & loss" %}</a>
+    </div>
+    <div class="card-body p-3">
+      <div class="row g-3">
+        <div class="col-lg-6">
+          <div class="row g-2">
+            {% for figure in cockpit.result %}<div class="col-12 col-sm-6">{% include "core/_cockpit_figure.html" with compare=True %}</div>{% endfor %}
+          </div>
+          {% if cockpit.margin is not None %}
+            <div class="d-flex gap-3 mt-2 fs-3 text-muted">
+              <span>{% translate "gross margin" %} <b class="text-body">{{ cockpit.margin|floatformat:"1" }} %</b></span>
+              <span>{% translate "net margin" %} <b class="{% if cockpit.net_margin < 0 %}text-danger{% else %}text-body{% endif %}">{{ cockpit.net_margin|floatformat:"1" }} %</b></span>
+            </div>
+          {% endif %}
+        </div>
+        <div class="col-lg-6">
+          <div class="d-flex align-items-baseline gap-2 mb-2"><span class="fw-semibold fs-3">{% translate "Revenue by month" %}</span><span class="text-muted fs-2">{% translate "dot: net profit (red — a loss)" %}</span></div>
+          {% if cockpit.trend %}
+            <div class="hm-trend" role="img" aria-label="{% translate "Revenue by month" %}">
+              {% for bar in cockpit.trend %}
+                <a href="{% url 'reporting:profit_and_loss' %}?month={{ bar.month|date:'Y-m' }}" class="hm-bar{% if bar.current %} hm-bar-current{% endif %}{% if bar.source == 'workbook' %} hm-bar-workbook{% endif %}" title="{{ bar.month|date:'m.Y' }}: $ {{ bar.revenue|floatformat:'0g' }} · {% translate "net profit" %} $ {{ bar.net|floatformat:'0g' }}">
+                  <span class="hm-bar-fill" style="height: {{ bar.height }}%"><span class="hm-bar-dot{% if bar.net < 0 %} hm-bar-loss{% endif %}"></span></span>
+                  <span class="hm-bar-label">{{ bar.month|date:"m" }}</span>
+                </a>
+              {% endfor %}
+            </div>
+            <div class="text-muted fs-2 mt-1">{% translate "Lighter bars: the workbook's «Срав.таб», before the system. Click a month to open its P&L." %}</div>
+          {% else %}
+            <div class="text-muted">{% translate "No months with figures yet." %}</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

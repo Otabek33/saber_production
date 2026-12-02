@@ -14,7 +14,8 @@ CENT = Decimal("0.01")
 
 
 def build(day: datetime.date):
-    """Work out and keep ``day``'s balance sheet (at its end) and its month's P&L up to it."""
+    """Work out and keep ``day``'s balance sheet (at its end), its month's P&L up to it and the largest debtors and
+    creditors."""
     from finance_saber.core.memo import request_memo
 
     from . import balance_sheet, pnl
@@ -23,9 +24,11 @@ def build(day: datetime.date):
     with request_memo():
         balance = balance_sheet.compute(day)
         statement = pnl.build(day.replace(day=1), with_previous=False)
+        parties = balance_sheet.parties(day)  # the same «Дт-Кт» rows the sheet just counted
     report, _created = DailyReport.objects.update_or_create(day=day, defaults={
         "balance": {code: str(value.quantize(CENT)) for code, value in balance.items()},
         "pnl": {line.code: str(line.amount.quantize(CENT)) for line in statement.lines},
+        "parties": parties,
     })  # fmt: skip
     return report
 
@@ -51,6 +54,10 @@ def build_due(now: datetime.datetime | None = None) -> list[datetime.date]:
     due = [day for day in due if not periods.is_closed(day, until)]
     for day in due:
         build(day)
+    if due:  # «Свод» of the month worked out ahead, so its page opens at once
+        from . import summary
+
+        summary.warm(due[-1])
     return due
 
 

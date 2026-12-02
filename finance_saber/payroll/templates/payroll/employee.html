@@ -1,0 +1,123 @@
+{% extends "layouts/app.html" %}
+{% load i18n static %}
+{% comment %}
+  One person (views.employee_page): who they are — position, department, firm, hired and for how long, status — their
+  salary month by month (a chart), each month's payroll line, and what they owe.
+{% endcomment %}
+
+{% block title %}{{ employee.name }}{% endblock %}
+
+{% block content %}
+  <div class="row g-3">
+    <div class="col-xl-4">
+      <div class="card mb-3">
+        <div class="card-body p-4">
+          <div class="d-flex align-items-center gap-3 mb-3">
+            <span class="pr-avatar pr-avatar-lg">{{ employee.name|slice:":1"|upper }}</span>
+            <div class="min-w-0">
+              <h5 class="mb-0">{{ employee.name }}</h5>
+              <div class="text-muted fs-3">{{ employee.position|default:"—" }}</div>
+              <span class="badge {% if employee.status == 'working' %}bg-success-subtle text-success{% else %}bg-secondary-subtle text-secondary{% endif %}">{{ employee.get_status_display }}</span>
+            </div>
+          </div>
+          <dl class="sv-figures mb-0">
+            <dt>{% translate "department" %}</dt><dd class="text-capitalize">{{ employee.group|default:"—" }}</dd>
+            <dt>{% translate "sector" %}</dt><dd>{{ employee.sector|default:"—" }}</dd>
+            <dt>{% translate "firm" %}</dt><dd>{{ employee.firm|default:"—" }}</dd>
+            <dt>{% translate "territory" %}</dt><dd>{{ employee.territory|default:"—" }}</dd>
+            <dt>{% translate "code" %}</dt><dd>{{ employee.code|default:"—" }}</dd>
+            <dt>{% translate "hired on" %}</dt><dd>{% if employee.hired_on %}{{ employee.hired_on|date:"d.m.Y" }}{% else %}—{% endif %}</dd>
+            <dt>{% translate "length of service" %}</dt><dd>{{ employee.tenure|default:"—" }}</dd>
+            <dt>{% translate "last month paid" %}</dt><dd>{{ employee.last_paid|default:"—" }}</dd>
+          </dl>
+        </div>
+      </div>
+      <div class="row g-2">
+        <div class="col-6"><div class="card h-100 mb-0 fo-tile fo-tile-primary"><div class="card-body p-2 px-3">
+          <div class="fo-tile-label">{% translate "Salary now" %}</div><div class="fo-tile-value">{{ current|floatformat:"0g"|default:"—" }}</div>
+          {% if growth is not None %}<div class="fo-tile-change {% if growth >= 0 %}text-success{% else %}text-danger{% endif %}">{% if growth > 0 %}+{% endif %}{{ growth|floatformat:"0" }} % {% translate "since the first month kept" %}</div>{% endif %}
+        </div></div></div>
+        <div class="col-6"><div class="card h-100 mb-0 fo-tile fo-tile-success"><div class="card-body p-2 px-3">
+          <div class="fo-tile-label">{% translate "Paid in the months kept" %}</div><div class="fo-tile-value">{{ paid_total|floatformat:"0g" }}</div>
+          <div class="fo-tile-change text-muted">{% blocktranslate count counter=lines|length %}{{ counter }} month{% plural %}{{ counter }} months{% endblocktranslate %}</div>
+        </div></div></div>
+      </div>
+    </div>
+
+    <div class="col-xl-8">
+      <div class="card mb-3">
+        <div class="px-3 py-2 border-bottom"><h6 class="card-title mb-0">{% translate "Salary month by month" %}</h6></div>
+        <div class="card-body px-2 py-1">{% if rates %}<div id="pr-chart" style="min-height: 220px"></div>{% else %}<div class="text-muted text-center py-4">{% translate "No salary kept yet." %}</div>{% endif %}</div>
+      </div>
+      <div class="card mb-3">
+        <div class="px-3 py-2 border-bottom"><h6 class="card-title mb-0">{% translate "Payroll by month" %}</h6></div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0 pr-table">
+            <thead><tr><th>{% translate "Month" %}</th><th class="num">{% translate "Days" %}</th><th class="num">{% translate "Salary" %}</th><th class="num">{% translate "Extra" %}</th><th class="num">{% translate "Total" %}</th><th class="num">{% translate "Advances" %}</th><th class="num">{% translate "Deductions" %}</th><th class="num">{% translate "To receive" %}</th></tr></thead>
+            <tbody>
+              {% for line in lines %}
+                <tr>
+                  <td class="text-capitalize"><a href="{% url 'payroll:month' %}?month={{ line.payroll.month|date:'Y-m' }}">{{ line.payroll.month|date:"F Y" }}</a></td>
+                  <td class="num">{{ line.days|floatformat:"-1" }}{% if line.overtime_hours %} <span class="text-muted fs-1">+{{ line.overtime_hours|floatformat:"-1" }} {% translate "h" %}</span>{% endif %}</td>
+                  <td class="num">{{ line.salary|floatformat:"0g" }}</td>
+                  <td class="num">{% if line.extra %}{{ line.extra|floatformat:"0g" }}{% endif %}{% if line.overtime %}<div class="fs-1 text-muted">+{{ line.overtime|floatformat:"0g" }}</div>{% endif %}</td>
+                  <td class="num fw-semibold">{{ line.total|floatformat:"0g" }}</td>
+                  <td class="num text-muted fs-2">{% if line.advance_bank %}{% translate "bank" %} {{ line.advance_bank|floatformat:"0g" }} {% endif %}{% if line.advance_card %}{% translate "card" %} {{ line.advance_card|floatformat:"0g" }} {% endif %}{% if line.advance_cash %}{% translate "cash" %} {{ line.advance_cash|floatformat:"0g" }}{% endif %}</td>
+                  <td class="num text-muted fs-2">{% if line.alimony %}{% translate "alimony" %} {{ line.alimony|floatformat:"0g" }} {% endif %}{% if line.installment %}{% translate "installment" %} {{ line.installment|floatformat:"0g" }} {% endif %}{% if line.fines %}{% translate "fines" %} {{ line.fines|floatformat:"0g" }}{% endif %}</td>
+                  <td class="num">{{ line.to_receive|floatformat:"0g" }}{% if line.cash %}<div class="fs-1 text-muted">{% translate "cash" %} {{ line.cash|floatformat:"0g" }}{% if line.to_card %} · {% translate "card" %} {{ line.to_card|floatformat:"0g" }}{% endif %}</div>{% endif %}</td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="8" class="text-muted text-center py-3">{% translate "Not in any payroll loaded." %}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card mb-0" id="debt">
+        <div class="px-3 py-2 border-bottom d-flex align-items-center gap-2">
+          <h6 class="card-title mb-0">{% translate "Debt to the company" %}</h6>
+          <span class="ms-2 fw-semibold{% if debt_now > 0 %} text-danger{% elif debt_now < 0 %} text-warning{% else %} text-success{% endif %}">{{ debt_now|floatformat:"0g" }}</span>
+          {% if can_edit %}
+            <div class="ms-auto d-flex gap-2">
+              <button type="button" class="btn btn-sm bg-primary-subtle text-primary" data-bs-toggle="modal" data-bs-target="#debt-loan" data-debt-employee="{{ employee.pk }}">{% translate "Give a loan" %}</button>
+              {% if debt_now > 0 %}<button type="button" class="btn btn-sm bg-success-subtle text-success" data-bs-toggle="modal" data-bs-target="#debt-repay" data-debt-employee="{{ employee.pk }}">{% translate "Repayment" %}</button>{% endif %}
+            </div>
+          {% endif %}
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0 pr-table">
+            <thead><tr><th>{% translate "Date" %}</th><th>{% translate "What" %}</th><th class="num">{% translate "Amount" %}</th><th class="num">{% translate "Owes after it" %}</th><th></th></tr></thead>
+            <tbody>
+              {% for entry, balance in debts %}
+                <tr>
+                  <td class="text-nowrap">{{ entry.date|date:"d.m.Y" }}</td>
+                  <td>{{ entry.get_kind_display }}{% if entry.method %} · {{ entry.get_method_display }}{% endif %}<div class="fs-1 text-muted">{{ entry.note }}{% if entry.created_by %} · {{ entry.created_by }}{% endif %}</div></td>
+                  <td class="num {% if entry.kind == 'repayment' %}text-success{% endif %}">{% if entry.kind == "repayment" %}−{% else %}+{% endif %}{{ entry.amount|floatformat:"0g" }}</td>
+                  <td class="num fw-semibold">{{ balance|floatformat:"0g" }}</td>
+                  <td class="text-end">{% if can_delete and entry.manual %}<form method="post" action="{% url 'payroll:debts' %}" class="d-inline">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="entry" value="{{ entry.pk }}"><input type="hidden" name="next" value="{% url 'payroll:employee' employee.pk %}#debt"><button type="submit" class="btn btn-sm btn-link text-danger p-0" data-confirm="{% translate "Delete this entry?" %}" aria-label="{% translate "Delete" %}"><iconify-icon icon="solar:trash-bin-minimalistic-line-duotone"></iconify-icon></button></form>{% endif %}</td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="5" class="text-muted text-center py-3">{% translate "Owes nothing; no loans entered." %}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% if can_edit %}
+        {% include "payroll/_debt_modal.html" with modal_id="debt-loan" form=loan_form title=_("Give a loan") icon="solar:hand-money-line-duotone" submit=_("Give the loan") next=here %}
+        {% include "payroll/_debt_modal.html" with modal_id="debt-repay" form=repay_form title=_("Repayment") icon="solar:wallet-money-line-duotone" submit=_("Enter the repayment") next=here %}
+      {% endif %}
+    </div>
+  </div>
+  {{ chart|json_script:"pr-chart-data" }}
+{% endblock %}
+
+{% block vendor_css %}
+  <link rel="stylesheet" href="{% static 'matdash/libs/select2/dist/css/select2.min.css' %}">
+{% endblock %}
+
+{% block scripts %}
+  {% include "production/_select2_scripts.html" %}
+  <script src="{% static 'matdash/libs/apexcharts/dist/apexcharts.min.js' %}"></script>
+  <script src="{% static 'js/payroll.js' %}"></script>
+{% endblock %}

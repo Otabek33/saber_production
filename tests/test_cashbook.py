@@ -328,3 +328,38 @@ def test_brand_is_shown(signed_in, desk):
     assert '<span class="brand-main">BON NATURAL</span>' in content
     assert "7Saber" not in content
     assert "matdash/images/logos/logo.svg" not in content
+
+
+def test_the_period_by_article_and_its_excel(signed_in, desk, sale, salary, to_card):
+    """The cards read opening + in − out = closing; the period adds up by article (transfers between the desk's
+    own accounts and cancelled rows aside); «Excel» downloads every row of the period as filtered."""
+    import io
+
+    import openpyxl
+
+    make(desk, sale, Kind.INCOME, Account.CASH_UZS, "500", date=DAY - datetime.timedelta(days=30))  # before: opening
+    make(desk, sale, Kind.INCOME, Account.CASH_UZS, "1000")
+    make(desk, salary, Kind.EXPENSE, Account.CASH_UZS, "300")
+    make(desk, salary, Kind.EXPENSE, Account.CASH_UZS, "50", is_cancelled=True)
+    make(desk, to_card, Kind.TRANSFER, Account.CASH_UZS, "100", to_account=Account.CARD, to_amount=D(100))
+    url = reverse("cashbook:operations", kwargs={"desk": desk.slug})
+    period = {"date_from": "2026-10-01", "date_to": "2026-10-31"}
+    page = signed_in.get(url, period)
+    groups = {(group["kind"], group["article"].name): group for group in page.context["by_article"]}
+    assert groups[(Kind.INCOME, "Продажа БОН")]["amounts"] == {Account.CASH_UZS: D(1000)}
+    assert groups[(Kind.EXPENSE, "Взаиморасчеты с персоналом")]["amounts"] == {Account.CASH_UZS: D(300)}
+    assert all(group["kind"] != Kind.TRANSFER for group in page.context["by_article"])
+    assert page.context["ledger"].opening[Account.CASH_UZS] == D(500)
+    assert "export=xlsx" in page.context["export_url"] and "date_from=2026-10-01" in page.context["export_url"]
+
+    download = signed_in.get(url, {**period, "export": "xlsx"})
+    assert download.status_code == 200 and "attachment" in download["Content-Disposition"]
+    sheet = openpyxl.load_workbook(io.BytesIO(download.content)).active
+    rows = list(sheet.iter_rows(values_only=True))
+    headers, opening, total = rows[0], rows[1], rows[-1]
+    cash = headers.index("Наличные UZS: остаток")
+    assert opening[cash] == 500 and total[cash] == 500 + 1000 - 300 - 100
+    assert len(rows) == 1 + 1 + 4 + 1  # the header, the opening, four rows (the cancelled one listed), the total
+    only_card = openpyxl.load_workbook(io.BytesIO(signed_in.get(url, {**period, "account": Account.CARD,
+                                                                       "export": "xlsx"}).content)).active  # fmt: skip
+    assert [cell.value for cell in only_card[1]][-1] == "Карта: остаток"

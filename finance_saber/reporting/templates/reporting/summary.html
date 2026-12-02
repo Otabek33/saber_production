@@ -1,0 +1,156 @@
+{% extends "layouts/app.html" %}
+{% load i18n static %}
+{% comment %}
+  «Свод по критериям» (views.summary_page, summary.py): a year on one screen, no scrolling — the year's totals beside
+  the year before, its twelve months as a chart against the year before, and twelve month cards (revenue, net profit,
+  units, the bar of the year's best). A card opens the month's every figure in a window, beside the same month a
+  year before, each a link to its page. The full table of all months goes to Excel.
+{% endcomment %}
+
+{% block title %}{% translate "Summary" context "menu" %}{% endblock %}
+
+{% block content %}
+  {% with year=view.year before=view.before %}
+  {# The year, and the years to choose #}
+  <div class="card mb-3">
+    <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2">
+      <div class="me-2">
+        <div class="text-muted text-uppercase fw-semibold fo-eyebrow">{% translate "Summary by criteria" %}</div>
+        <div class="fs-6 fw-bold">{% translate "The company month by month" %}</div>
+      </div>
+      <div class="btn-group btn-group-sm sv-years" role="group" aria-label="{% translate "Year" %}">
+        {% for item in years %}<a href="?year={{ item.year }}" class="btn {% if item.year == chosen %}btn-primary{% else %}bg-primary-subtle text-primary{% endif %}">{{ item.year }}</a>{% endfor %}
+      </div>
+      <div class="ms-auto d-flex flex-wrap align-items-center gap-2">
+        {% if built_at %}<span class="text-muted fs-1" title="{% translate "The system's months are worked out ahead and kept: a closed month for good, an open one for an hour." %}">{% blocktranslate with when=built_at|date:"d.m H:i" %}figures of {{ when }}{% endblocktranslate %}</span>
+        <a href="?year={{ chosen }}&refresh=1" class="btn btn-sm bg-secondary-subtle text-secondary" title="{% translate "Work the system's open months out again now" %}"><iconify-icon icon="solar:refresh-line-duotone"></iconify-icon> {% translate "Refresh" %}</a>{% endif %}
+        <a href="?export=xlsx" class="btn btn-sm bg-success-subtle text-success" title="{% translate "Every month and every figure, as the workbook's «Свод»" %}"><iconify-icon icon="solar:file-download-line-duotone"></iconify-icon> Excel</a>
+        <a href="{% url 'reporting:finance_overview' %}" class="btn btn-sm bg-primary-subtle text-primary"><iconify-icon icon="solar:widget-2-line-duotone"></iconify-icon> {% translate "Finance overview" %}</a>
+      </div>
+    </div>
+  </div>
+
+  {% if not view %}
+    <div class="alert alert-info">{% translate "No months yet: load the workbook's «Свод» below, or the system will fill the months it has in full." %}</div>
+  {% else %}
+    {# The year in six figures, each beside the year before over the same months #}
+    <div class="row g-2 mb-3">
+      {% for kpi in view.kpis %}
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="card h-100 mb-0 fo-tile fo-tile-{{ kpi.tone }}"><div class="card-body p-2 px-3">
+            <div class="d-flex align-items-center gap-2"><span class="fo-tile-icon"><iconify-icon icon="{{ kpi.icon }}"></iconify-icon></span><div class="fo-tile-label text-truncate" title="{{ kpi.label }}">{{ kpi.label }}</div></div>
+            <div class="fo-tile-value mt-1{% if kpi.value < 0 %} text-danger{% endif %}">{% if kpi.value is None %}—{% elif kpi.kind == "units" %}{{ kpi.value|floatformat:"0g" }}{% elif kpi.kind == "percent" %}{{ kpi.value|floatformat:"1" }} %{% else %}$ {{ kpi.value|floatformat:"0g" }}{% endif %}</div>
+            {% if kpi.growth is not None %}
+              <div class="fo-tile-change {% if kpi.growth >= 0 %}text-success{% else %}text-danger{% endif %}"><iconify-icon icon="{% if kpi.growth >= 0 %}solar:arrow-right-up-line-duotone{% else %}solar:arrow-right-down-line-duotone{% endif %}"></iconify-icon>{% if kpi.growth > 0 %}+{% endif %}{{ kpi.growth|floatformat:"1" }}{% if kpi.kind == "percent" %} {% translate "pp" %}{% else %} %{% endif %} <span class="text-muted">{% blocktranslate with year=before.year %}to {{ year }}{% endblocktranslate %}</span></div>
+            {% else %}
+              <div class="fo-tile-change text-muted">{% blocktranslate count counter=year.months|length %}{{ counter }} month{% plural %}{{ counter }} months{% endblocktranslate %}</div>
+            {% endif %}
+          </div></div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="row g-3">
+      {# The year's months against the year before #}
+      <div class="col-xl-5">
+        <div class="card h-100 mb-0">
+          <div class="px-3 py-2 border-bottom d-flex align-items-center gap-2">
+            <h6 class="card-title mb-0">{% blocktranslate with year=chosen %}{{ year }} month by month{% endblocktranslate %}</h6>
+            {% if before %}<span class="text-muted fs-1 ms-auto">{% blocktranslate with year=before.year %}line — revenue of {{ year }}{% endblocktranslate %}</span>{% endif %}
+          </div>
+          <div class="card-body px-2 py-1"><div id="sv-chart" style="min-height: 250px"></div></div>
+          <div class="px-3 pb-2 d-flex flex-wrap gap-2 fs-1">
+            {% if view.best %}<span class="fo-chip"><iconify-icon icon="solar:cup-star-line-duotone" class="text-warning"></iconify-icon> {% translate "Best revenue" %}: <b class="text-capitalize">{{ view.best.month|date:"F" }}</b> $ {{ view.best.revenue|floatformat:"0g" }}</span>{% endif %}
+            {% if view.best_net %}<span class="fo-chip"><iconify-icon icon="solar:graph-up-line-duotone" class="text-success"></iconify-icon> {% translate "Best profit" %}: <b class="text-capitalize">{{ view.best_net.month|date:"F" }}</b> $ {{ view.best_net.net|floatformat:"0g" }}</span>{% endif %}
+            {% if view.worst_net and view.worst_net.net < 0 %}<span class="fo-chip fo-chip-high"><iconify-icon icon="solar:graph-down-line-duotone"></iconify-icon> {% translate "Loss" %}: <b class="text-capitalize">{{ view.worst_net.month|date:"F" }}</b> $ {{ view.worst_net.net|floatformat:"0g" }}</span>{% endif %}
+          </div>
+        </div>
+      </div>
+
+      {# Twelve month cards #}
+      <div class="col-xl-7">
+        <div class="sv-months">
+          {% for slot in view.slots %}
+            {% if slot.data %}
+              <button type="button" class="sv-card {% if slot.net < 0 %}sv-card-loss{% else %}sv-card-profit{% endif %}{% if slot == view.best %} sv-card-best{% endif %}" data-bs-toggle="modal" data-bs-target="#sv-month-{{ forloop.counter }}" aria-label="{{ slot.month|date:'F Y' }}">
+                <div class="d-flex align-items-center gap-1">
+                  <span class="sv-card-month text-capitalize">{{ slot.month|date:"M" }}</span>
+                  {% if slot.data.source == "workbook" %}<span class="sv-card-src" title="{% translate "from the workbook's «Свод»" %}">*</span>{% endif %}
+                  {% if slot.growth is not None %}<span class="ms-auto sv-card-growth {% if slot.growth >= 0 %}text-success{% else %}text-danger{% endif %}">{% if slot.growth > 0 %}+{% endif %}{{ slot.growth|floatformat:"0" }}%</span>{% endif %}
+                </div>
+                <div class="sv-card-revenue">$ {{ slot.revenue|floatformat:"0g" }}</div>
+                <div class="sv-card-bar"><span style="width: {% widthratio slot.share 1 100 %}%"></span></div>
+                <div class="sv-card-net {% if slot.net < 0 %}text-danger{% else %}text-success{% endif %}">{% if slot.net > 0 %}+{% endif %}$ {{ slot.net|floatformat:"0g" }}{% if slot.net_margin is not None %} <span class="text-muted">· {{ slot.net_margin|floatformat:"0" }}%</span>{% endif %}</div>
+                <div class="sv-card-units">{{ slot.units|floatformat:"0g" }} {% translate "units" %}</div>
+              </button>
+            {% else %}
+              <div class="sv-card sv-card-empty" aria-hidden="true">
+                <span class="sv-card-month text-capitalize">{{ slot.month|date:"M" }}</span>
+                <div class="sv-card-empty-text">—</div>
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+        <div class="text-muted fs-1 mt-2">{% translate "Revenue, its bar against the year's best month, net profit and its share of revenue, units sold; top right — revenue to the same month a year before. Click a month for all its figures. * — from the workbook's «Свод»." %}</div>
+      </div>
+    </div>
+
+    {# A month's every figure, beside the same month a year before #}
+    {% for slot in view.slots %}
+      {% if slot.data %}
+        <div class="modal fade" id="sv-month-{{ forloop.counter }}" tabindex="-1" aria-labelledby="sv-month-title-{{ forloop.counter }}" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+              <div class="modal-header py-2">
+                <div>
+                  <h5 class="modal-title text-capitalize" id="sv-month-title-{{ forloop.counter }}">{{ slot.month|date:"F Y" }}</h5>
+                  <div class="text-muted fs-2">{% if slot.data.source == "system" %}{% translate "from the system — each figure opens its page" %}{% else %}{% translate "from the workbook's «Свод»" %}{% endif %}{% if slot.previous %} · {% blocktranslate with year=slot.previous.month.year %}beside {{ year }}{% endblocktranslate %}{% endif %}</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate "Close" %}"></button>
+              </div>
+              <div class="modal-body py-2">
+                <div class="row g-3">
+                  {% for group_label, rows in slot.groups %}
+                    <div class="col-md-6">
+                      <div class="sv-group-title">{{ group_label }}</div>
+                      <dl class="sv-figures mb-0">
+                        {% for label, value, url, kind, value_before in rows %}
+                          <dt>{{ label }}</dt>
+                          <dd>
+                            {% if url %}<a href="{{ url }}">{% include "reporting/_summary_value.html" %}</a>{% else %}{% include "reporting/_summary_value.html" %}{% endif %}
+                            {% if slot.previous %}<span class="sv-before">{% with value=value_before %}{% include "reporting/_summary_value.html" %}{% endwith %}</span>{% endif %}
+                          </dd>
+                        {% endfor %}
+                      </dl>
+                    </div>
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      {% endif %}
+    {% endfor %}
+
+    {{ view.chart|json_script:"sv-chart-data" }}
+  {% endif %}
+
+  {% if can_load %}
+    <details class="card mt-3">
+      <summary class="card-body py-2 px-3 text-muted fs-3" role="button"><iconify-icon icon="solar:upload-minimalistic-line-duotone"></iconify-icon> {% translate "Load the months before the system from the workbook's «Свод»" %}</summary>
+      <div class="card-body pt-0 px-3 pb-3">
+        <form method="post" enctype="multipart/form-data" class="row g-2 align-items-end form-compact">
+          {% csrf_token %}
+          <div class="col-md-6"><input type="file" name="file" accept=".xlsx" class="form-control" required aria-label="{% translate "The workbook «БАЛАНС»" %}"></div>
+          <div class="col-md-auto"><button type="submit" class="btn bg-primary-subtle text-primary">{% translate "Load «Свод»" %}</button></div>
+        </form>
+      </div>
+    </details>
+  {% endif %}
+  {% endwith %}
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'matdash/libs/apexcharts/dist/apexcharts.min.js' %}"></script>
+  <script src="{% static 'js/summary.js' %}"></script>
+{% endblock %}

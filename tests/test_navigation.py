@@ -34,7 +34,7 @@ def test_each_cash_desk_has_its_own_menu_item(client, user, desk):
     finance = next(entry for entry in response.context["nav_menu"] if entry.url == "" and entry.active)
     assert finance.label == "Финансы"
     groups = {str(group.label): [child.url for child in group.children] for group in finance.children}
-    assert list(groups) == ["Деньги", "Взаиморасчёты", "Отчёты", "Учёт", "Планирование"]
+    assert list(groups) == ["Деньги", "Взаиморасчёты", "Отчёты", "Учёт", "Зарплата", "Планирование"]
     assert groups["Деньги"] == ["/cash/bon/", "/cash/inkassa/", "/cash/bank/", "/cash/import/"]
     assert groups["Отчёты"][:3] == ["/reports/finance/", "/reports/turnover/", "/reports/expenses/"]
     assert groups["Учёт"][:2] == ["/reports/profit-and-loss/", "/reports/balance-sheet/"]
@@ -49,6 +49,7 @@ def test_the_handbooks_are_together(client, user):
     assert active.label == "Справочники"
     assert [child.url for child in active.children] == [
         "/cash/handbook/", "/reports/lines/", "/cash/counterparties/", "/cash/companies/", "/planning/rates/",
+        "/production/excise/",
     ]  # fmt: skip
 
 
@@ -103,7 +104,7 @@ def test_production_is_split_into_four_groups(client, superuser):
     assert [page.url for page in production.links if page.active] == [reverse("production:orders")]
     content = response.content.decode()
     assert 'class="collapse first-level nav-groups"' in content
-    assert content.count('class="nav-group-title"') == 9  # Производство's four, and Финансы' five
+    assert content.count('class="nav-group-title"') == 10  # Производство's four, and Финансы' six
 
 
 def test_a_group_the_user_cannot_open_is_left_out(client, operator):

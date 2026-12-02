@@ -33,9 +33,11 @@
               {% if key == "month" %}{% translate "This month" %}{% elif key == "quarter" %}{% translate "This quarter" %}{% else %}{% translate "This year" %}{% endif %}
             </a>
           {% endfor %}
-          <a href="?from={{ statement.date_from|date:"Y-m-d" }}&to={{ date_to|date:"Y-m-d" }}&export=xlsx" class="btn btn-sm bg-success-subtle text-success">
-            <iconify-icon icon="solar:file-download-line-duotone"></iconify-icon> {% translate "Reconciliation statement (Excel)" %}
-          </a>
+          {% if perms.settlements.export_settlements %}
+            <a href="?from={{ statement.date_from|date:"Y-m-d" }}&to={{ date_to|date:"Y-m-d" }}&export=xlsx" class="btn btn-sm bg-success-subtle text-success">
+              <iconify-icon icon="solar:file-download-line-duotone"></iconify-icon> {% translate "Reconciliation statement (Excel)" %}
+            </a>
+          {% endif %}
         </div>
       </form>
     </div>

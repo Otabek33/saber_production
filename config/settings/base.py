@@ -95,6 +95,7 @@ LOCAL_APPS = [
     "finance_saber.settlements",
     "finance_saber.purchases",
     "finance_saber.reporting",
+    "finance_saber.payroll",
     "finance_saber.audit",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -146,6 +147,13 @@ MIDDLEWARE = [
     "finance_saber.production.periods.PeriodClosedMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+
+# The client's address behind the proxy (finance_saber/audit/context.py: the action log, the sign-in throttle).
+# nginx on this machine appends it to X-Forwarded-For; the header is believed only from these proxies. With another
+# proxy in front (a load balancer, Cloudflare), add its addresses or networks:
+# DJANGO_TRUSTED_PROXIES=127.0.0.1,10.0.0.0/8
+AUDIT_TRUSTED_PROXY_HEADER = "HTTP_X_FORWARDED_FOR"
+AUDIT_TRUSTED_PROXIES = env.list("DJANGO_TRUSTED_PROXIES", default=["127.0.0.1", "::1"])
 
 # STATIC & MEDIA
 # ------------------------------------------------------------------------------

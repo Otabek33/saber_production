@@ -50,7 +50,7 @@
             {% elif item.accrual %}
               <tr>
                 <td class="text-nowrap text-capitalize">{{ item.accrual.month|date:"F Y" }}</td>
-                <td><a href="{% url 'reporting:accruals' %}?month={{ item.accrual.month|date:'Y-m' }}">{% translate "Accrual" %}</a></td>
+                <td>{% translate "Accrual" %}</td>
                 <td>—</td>
                 <td>—</td>
                 <td>{{ item.accrual.note }}</td>

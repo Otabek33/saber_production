@@ -24,7 +24,8 @@
       {% if row.expense_line %}<span class="badge bg-info-subtle text-info" title="{% translate "Its month's credit is this expense in the P&L" %}">{% translate "P&L" %}: {{ row.expense_line.name }}{% if row.expense_from == "services" %} · {% translate "«Услуги» only" %}{% endif %}</span>{% endif %}
       {% if source_label %}<span class="text-muted fs-2">{% translate "Money" %}: {{ source_label }}</span>
       {% elif not row.source %}<span class="badge bg-warning-subtle text-warning">{% translate "Not linked to the cash desks and the bank" %}</span>{% endif %}
-      {% if perms.settlements.change_openingbalance %}<a href="{% url 'settlements:dtkt_row_edit' row.pk %}?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-secondary-subtle text-secondary ms-auto">{% translate "Edit" %}</a>{% endif %}
+      {% if perms.payroll.add_payrollmonth and row.expense_line.name == "Зарплата" %}<a href="{% url 'payroll:upload' %}" class="btn btn-sm bg-success-subtle text-success ms-auto" title="{% translate "Credit the month's salaries from the payroll workbook" %}"><iconify-icon icon="solar:upload-minimalistic-line-duotone"></iconify-icon> {% translate "Load the payroll" %}</a>{% endif %}
+      {% if perms.settlements.change_openingbalance %}<a href="{% url 'settlements:dtkt_row_edit' row.pk %}?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-secondary-subtle text-secondary{% if row.expense_line.name != "Зарплата" %} ms-auto{% endif %}">{% translate "Edit" %}</a>{% endif %}
     </div>
   </div>
 
@@ -57,12 +58,12 @@
               <thead><tr><th></th><th class="num">{% translate "Dt" %}</th><th class="num">{% translate "Ct" %}</th><th class="text-muted fw-normal">{% translate "Where it comes from" %}</th></tr></thead>
               <tbody>
                 <tr class="fw-semibold"><td>{% translate "Opening balance" %}</td><td class="num">{% if line.opening_debit %}{{ line.opening_debit|floatformat:"2g" }}{% endif %}</td><td class="num">{% if line.opening_credit %}{{ line.opening_credit|floatformat:"2g" }}{% endif %}</td><td></td></tr>
-                {% for label, debit, credit, source in breakdown %}
+                {% for label, debit, credit, source, source_url in breakdown %}
                   <tr{% if not debit and not credit %} class="text-muted"{% endif %}>
                     <td class="ps-4">{{ label }}</td>
                     <td class="num">{% if debit %}{{ debit|floatformat:"2g" }}{% endif %}</td>
                     <td class="num">{% if credit %}{{ credit|floatformat:"2g" }}{% endif %}</td>
-                    <td class="text-muted fs-2">{{ source }}</td>
+                    <td class="text-muted fs-2">{% if source_url and debit or source_url and credit %}<a href="{{ source_url }}">{{ source }}</a>{% else %}{{ source }}{% endif %}</td>
                   </tr>
                 {% endfor %}
                 <tr class="fw-semibold"><td>{% translate "Turnover for the month" %}</td><td class="num">{{ line.month_debit|floatformat:"2g" }}</td><td class="num">{{ line.month_credit|floatformat:"2g" }}</td><td></td></tr>

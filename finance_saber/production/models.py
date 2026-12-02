@@ -159,6 +159,11 @@ class Product(models.Model):
         help_text=_("Bought from a supplier and sold on (Saber Water): no recipe, not produced; it comes in by its "
                     "purchases (Production › Bought goods), at their price."),
     )  # fmt: skip
+    # Read by excise.py: the excise on its sales is its group's rate per litre × its volume (none without a group).
+    excise_group = models.ForeignKey(
+        "ExciseGroup", models.PROTECT, null=True, blank=True, related_name="products", verbose_name=_("excise group"),
+        help_text=_("Its sales bear its group's excise per litre. Empty: no excise (water)."),
+    )  # fmt: skip
     is_active = models.BooleanField(_("active"), default=True)
 
     class Meta:
@@ -1342,6 +1347,56 @@ class TransferPrice(models.Model):
 
     def __str__(self):
         return f"{self.company} · {self.product} · {self.price} ({self.valid_from:%d.%m.%Y})"
+
+
+class ExciseGroup(models.Model):
+    """Products that bear the same excise per litre (sweetened drinks, energy drinks, tea), as the tax code groups
+    them; its rate changes by date (ExciseRate). The month's excise on sales is worked out from it (excise.py)."""
+
+    name = models.CharField(_("name"), max_length=150, unique=True)
+    note = models.CharField(_("note"), max_length=255, blank=True, help_text=_("e.g. the article of the tax code."))
+    position = models.PositiveSmallIntegerField(_("position"), default=0)
+
+    class Meta:
+        ordering = ["position", "name"]
+        verbose_name = _("excise group")
+        verbose_name_plural = _("excise groups")
+
+    def __str__(self):
+        return self.name
+
+    def rate_on(self, month: datetime.date) -> "ExciseRate | None":
+        """The rate in force in ``month``: the latest from that month or before."""
+        return self.rates.filter(date__lte=month).order_by("-date").first()
+
+
+class ExciseRate(models.Model):
+    """An excise group's rate, UZS per litre, from a month on (the next rate ends it). ``date`` is the month's
+    first day — a rate dated in a closed month can't be added, changed or deleted (periods.py)."""
+
+    group = models.ForeignKey(ExciseGroup, models.CASCADE, related_name="rates", verbose_name=_("excise group"))
+    date = models.DateField(_("valid from"), help_text=_("The month it applies from."))
+    per_liter = models.DecimalField(
+        _("UZS per litre"), max_digits=18, decimal_places=2, validators=[MinValueValidator(Decimal(0))]
+    )
+    note = models.CharField(_("note"), max_length=255, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, models.PROTECT, null=True, blank=True, related_name="+", verbose_name=_("created by")
+    )
+    updated_at = models.DateTimeField(_("updated"), auto_now=True)
+
+    class Meta:
+        ordering = ["group__position", "group__name", "-date"]
+        constraints = [models.UniqueConstraint(fields=["group", "date"], name="excise_rate_once")]
+        verbose_name = _("excise rate")
+        verbose_name_plural = _("excise rates")
+
+    def __str__(self):
+        return f"{self.group} · {self.per_liter} ({self.date:%m.%Y})"
+
+    def save(self, *args, **kwargs):
+        self.date = self.date.replace(day=1)
+        super().save(*args, **kwargs)
 
 
 class ProductPurchase(models.Model):

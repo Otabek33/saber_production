@@ -53,10 +53,12 @@
         <div class="col-12 col-md-auto d-flex flex-wrap gap-2 mb-2">
           <button type="submit" class="btn btn-sm btn-primary">{% translate "Apply" %}</button>
           <a href="{% url 'settlements:balances' %}" class="btn btn-sm bg-primary-subtle text-primary">{% translate "Reset" %}</a>
-          <a href="?{% if request.GET %}{{ request.GET.urlencode }}&{% endif %}export=xlsx" class="btn btn-sm bg-success-subtle text-success">
-            <iconify-icon icon="solar:file-download-line-duotone"></iconify-icon> {% translate "Download Excel" %}
-          </a>
-          {% if perms.settlements.change_openingbalance %}
+          {% if perms.settlements.export_settlements %}
+            <a href="?{% if request.GET %}{{ request.GET.urlencode }}&{% endif %}export=xlsx" class="btn btn-sm bg-success-subtle text-success">
+              <iconify-icon icon="solar:file-download-line-duotone"></iconify-icon> {% translate "Download Excel" %}
+            </a>
+          {% endif %}
+          {% if perms.settlements.import_settlements %}
             <button type="button" class="btn btn-sm bg-secondary-subtle text-secondary" data-bs-toggle="collapse" data-bs-target="#panel-openings" aria-expanded="false" aria-controls="panel-openings">
               {% translate "Opening balances" %}
             </button>
@@ -66,7 +68,7 @@
     </div>
   </div>
 
-  {% if perms.settlements.change_openingbalance %}
+  {% if perms.settlements.import_settlements %}
     <div class="collapse mb-3" id="panel-openings">
       <div class="card">
         <div class="card-body p-4">

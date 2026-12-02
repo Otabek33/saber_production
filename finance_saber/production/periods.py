@@ -116,12 +116,14 @@ def guard(sender, instance, **kwargs):
 def guarded_models() -> tuple:
     """Every model whose records belong to a day (``date``) or a month (``month``) and close with it."""
     from finance_saber.cashbook.models import ExchangeRate, Operation
+    from finance_saber.payroll.models import DebtEntry
     from finance_saber.purchases.models import Bill
     from finance_saber.reporting.models import Accrual, BalanceInput, BalanceWorkbook, FixedAssetLine
     from finance_saber.sales.models import Sale
     from finance_saber.settlements.models import Compensation, DtKtEntry, OpeningBalance
 
     from .models import (
+        ExciseRate,
         LandedCost,
         MaterialMove,
         MaterialReceipt,
@@ -137,7 +139,7 @@ def guarded_models() -> tuple:
     return (
         ProductionRun, RunLine, MaterialReceipt, MaterialReceiptLine, ProductShipment, ProductShipmentLine,
         MaterialMove, ProductMove, LandedCost, ProductPurchase, Operation, ExchangeRate, Sale, Bill, DtKtEntry,
-        Compensation, OpeningBalance, Accrual, BalanceInput, BalanceWorkbook, FixedAssetLine,
+        Compensation, OpeningBalance, Accrual, BalanceInput, BalanceWorkbook, FixedAssetLine, DebtEntry, ExciseRate,
     )  # fmt: skip
 
 

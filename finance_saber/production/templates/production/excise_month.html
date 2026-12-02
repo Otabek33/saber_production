@@ -1,0 +1,90 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{% comment %}
+  The month's excise on sales (excise_views.month_page, excise.py): by excise group and product — units sold, export
+  aside, litres, the rate per litre, per unit in USD (the workbook's «Зона сборки» column BE), UZS and USD — and the
+  «Дт-Кт» row it credits («Акциз», «Прочие»).
+{% endcomment %}
+
+{% block title %}{% translate "Excise on sales" %}{% endblock %}
+
+{% block content %}
+  <div class="card mb-3">
+    <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2">
+      <div class="me-2">
+        <div class="text-muted text-uppercase fw-semibold fo-eyebrow">{% translate "Excise" %}</div>
+        <div class="fs-6 fw-bold">{% translate "Excise on sales" %}</div>
+      </div>
+      <a href="?month={{ previous_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Previous month" %}">‹</a>
+      <span class="fs-5 fw-semibold text-capitalize">{{ month|date:"F Y" }}</span>
+      <a href="?month={{ next_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Next month" %}">›</a>
+      <div class="ms-auto d-flex gap-2">
+        {% for row in rows %}<a href="{% url 'settlements:dtkt_row' row.pk %}?month={{ month|date:'Y-m' }}" class="btn btn-sm bg-success-subtle text-success"><iconify-icon icon="solar:arrow-right-up-line-duotone"></iconify-icon> «Дт-Кт»: {{ row.name }}</a>{% endfor %}
+        <a href="{% url 'production:excise_rates' %}" class="btn btn-sm bg-secondary-subtle text-secondary"><iconify-icon icon="solar:document-text-line-duotone"></iconify-icon> {% translate "Rates" %}</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-xl-3"><div class="card h-100 mb-0 fo-tile fo-tile-primary"><div class="card-body p-2 px-3">
+      <div class="fo-tile-label">{% translate "Excise of the month, USD" %}</div><div class="fo-tile-value">$ {{ report.usd|floatformat:"2g" }}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card h-100 mb-0 fo-tile fo-tile-warning"><div class="card-body p-2 px-3">
+      <div class="fo-tile-label">{% translate "In UZS" %}</div><div class="fo-tile-value">{{ report.uzs|floatformat:"0g" }}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card h-100 mb-0 fo-tile fo-tile-success"><div class="card-body p-2 px-3">
+      <div class="fo-tile-label">{% translate "Litres taxed" %}</div><div class="fo-tile-value">{{ report.liters|floatformat:"0g" }}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card h-100 mb-0 fo-tile fo-tile-danger"><div class="card-body p-2 px-3">
+      <div class="fo-tile-label">{% translate "The month's rate" %}</div><div class="fo-tile-value">{{ report.rate|default_if_none:"—"|floatformat:"2g" }}</div></div></div></div>
+  </div>
+
+  {% if report.unrated %}
+    <div class="alert alert-warning py-2 fs-3">
+      <iconify-icon icon="solar:danger-triangle-line-duotone"></iconify-icon>
+      {% translate "Sold, but their group has no rate for the month — their excise is missing:" %}
+      {% for line in report.unrated %}<b>{{ line.product.name }}</b>{% if not forloop.last %}, {% endif %}{% endfor %}.
+      <a href="{% url 'production:excise_rates' %}">{% translate "Add the rate" %}</a>
+    </div>
+  {% endif %}
+
+  <div class="card mb-0">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0 ledger-table">
+        <thead><tr>
+          <th>{% translate "Product" %}</th><th class="num">{% translate "Sold" %}</th><th class="num">{% translate "export" %}</th>
+          <th class="num">{% translate "taxed" %}</th><th class="num">{% translate "litres" %}</th><th class="num">{% translate "UZS per litre" %}</th>
+          <th class="num">{% translate "$ per unit" %}</th><th class="num">UZS</th><th class="num">USD</th>
+        </tr></thead>
+        {% for group in report.groups %}
+          <tbody>
+            <tr class="ledger-opening fw-semibold">
+              <td>{{ group.group.name }}</td><td colspan="3"></td><td class="num">{{ group.liters|floatformat:"0g" }}</td>
+              <td class="num">{{ group.per_liter|default_if_none:"—"|floatformat:"-2g" }}</td><td></td>
+              <td class="num">{{ group.uzs|floatformat:"0g" }}</td><td class="num">$ {{ group.usd|floatformat:"2g" }}</td>
+            </tr>
+            {% for line in group.lines %}
+              <tr>
+                <td class="ps-4">{{ line.product.name }}</td>
+                <td class="num">{{ line.units|floatformat:"0g" }}</td>
+                <td class="num text-muted">{% if line.export_units %}−{{ line.export_units|floatformat:"0g" }}{% endif %}</td>
+                <td class="num">{{ line.taxed|floatformat:"0g" }}</td>
+                <td class="num">{{ line.liters|floatformat:"0g" }}</td>
+                <td class="num text-muted">{{ line.per_liter|default_if_none:"—"|floatformat:"-2g" }}</td>
+                <td class="num text-muted">{{ line.per_unit|default_if_none:"—"|floatformat:"5" }}</td>
+                <td class="num">{{ line.uzs|floatformat:"0g" }}</td>
+                <td class="num fw-semibold">{{ line.usd|floatformat:"2g" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        {% empty %}
+          <tbody><tr><td colspan="9" class="text-center text-muted py-4">{% translate "No sales of products with excise this month." %}</td></tr></tbody>
+        {% endfor %}
+        {% if report.groups %}
+          <tfoot><tr class="fw-bold table-active"><td>{% translate "Total" %}</td><td colspan="6"></td><td class="num">{{ report.uzs|floatformat:"0g" }}</td><td class="num">$ {{ report.usd|floatformat:"2g" }}</td></tr></tfoot>
+        {% endif %}
+      </table>
+    </div>
+    <div class="px-3 py-2 border-top fs-2 text-muted">
+      {% translate "Units: the month's sales («Продажа»), returns less; export bears no excise. Per unit: the rate per litre × the can's litres ÷ the month's rate, as «Зона сборки». The total is the «Прочие» credit of the «Акциз» row of «Дт-Кт», and the P&L's excise." %}
+      {% if report.untaxed %}<div class="mt-1">{% translate "Sold without excise (no group):" %} {% for line in report.untaxed %}{{ line.product.name }} ({{ line.units|floatformat:"0g" }}){% if not forloop.last %}; {% endif %}{% endfor %}</div>{% endif %}
+    </div>
+  </div>
+{% endblock %}

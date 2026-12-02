@@ -1,0 +1,58 @@
+{% extends "layouts/app.html" %}
+{% load i18n static %}
+{% comment %}The staff (views.employees_page): who works or worked, where, since when, at what salary — by department.{% endcomment %}
+
+{% block title %}{% translate "Staff" context "menu" %}{% endblock %}
+
+{% block content %}
+  <div class="card mb-3">
+    <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2">
+      <div class="me-2">
+        <div class="text-muted text-uppercase fw-semibold fo-eyebrow">{% translate "Salaries" %}</div>
+        <div class="fs-6 fw-bold">{% translate "Staff" context "menu" %} <span class="text-muted fw-normal fs-3">· {{ total }}</span></div>
+      </div>
+      <form method="get" class="d-flex flex-wrap align-items-center gap-2">
+        <div class="btn-group btn-group-sm" role="group">
+          <a href="?status=working&firm={{ firm }}&q={{ query }}" class="btn {% if status == 'working' %}btn-primary{% else %}bg-primary-subtle text-primary{% endif %}">{% translate "Working" %} · {{ counts.working }}</a>
+          <a href="?status=dismissed&firm={{ firm }}&q={{ query }}" class="btn {% if status == 'dismissed' %}btn-primary{% else %}bg-primary-subtle text-primary{% endif %}">{% translate "Dismissed" %} · {{ counts.dismissed }}</a>
+          <a href="?status=all&firm={{ firm }}&q={{ query }}" class="btn {% if status == 'all' %}btn-primary{% else %}bg-primary-subtle text-primary{% endif %}">{% translate "All" %}</a>
+        </div>
+        <input type="hidden" name="status" value="{{ status }}">
+        <select name="firm" class="form-select form-select-sm" style="width: auto" aria-label="{% translate "firm" %}">
+          <option value="">{% translate "Every firm" %}</option>
+          {% for item in firms %}<option value="{{ item }}"{% if item == firm %} selected{% endif %}>{{ item }}</option>{% endfor %}
+        </select>
+        <input type="search" name="q" value="{{ query }}" class="form-control form-control-sm" style="width: 220px" placeholder="{% translate "Name, position, department…" %}" aria-label="{% translate "Search" %}">
+        <button type="submit" class="btn btn-sm bg-secondary-subtle text-secondary">{% translate "Show" %}</button>
+      </form>
+      <a href="{% url 'payroll:month' %}" class="ms-auto btn btn-sm bg-secondary-subtle text-secondary">{% translate "Payroll" context "menu" %} ›</a>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    {% for group, people in groups %}
+      <div class="col-xl-6">
+        <div class="card h-100 mb-0">
+          <div class="px-3 py-2 border-bottom d-flex align-items-center"><h6 class="card-title mb-0 text-capitalize">{{ group }}</h6><span class="badge rounded-pill bg-body-tertiary text-muted ms-2">{{ people|length }}</span></div>
+          <div class="list-group list-group-flush">
+            {% for employee in people %}
+              <a href="{% url 'payroll:employee' employee.pk %}" class="list-group-item list-group-item-action px-3 py-2 d-flex align-items-center gap-2">
+                <span class="pr-avatar">{{ employee.name|slice:":1"|upper }}</span>
+                <div class="min-w-0 flex-grow-1">
+                  <div class="fw-semibold text-truncate">{{ employee.name }}</div>
+                  <div class="fs-1 text-muted text-truncate">{{ employee.position|default:"—" }}{% if employee.sector %} · {{ employee.sector }}{% endif %}{% if employee.firm %} · {{ employee.firm }}{% endif %}{% if employee.tenure %} · {{ employee.tenure }}{% endif %}</div>
+                </div>
+                <div class="text-end text-nowrap">
+                  {% if employee.current %}<div class="fw-semibold fs-3">{{ employee.current.amount|floatformat:"0g" }}</div>{% endif %}
+                  <span class="badge {% if employee.status == 'working' %}bg-success-subtle text-success{% else %}bg-secondary-subtle text-secondary{% endif %} fs-1">{{ employee.get_status_display }}</span>
+                </div>
+              </a>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    {% empty %}
+      <div class="col-12"><div class="card"><div class="card-body text-center text-muted p-5">{% translate "No one here: load the payroll workbook, or change the filter." %}</div></div></div>
+    {% endfor %}
+  </div>
+{% endblock %}

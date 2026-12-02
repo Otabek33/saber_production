@@ -587,6 +587,13 @@ class Operation(models.Model):
         ordering = ["date", "id"]
         verbose_name = _("operation")
         verbose_name_plural = _("operations")
+        # Each a separate action on the Roles page (users/roles.py): cancelling is not editing, loading many
+        # operations at once is not typing one, and a download takes the data out.
+        permissions = [
+            ("cancel_operation", _("Can cancel and restore operations")),
+            ("import_operations", _("Can load operations from Excel and bank statements")),
+            ("export_operations", _("Can download operations to Excel")),
+        ]
         indexes = [models.Index(fields=["desk", "date", "id"])]
         constraints = [
             models.CheckConstraint(condition=models.Q(amount__gt=0), name="operation_amount_positive"),

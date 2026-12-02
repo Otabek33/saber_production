@@ -97,7 +97,7 @@
                 </tr>
               {% else %}
                 <tr class="collapse cmp-line cmp-{{ row.section }}">
-                  <td class="cmp-name text-muted" title="{{ row.label }}">{{ row.label }}</td>
+                  <td class="cmp-name text-muted" title="{{ row.label }}">{% if row.url %}<a href="{{ row.url }}" class="text-reset">{{ row.label }}</a>{% else %}{{ row.label }}{% endif %}</td>
                   <td class="cmp-trend"></td>
                   {% for cell in row.series %}
                     {% include "reporting/_comparison_cell.html" %}
@@ -115,7 +115,7 @@
     </div>
   {% endif %}
 
-  {% if can_edit %}
+  {% if can_load %}
     <details class="card mt-3">
       <summary class="card-body py-2 px-3 text-muted fs-3" role="button"><iconify-icon icon="solar:upload-minimalistic-line-duotone"></iconify-icon> {% translate "Load the months before the system from the workbook's «Срав.таб»" %}</summary>
       <div class="card-body pt-0 px-3 pb-3">

@@ -76,6 +76,11 @@ class ReportLine(models.Model):
         verbose_name = _("report line")
         verbose_name_plural = _("report lines")
         constraints = [models.UniqueConstraint(fields=["section", "name"], name="unique_report_line_per_section")]
+        permissions = [
+            ("edit_balance", _("Can type balance sheet figures and the «ОС» register")),
+            ("load_workbooks", _("Can load the balance workbook, «Срав.таб» and «Свод»")),
+            ("close_month", _("Can close and reopen a month")),
+        ]
 
     def __str__(self):
         return f"{self.code} · {self.name}" if self.code else self.name
@@ -89,7 +94,8 @@ class Accrual(models.Model):
     """A month's charge on a report line that isn't a payment: salaries charged, VAT and excise due…
 
     The old workbook's «ПРОЧИЕ» column for these lines (payroll from FIS, taxes from Дт-Кт).
-    Entered on the «Начисления» page, one figure per line and month; in USD, or in UZS at its rate.
+    One figure per line and month; in USD, or in UZS at its rate. No longer entered (the page was removed: such
+    charges come from «Дт-Кт»); figures entered before still count.
     """
 
     class Currency(models.TextChoices):
@@ -280,6 +286,8 @@ class DailyReport(models.Model):
     day = models.DateField(_("day"), unique=True)
     balance = models.JSONField(_("balance sheet"), default=dict)  # {code: amount as text}
     pnl = models.JSONField(_("P&L"), default=dict)  # {code: amount as text}, the month up to the day
+    # The largest debtors and creditors of «Дт-Кт» at the day's end (balance_sheet.parties), for the home page.
+    parties = models.JSONField(_("largest debtors and creditors"), default=dict)
     built_at = models.DateTimeField(_("built"), auto_now=True)
 
     class Meta:
@@ -313,3 +321,22 @@ class ComparisonFigure(models.Model):
 
     def __str__(self):
         return f"{self.month:%m.%Y} {self.section} {self.label}"
+
+
+class SummarySnapshot(models.Model):
+    """A system month of «Свод» as last worked out (summary.py): its figures and the pages behind them, so the page
+    opens at once. A closed month's is kept for good; an open month's is worked out again when an hour old, by the
+    daily reports' timer or on «Обновить»."""
+
+    month = models.DateField(_("month"), unique=True)
+    values = models.JSONField(_("figures"), default=dict)  # {key: amount as text}
+    urls = models.JSONField(_("pages"), default=dict)
+    built_at = models.DateTimeField(_("built"), auto_now=True)
+
+    class Meta:
+        ordering = ["-month"]
+        verbose_name = _("summary snapshot")
+        verbose_name_plural = _("summary snapshots")
+
+    def __str__(self):
+        return f"{self.month:%m.%Y}"

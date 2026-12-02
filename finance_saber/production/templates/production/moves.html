@@ -56,9 +56,21 @@
         <div class="col-12 col-md-auto d-flex gap-2 mb-2">
           <button type="submit" class="btn btn-sm btn-primary">{% translate "Apply" %}</button>
           <a href="?target={{ target }}" class="btn btn-sm bg-primary-subtle text-primary">{% translate "Reset" %}</a>
+          <a href="{{ export_url }}" class="btn btn-sm bg-success-subtle text-success" title="{% translate "Every movement the filters show, with why" %}"><iconify-icon icon="solar:file-download-line-duotone"></iconify-icon> Excel</a>
         </div>
       </form>
     </div>
+  </div>
+
+  {# What the filters add up to #}
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-md-3"><div class="card h-100 mb-0 fo-tile fo-tile-success"><div class="card-body p-2 px-3">
+      <div class="fo-tile-label">{% translate "In" %}</div><div class="fo-tile-value text-success">+{{ total_in|floatformat:"-3g" }}</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card h-100 mb-0 fo-tile fo-tile-danger"><div class="card-body p-2 px-3">
+      <div class="fo-tile-label">{% translate "Out" %}</div><div class="fo-tile-value text-danger">−{{ total_out|floatformat:"-3g" }}</div></div></div></div>
+    <div class="col-12 col-md-6"><div class="card h-100 mb-0"><div class="card-body p-2 px-3 fs-2 text-muted d-flex align-items-center">
+      {% if chosen %}{% blocktranslate with name=chosen.name %}{{ name }}: the balance after each movement is in the last column.{% endblocktranslate %}{% else %}{% translate "Choose one item to see its balance after each movement." %}{% endif %}
+    </div></div></div>
   </div>
 
   <div class="card">
@@ -70,7 +82,8 @@
             <th>{% if target == "products" %}{% translate "Product" %}{% else %}{% translate "Material" %}{% endif %}</th>
             <th>{% translate "Type" %}</th>
             <th class="num">{% translate "Quantity" %}</th>
-            <th>{% translate "Note" %}</th>
+            {% if chosen %}<th class="num">{% translate "Stock after" %}</th>{% endif %}
+            <th>{% translate "Why" %}</th>
             <th>{% translate "Author" %}</th>
             <th><span class="visually-hidden">{% translate "Actions" %}</span></th>
           </tr>
@@ -86,8 +99,10 @@
               <td class="num fw-semibold {% if move.quantity < 0 %}text-danger{% else %}text-success{% endif %}">
                 {% if move.quantity > 0 %}+{% endif %}{{ move.quantity|floatformat:"-3g" }}
               </td>
-              <td class="text-muted">
-                {{ move.note }}
+              {% if chosen %}<td class="num">{{ move.balance_after|floatformat:"-3g" }}</td>{% endif %}
+              <td>
+                {% if move.why.url %}<a href="{{ move.why.url }}">{{ move.why.text }}</a>{% else %}{{ move.why.text }}{% endif %}
+                {% if move.note and not move.source and not move.run_id and move.note not in move.why.text %}<span class="d-block fs-1 text-muted">{{ move.note }}</span>{% endif %}
                 {% if move.counted is not None %}<span class="d-block fs-1">{% translate "Counted" %}: {{ move.counted|floatformat:"-3g" }}</span>{% endif %}
               </td>
               <td class="text-muted">{{ move.created_by|default:"" }}</td>
@@ -109,7 +124,7 @@
               </td>
             </tr>
           {% empty %}
-            <tr><td colspan="7" class="text-center text-muted py-6">{% translate "No movements found." %}</td></tr>
+            <tr><td colspan="8" class="text-center text-muted py-6">{% translate "No movements found." %}</td></tr>
           {% endfor %}
         </tbody>
       </table>

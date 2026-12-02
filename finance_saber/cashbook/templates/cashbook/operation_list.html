@@ -31,10 +31,10 @@
             {# A click shows only this account's operations; a second click shows all again #}
             <a href="{{ account.url }}" class="ledger-account-link text-body rounded-3 px-2 py-1{% if account.active %} active{% endif %}"
                title="{% if account.active %}{% translate "Show all accounts" %}{% else %}{% translate "Show only this account" %}{% endif %}"{% if account.active %} aria-current="true"{% endif %}>
-              {% include "cashbook/_balance_card.html" with label=account.label value=ledger.closing|get:account.value color=account.color icon=account.icon currency=account.currency money_in=ledger.income_total|get:account.value money_out=ledger.expense_total|get:account.value %}
+              {% include "cashbook/_balance_card.html" with label=account.label value=ledger.closing|get:account.value color=account.color icon=account.icon currency=account.currency money_in=ledger.income_total|get:account.value money_out=ledger.expense_total|get:account.value opening=ledger.opening|get:account.value %}
             </a>
           {% else %}
-            {% include "cashbook/_balance_card.html" with label=account.label value=ledger.closing|get:account.value color=account.color icon=account.icon currency=account.currency %}
+            {% include "cashbook/_balance_card.html" with label=account.label value=ledger.closing|get:account.value color=account.color icon=account.icon currency=account.currency money_in=ledger.income_total|get:account.value money_out=ledger.expense_total|get:account.value opening=ledger.opening|get:account.value %}
           {% endif %}
         {% endfor %}
         <div class="ms-auto d-flex flex-wrap gap-2 ledger-toolbar">
@@ -44,18 +44,18 @@
               <a href="{{ period.url }}" class="btn {% if period.active %}btn-primary{% else %}bg-primary-subtle text-primary{% endif %}"{% if period.active %} aria-current="true"{% endif %}>{{ period.label }}</a>
             {% endfor %}
           </div>
-          {% if perms.cashbook.add_operation %}
+          {% if perms.cashbook.import_operations %}
             {# One workbook for every desk: see the "Upload Excel" page #}
             <a href="{% url 'cashbook:workbook_import' %}" class="btn btn-sm bg-primary-subtle text-primary">
               <iconify-icon icon="solar:file-download-line-duotone"></iconify-icon>{% translate "Upload Excel" %}
             </a>
           {% endif %}
-          {% if desk.is_bank and perms.cashbook.add_operation %}
+          {% if desk.is_bank and perms.cashbook.import_operations %}
             <button type="button" class="btn btn-sm bg-primary-subtle text-primary" data-bs-toggle="collapse" data-bs-target="#panel-upload" aria-expanded="false" aria-controls="panel-upload">
               <iconify-icon icon="solar:upload-minimalistic-line-duotone"></iconify-icon>{% translate "Upload statement" %}
             </button>
           {% endif %}
-          {% if not desk.is_bank and "card" in desk.accounts and perms.cashbook.add_operation and perms.cashbook.change_operation %}
+          {% if not desk.is_bank and "card" in desk.accounts and perms.cashbook.import_operations %}
             <button type="button" class="btn btn-sm bg-primary-subtle text-primary" data-bs-toggle="collapse" data-bs-target="#panel-fin-kassa" aria-expanded="false" aria-controls="panel-fin-kassa">
               <iconify-icon icon="solar:upload-minimalistic-line-duotone"></iconify-icon>{% translate "Month from «Фин оборот»" %}
             </button>
@@ -64,6 +64,14 @@
             <button type="button" class="btn btn-sm bg-success-subtle text-success" data-bs-toggle="collapse" data-bs-target="#entry" aria-expanded="{{ entry_open|yesno:'true,false' }}" aria-controls="entry">
               <iconify-icon icon="solar:add-circle-line-duotone"></iconify-icon>{% translate "New operation" %}
             </button>
+          {% endif %}
+          <button type="button" class="btn btn-sm bg-secondary-subtle text-secondary" data-bs-toggle="collapse" data-bs-target="#panel-articles" aria-expanded="false" aria-controls="panel-articles">
+            <iconify-icon icon="solar:pie-chart-2-line-duotone"></iconify-icon>{% translate "By article" %}
+          </button>
+          {% if perms.cashbook.export_operations %}
+            <a href="{{ export_url }}" class="btn btn-sm bg-success-subtle text-success" title="{% translate "The period as filtered, every row" %}">
+              <iconify-icon icon="solar:file-download-line-duotone"></iconify-icon>Excel
+            </a>
           {% endif %}
           <button type="button" class="btn btn-sm bg-secondary-subtle text-secondary" data-bs-toggle="collapse" data-bs-target="#panel-filters" aria-expanded="{{ filters_open|yesno:'true,false' }}" aria-controls="panel-filters">
             <iconify-icon icon="solar:filter-line-duotone"></iconify-icon>{% translate "Filters" %}
@@ -82,7 +90,7 @@
     </div>
   </div>
 
-  {% if desk.is_bank and perms.cashbook.add_operation %}
+  {% if desk.is_bank and perms.cashbook.import_operations %}
     {# Bank: upload the day's statement; lines already recorded are skipped #}
     <div class="collapse" id="panel-upload">
       <div class="card mb-3">
@@ -120,7 +128,7 @@
     </div>
   {% endif %}
 
-  {% if not desk.is_bank and "card" in desk.accounts and perms.cashbook.add_operation and perms.cashbook.change_operation %}
+  {% if not desk.is_bank and "card" in desk.accounts and perms.cashbook.import_operations %}
     {# A month from «Фин оборот»: its sheets «Касса» (cash) and «П-касса» (the card) replace the month here #}
     <div class="collapse" id="panel-fin-kassa">
       <div class="card mb-3">
@@ -184,6 +192,33 @@
             <a href="{{ desk.get_absolute_url }}" class="btn btn-sm bg-primary-subtle text-primary">{% translate "Reset" %}</a>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+
+  {# The period by article: where its money came from and went, per account (transfers between accounts aside) #}
+  <div class="collapse" id="panel-articles">
+    <div class="card mb-3">
+      <div class="card-body py-2 px-3 border-bottom d-flex align-items-center gap-2">
+        <h6 class="mb-0">{% translate "The period by article" %}</h6>
+        <span class="text-muted fs-2">{{ filters.date_from|date:"d.m.Y" }} — {{ filters.date_to|date:"d.m.Y" }} · {% translate "the rows shown, transfers between accounts aside" %}</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 ledger-table">
+          <thead><tr><th>{% translate "Article" %}</th><th class="num">{% translate "Rows" %}</th>{% for account in accounts %}<th class="num">{{ account.label }}</th>{% endfor %}</tr></thead>
+          <tbody>
+            {% for group in by_article %}
+              {% ifchanged group.kind %}<tr class="ledger-opening"><td colspan="{{ accounts|length|add:2 }}" class="fw-semibold">{% if group.kind == "income" %}{% translate "Money in" %}{% else %}{% translate "Money out" %}{% endif %}</td></tr>{% endifchanged %}
+              <tr>
+                <td class="ps-4">{{ group.article.name|default:_("No article") }}</td>
+                <td class="num text-muted">{{ group.count }}</td>
+                {% for account in accounts %}<td class="num {% if group.kind == 'income' %}text-success{% else %}text-danger{% endif %}">{% with amount=group.amounts|get:account.value %}{% if amount %}{% if group.kind == "income" %}+{% else %}−{% endif %}{{ amount|floatformat:"-2g" }}{% endif %}{% endwith %}</td>{% endfor %}
+              </tr>
+            {% empty %}
+              <tr><td colspan="{{ accounts|length|add:2 }}" class="text-center text-muted py-3">{% translate "No money in or out in this period." %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
       </div>
     </div>
   </div>
@@ -295,12 +330,12 @@
                     {% include "cashbook/_amount_cells.html" with group="balance" values=row.balance %}
                   {% endif %}
                   <td class="text-end">
-                    {% if perms.cashbook.change_operation %}
+                    {% if perms.cashbook.change_operation or perms.cashbook.cancel_operation %}
                     <div class="d-flex gap-1 justify-content-end">
-                      <a href="{% url 'cashbook:operation_edit' desk=desk.slug pk=op.pk %}?next={{ request.get_full_path|urlencode }}" class="btn btn-sm bg-primary-subtle text-primary ledger-action" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">
+                      {% if perms.cashbook.change_operation %}<a href="{% url 'cashbook:operation_edit' desk=desk.slug pk=op.pk %}?next={{ request.get_full_path|urlencode }}" class="btn btn-sm bg-primary-subtle text-primary ledger-action" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">
                         <iconify-icon icon="solar:pen-2-line-duotone"></iconify-icon>
-                      </a>
-                      <form method="post" action="{% url 'cashbook:operation_cancel' desk=desk.slug pk=op.pk %}">
+                      </a>{% endif %}
+                      {% if perms.cashbook.cancel_operation %}<form method="post" action="{% url 'cashbook:operation_cancel' desk=desk.slug pk=op.pk %}">
                         {% csrf_token %}
                         <input type="hidden" name="next" value="{{ request.get_full_path }}">
                         {% if op.is_cancelled %}
@@ -313,7 +348,7 @@
                             <iconify-icon icon="solar:close-circle-line-duotone"></iconify-icon>
                           </button>
                         {% endif %}
-                      </form>
+                      </form>{% endif %}
                     </div>
                     {% endif %}
                   </td>

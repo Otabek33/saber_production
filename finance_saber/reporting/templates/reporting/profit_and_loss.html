@@ -129,7 +129,7 @@
                     {% if part.source_url and "open=" not in part.source_url %}<a href="{{ part.source_url }}">{{ part.label }}</a>{% elif part.url %}<a href="{{ part.url }}">{{ part.label }}</a>{% else %}{{ part.label }}{% endif %}
                     {% if part.note %}<span class="fs-1">· {{ part.note }}</span>{% endif %}
                     {% if part.paid and part.charged %}<span class="fs-1">· {% translate "paid" %} {{ part.paid|floatformat:"2g" }} + {% translate "charged" %} {{ part.charged|floatformat:"2g" }}</span>{% endif %}
-                    {% if part.source == "typed" %}<span class="badge bg-secondary-subtle text-secondary fs-1">{% translate "typed on «Начисления»" %}</span>{% elif part.source == "balance" %}<span class="badge bg-secondary-subtle text-secondary fs-1">{% translate "balance sheet, line 110" %}</span>{% elif part.source == "register" %}<span class="badge bg-info-subtle text-info fs-1">{% translate "the «ОС» register" %}</span>{% elif part.source == "dtkt" %}<span class="badge bg-info-subtle text-info fs-1">«Дт-Кт»</span>{% endif %}
+                    {% if part.source == "typed" %}<span class="badge bg-secondary-subtle text-secondary fs-1">{% translate "Accrual" %}</span>{% elif part.source == "balance" %}<span class="badge bg-secondary-subtle text-secondary fs-1">{% translate "balance sheet, line 110" %}</span>{% elif part.source == "register" %}<span class="badge bg-info-subtle text-info fs-1">{% translate "the «ОС» register" %}</span>{% elif part.source == "dtkt" %}<span class="badge bg-info-subtle text-info fs-1">«Дт-Кт»</span>{% endif %}
                     {% if part.rows %}<div class="fs-1">{% for row, amount in part.rows %}<a href="{% url 'settlements:dtkt_row' row.pk %}?month={{ month|date:'Y-m' }}">{{ row.name|truncatechars:40 }}</a> {{ amount|floatformat:"2g" }}{% if not forloop.last %}; {% endif %}{% endfor %}</div>{% endif %}
                   </td>
                   {% if line.column == "income" %}<td class="num">{{ part.total|floatformat:"2g" }}</td><td></td>{% else %}<td></td><td class="num">{{ part.total|floatformat:"2g" }}</td>{% endif %}
@@ -142,13 +142,13 @@
         </table>
       </div>
       <div class="px-3 py-2 border-top text-muted fs-2">
-        {% translate "USD. Revenue: «Продажа» with VAT, its VAT a tax (160). Cost of sales: the units at the month's average price, plus production expenses. Expenses: «Отчёт по затратам» paid by cash and bank (a line paid with VAT: the bank part without its 12 %), plus what is charged without money — typed on «Начисления», else the «Дт-Кт» rows charged to the line (salaries, SmartUp, rent, excise, the distributors' services); depreciation from the balance sheet; exchange differences from «Дт-Кт». Click a line to open it." %}
+        {% translate "USD. Revenue: «Продажа» with VAT, its VAT a tax (160). Cost of sales: the units at the month's average price, plus production expenses. Expenses: «Отчёт по затратам» paid by cash and bank (a line paid with VAT: the bank part without its 12 %), plus what is charged without money — the «Дт-Кт» rows charged to the line (salaries, SmartUp, rent, excise, the distributors' services); depreciation from the balance sheet; exchange differences from «Дт-Кт». Click a line to open it." %}
       </div>
     </div>
 
     {% include "reporting/_daily_history.html" %}
 
-    {% if can_edit %}
+    {% if can_load %}
       <div class="card mt-3">
         <div class="card-body py-3 px-4">
           <form method="post" enctype="multipart/form-data" class="row g-2 align-items-end form-compact">

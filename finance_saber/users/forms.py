@@ -211,17 +211,22 @@ class UserEditForm(BootstrapFormMixin, EmailUniqueMixin, TelegramUsernameMixin, 
 
 
 class RoleAccessForm(forms.Form):
-    """A role's access, section by section: no access, view, or work (see users/roles.py)."""
+    """A role's access, section by section: the section's actions it has, each a checkbox (see users/roles.py).
+    None ticked: no access; any action brings «view» with it."""
 
     def __init__(self, *args, **kwargs):
-        from .roles import AREAS, LEVEL_LABELS
+        from .roles import AREAS
 
         super().__init__(*args, **kwargs)
         for area in AREAS:
             if area.editable:
-                self.fields[area.key] = forms.ChoiceField(
+                self.fields[area.key] = forms.MultipleChoiceField(
                     label=area.label,
-                    choices=[(level, LEVEL_LABELS[level]) for level in area.levels],
-                    widget=forms.RadioSelect,
+                    choices=[(action.key, action.label) for action in area.actions],
+                    widget=forms.CheckboxSelectMultiple,
                     required=False,
                 )
+
+    def clean(self):
+        data = super().clean()
+        return {key: set(value or ()) for key, value in data.items()}

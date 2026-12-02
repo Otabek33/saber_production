@@ -11072,3 +11072,1231 @@ msgid_plural "%(counter)s customers"
 msgstr[0] "%(counter)s покупатель"
 msgstr[1] "%(counter)s покупателя"
 msgstr[2] "%(counter)s покупателей"
+
+msgid "* from the workbook"
+msgstr "* — из книги"
+
+msgid "Average price"
+msgstr "Средняя цена"
+
+msgid "Best month of net profit"
+msgstr "Лучший месяц по чистой прибыли"
+
+msgid "Best month of revenue"
+msgstr "Лучший месяц по выручке"
+
+msgid "Expenses"
+msgstr "Расходы"
+
+msgid "Expenses per unit"
+msgstr "Расходы на ед."
+
+msgid "Financial costs"
+msgstr "Фин. расходы"
+
+msgid "Handed to the founders"
+msgstr "Сдано учредителям"
+
+msgid "Load the months before the system from the workbook's «Свод»"
+msgstr "Загрузить месяцы до системы из листа книги «Свод»"
+
+msgid "Load «Свод»"
+msgstr "Загрузить «Свод»"
+
+msgid "Margin per unit"
+msgstr "Маржа на ед."
+
+msgid "Net revenue"
+msgstr "Чистая выручка"
+
+msgid "No months yet: load the workbook's «Свод» below, or the system will fill the months it has in full."
+msgstr "Месяцев пока нет: загрузите «Свод» книги ниже, или система заполнит месяцы, которые есть в ней полностью."
+
+msgid "Open every year"
+msgstr "Раскрыть все годы"
+
+msgid "Period expenses"
+msgstr "Расходы периода"
+
+msgid "Revenue and net profit, all months"
+msgstr "Выручка и чистая прибыль, все месяцы"
+
+msgid "Revenue, export"
+msgstr "Выручка, экспорт"
+
+msgid "Revenue, local"
+msgstr "Выручка, местный"
+
+msgid "Sold, export"
+msgstr "Продажа, экспорт"
+
+msgid "Sold, local"
+msgstr "Продажа, местный"
+
+msgid "Summary"
+msgstr "Свод"
+
+msgid "Summary by criteria"
+msgstr "Свод по критериям"
+
+msgid "Taxes (with VAT)"
+msgstr "Налоги (с НДС)"
+
+msgid "The company month by month"
+msgstr "Компания по месяцам"
+
+msgid "The workbook «БАЛАНС»"
+msgstr "Книга «БАЛАНС»"
+
+msgid "This year only"
+msgstr "Только текущий год"
+
+msgid "USD; volume in units. Revenue with VAT, as the P&L. Average price, expenses per unit and margin per unit are worked out from the month's local sales. A year shows its months together (the founders' balance at its last month) and its growth to the year before over the same months. * — a month from the workbook's «Свод»; the system's months open their pages."
+msgstr "USD; объём в штуках. Выручка с НДС, как в ОФР. Средняя цена, расходы и маржа на единицу считаются по местным продажам месяца. Год показывает свои месяцы вместе (долг учредителям — на последний месяц) и рост к прошлому году за те же месяцы. * — месяц из «Свода» книги; месяцы системы открывают свои страницы."
+
+msgid "Volume, units"
+msgstr "Объём, шт."
+
+msgid "from the workbook's «Свод»"
+msgstr "из «Свода» книги"
+
+msgid "of it export"
+msgstr "в т.ч. экспорт"
+
+msgid "the month before"
+msgstr "месяц назад"
+
+msgid "to the year before, over the same months"
+msgstr "к прошлому году за те же месяцы"
+
+msgid "«Свод» is loaded: %(count)s months."
+msgstr "«Свод» загружен: месяцев — %(count)s."
+
+msgid "The workbook has no «Свод» sheet."
+msgstr "В книге нет листа «Свод»."
+
+msgctxt "menu"
+msgid "Summary"
+msgstr "Свод"
+
+msgid "%(year)s month by month"
+msgstr "%(year)s по месяцам"
+
+msgid "beside %(year)s"
+msgstr "рядом %(year)s"
+
+msgid "line — revenue of %(year)s"
+msgstr "пунктир — выручка %(year)s"
+
+msgid "to %(year)s"
+msgstr "к %(year)s"
+
+msgid "Best profit"
+msgstr "Лучшая прибыль"
+
+msgid "Best revenue"
+msgstr "Лучшая выручка"
+
+msgid "Every month and every figure, as the workbook's «Свод»"
+msgstr "Все месяцы и все показатели, как в «Своде» книги"
+
+msgid "Loss"
+msgstr "Убыток"
+
+msgid "Revenue, its bar against the year's best month, net profit and its share of revenue, units sold; top right — revenue to the same month a year before. Click a month for all its figures. * — from the workbook's «Свод»."
+msgstr "Выручка (полоса — от лучшего месяца года), чистая прибыль и её доля в выручке, продано штук; справа вверху — выручка к тому же месяцу прошлого года. Нажмите на месяц — откроются все его показатели. * — из «Свода» книги."
+
+msgid "from the system — each figure opens its page"
+msgstr "из системы — каждая цифра открывает свою страницу"
+
+msgid "The system's months are worked out ahead and kept: a closed month for good, an open one for an hour."
+msgstr "Месяцы системы считаются заранее и сохраняются: закрытый месяц — навсегда, открытый — на час."
+
+msgid "figures of %(when)s"
+msgstr "цифры на %(when)s"
+
+msgid "Work the system's open months out again now"
+msgstr "Пересчитать открытые месяцы системы сейчас"
+
+msgid "Refresh"
+msgstr "Обновить"
+
+msgid "summary snapshot"
+msgstr "снимок свода"
+
+msgid "summary snapshots"
+msgstr "снимки свода"
+
+msgid "pages"
+msgstr "страницы"
+
+msgid "%(month)s: «%(row)s» is credited with $ %(total)s from the payroll."
+msgstr "%(month)s: «%(row)s» — кредит $ %(total)s из ведомости зарплаты."
+
+msgid "The payroll workbook's sheet «формирование оклада»: BON's departments (Офис, Склад, Бон тарговля, Доставка) together are the month's salaries. They credit the row below («Услуги»); loading again replaces the month's figure."
+msgstr "Лист «формирование оклада» ведомости: отделы BON (Офис, Склад, Бон тарговля, Доставка) вместе — зарплата месяца. Она идёт в кредит строки ниже («Услуги»); повторная загрузка заменяет сумму месяца."
+
+msgid "Check / load"
+msgstr "Проверить / загрузить"
+
+msgid "Choose the month's payroll workbook: its departments show here before anything is saved."
+msgstr "Выберите ведомость зарплаты за месяц: её отделы появятся здесь до сохранения."
+
+msgid "Choose the month: the workbook doesn't name it."
+msgstr "Укажите месяц: в книге он не назван."
+
+msgid "Credit the month's salaries from the payroll workbook"
+msgstr "Внести зарплату месяца из ведомости"
+
+msgid "Credited row"
+msgstr "Строка для кредита"
+
+msgid "Department"
+msgstr "Отдел"
+
+msgid "Empty: the month the workbook's sheet names."
+msgstr "Пусто — месяц из названия листа книги."
+
+msgid "Load the month's payroll"
+msgstr "Загрузить ведомость за месяц"
+
+msgid "Load the payroll"
+msgstr "Загрузить ведомость"
+
+msgid "Loaded before"
+msgstr "Загружено ранее"
+
+msgid "Month not named"
+msgstr "Месяц не указан"
+
+msgid "No «Дт-Кт» row is charged to «Зарплата»: set it on the row's form."
+msgstr "Ни одна строка «Дт-Кт» не относится на «Зарплата»: укажите это в форме строки."
+
+msgid "Now on the row"
+msgstr "Сейчас в строке"
+
+msgid "Payroll workbook"
+msgstr "Ведомость зарплаты"
+
+msgid "Payroll workbook (.xlsx)"
+msgstr "Ведомость зарплаты (.xlsx)"
+
+msgid "Salaries of the month"
+msgstr "Зарплата месяца"
+
+msgid "The distributors' bonus reimbursement (with VAT): not the company's payroll."
+msgstr "Бонус возмещение дистрибьюторам (с НДС): не зарплата компании."
+
+msgid "Untick «Only check, don't save» and load again to credit the row."
+msgstr "Снимите «Только проверить, не сохранять» и загрузите снова, чтобы внести кредит."
+
+msgid "checked, not saved"
+msgstr "проверено, не сохранено"
+
+msgid "credited, USD"
+msgstr "кредит, USD"
+
+msgid "departments"
+msgstr "отделы"
+
+msgid "file"
+msgstr "файл"
+
+msgid "loaded by"
+msgstr "кем загружено"
+
+msgid "not counted"
+msgstr "не входит"
+
+msgid "payroll import"
+msgstr "загрузка ведомости"
+
+msgid "payroll imports"
+msgstr "загрузки ведомостей"
+
+msgid "salaries"
+msgstr "зарплата"
+
+msgid "the payroll workbook (%(file)s, %(when)s)"
+msgstr "ведомость зарплаты (%(file)s, %(when)s)"
+
+msgid "the same"
+msgstr "совпадает"
+
+msgid "will change"
+msgstr "изменится"
+
+msgid "The workbook has no «формирование оклада» sheet."
+msgstr "В книге нет листа «формирование оклада»."
+
+msgid "No departments block (with «Бон тарговля группа») on «формирование оклада»."
+msgstr "На листе «формирование оклада» нет блока отделов (с «Бон тарговля группа»)."
+
+msgid "No «ИТОГО» and «В долларах» rows under the departments block."
+msgstr "Под блоком отделов нет строк «ИТОГО» и «В долларах»."
+
+msgid "The departments block is empty."
+msgstr "Блок отделов пуст."
+
+msgctxt "menu"
+msgid "Payroll"
+msgstr "Ведомость"
+
+msgid "%(month)s is loaded: %(people)s people, the salaries row credited with $ %(total)s."
+msgstr "%(month)s загружен: человек — %(people)s, строка зарплаты — кредит $ %(total)s."
+
+msgid "Advances"
+msgstr "Авансы"
+
+msgid "Advances and deductions"
+msgstr "Авансы и удержания"
+
+msgid "BON's departments"
+msgstr "Отделы BON"
+
+msgid "Payroll of %(month)s"
+msgstr "Ведомость за %(month)s"
+
+msgid "By department"
+msgstr "По отделам"
+
+msgid "Choose the month's payroll workbook: what each sheet holds shows here before anything is saved."
+msgstr "Выберите ведомость за месяц: здесь появится, что в каждом листе, до сохранения."
+
+msgid "Debt to the company"
+msgstr "Долг перед компанией"
+
+msgid "Deductions"
+msgstr "Удержания"
+
+msgid "Dismissed"
+msgstr "Уволен"
+
+msgid "Drivers"
+msgstr "Водители"
+
+msgid "Every firm"
+msgstr "Все фирмы"
+
+msgid "Every sheet of the workbook is kept: the staff with their positions, departments, hire dates and status, the salary of each month, the month's payroll for each person, debts, advances and the drivers' pay. BON's departments together credit the salaries row of «Дт-Кт». Loading a month again replaces it."
+msgstr "Сохраняются все листы книги: сотрудники с должностями, отделами, датой приёма и статусом, оклад каждого месяца, ведомость месяца по каждому, долги, авансы и оплата водителей. Отделы BON вместе идут в кредит строки зарплаты «Дт-Кт». Повторная загрузка месяца заменяет его."
+
+msgid "Extra"
+msgstr "Доплата"
+
+msgid "Find a person…"
+msgstr "Найти сотрудника…"
+
+msgid "From the payroll workbook's «Долг» sheet; each month's column is what was repaid."
+msgstr "Из листа «Долг» ведомости; колонка месяца — сколько погашено."
+
+msgid "In cash"
+msgstr "Наличными"
+
+msgid "Name, position, department…"
+msgstr "ФИО, должность, отдел…"
+
+msgid "No one here: load the payroll workbook, or change the filter."
+msgstr "Никого нет: загрузите ведомость или измените фильтр."
+
+msgid "No payroll loaded yet: load the month's payroll workbook."
+msgstr "Ведомость ещё не загружена: загрузите ведомость за месяц."
+
+msgid "No salaries kept yet: load the payroll workbook."
+msgstr "Окладов пока нет: загрузите ведомость."
+
+msgid "No salary kept yet."
+msgstr "Оклад пока не сохранён."
+
+msgid "No staff debts in the payroll loaded."
+msgstr "В загруженной ведомости долгов нет."
+
+msgid "No «Дт-Кт» row is charged to «Зарплата»: the staff and payroll are kept, but no row is credited."
+msgstr "Ни одна строка «Дт-Кт» не относится на «Зарплата»: сотрудники и ведомость сохранятся, но кредит не внесётся."
+
+msgid "Not in any payroll loaded."
+msgstr "Нет ни в одной загруженной ведомости."
+
+msgid "Paid in the months kept"
+msgstr "Начислено за сохранённые месяцы"
+
+msgid "Payroll by month"
+msgstr "Ведомость по месяцам"
+
+msgid "Payroll, UZS"
+msgstr "Фонд оплаты, сум"
+
+msgid "People paid"
+msgstr "Получили зарплату"
+
+msgid "Salaries in «Дт-Кт»"
+msgstr "Зарплата в «Дт-Кт»"
+
+msgid "Salaries: the payroll workbook, staff, departments and staff debts"
+msgstr "Зарплата: ведомость, сотрудники, отделы и долги сотрудников"
+
+msgid "Salary fund and headcount by department"
+msgstr "Фонд оплаты и численность по отделам"
+
+msgid "Salary fund by month, UZS"
+msgstr "Фонд оплаты по месяцам, сум"
+
+msgid "Salary month by month"
+msgstr "Оклад по месяцам"
+
+msgid "Salary now"
+msgstr "Оклад сейчас"
+
+msgid "Still to receive"
+msgstr "Ещё к получению"
+
+msgid "The salary (оклад) of each month from «формирование оклада», every person counted in their department; under it, how many and the average."
+msgstr "Оклад каждого месяца из «формирования оклада», каждый сотрудник — в своём отделе; под суммой — сколько человек и средний оклад."
+
+msgid "To receive"
+msgstr "К получению"
+
+msgid "Untick «Only check, don't save» and load again to keep it all."
+msgstr "Снимите «Только проверить, не сохранять» и загрузите снова, чтобы сохранить всё."
+
+msgid "Working"
+msgstr "Работает"
+
+msgid "advance"
+msgstr "аванс"
+
+msgid "advance, bank account"
+msgstr "аванс, расчётный счёт"
+
+msgid "advance, card"
+msgstr "аванс, карта"
+
+msgid "advance, cash desk"
+msgstr "аванс, касса"
+
+msgid "advances"
+msgstr "авансы"
+
+msgid "alimony"
+msgstr "алименты"
+
+msgid "average"
+msgstr "средняя"
+
+msgid "bonus, %"
+msgstr "бонус, %"
+
+msgid "card"
+msgstr "карта"
+
+msgid "cash"
+msgstr "наличные"
+
+msgid "debts"
+msgstr "долги"
+
+msgid "department"
+msgstr "отдел"
+
+msgid "driver's pay"
+msgstr "оплата водителя"
+
+msgid "drivers"
+msgstr "водители"
+
+msgid "drivers' pay"
+msgstr "оплата водителей"
+
+msgid "employee"
+msgstr "сотрудник"
+
+msgid "employees"
+msgstr "сотрудники"
+
+msgid "extra pay"
+msgstr "доплата"
+
+msgid "fines"
+msgstr "штрафы"
+
+msgid "firm"
+msgstr "фирма"
+
+msgid "fixed pay"
+msgstr "фиксированная часть"
+
+msgid "full name"
+msgstr "ФИО"
+
+msgid "h"
+msgstr "ч"
+
+msgid "hired on"
+msgstr "принят на работу"
+
+msgid "in the month's payroll"
+msgstr "в ведомости месяца"
+
+msgid "installment"
+msgstr "рассрочка"
+
+msgid "key"
+msgstr "ключ"
+
+msgid "last month paid"
+msgstr "последний месяц оплаты"
+
+msgid "length of service"
+msgstr "стаж"
+
+msgid "monthly salaries"
+msgstr "оклады по месяцам"
+
+msgid "monthly salary"
+msgstr "оклад за месяц"
+
+msgid "no."
+msgstr "№"
+
+msgid "overtime pay"
+msgstr "сумма доп. часов"
+
+msgid "overtime, hours"
+msgstr "доп. часы"
+
+msgid "paid out"
+msgstr "выдано"
+
+msgid "payroll"
+msgstr "ведомость"
+
+msgid "payroll card"
+msgstr "зарплатная карта"
+
+msgid "payroll line"
+msgstr "строка ведомости"
+
+msgid "payroll lines"
+msgstr "строки ведомости"
+
+msgid "payroll month"
+msgstr "ведомость месяца"
+
+msgid "payroll months"
+msgstr "ведомости месяцев"
+
+msgid "per day"
+msgstr "за день"
+
+msgid "per hour"
+msgstr "за час"
+
+msgid "ppl."
+msgstr "чел."
+
+msgid "repaid by month"
+msgstr "погашено по месяцам"
+
+msgid "salary"
+msgstr "оклад"
+
+msgid "salary in cash"
+msgstr "ЗП наличными"
+
+msgid "salary to the card"
+msgstr "ЗП на пластик"
+
+msgid "sales delivered"
+msgstr "доставлено продаж"
+
+msgid "sector"
+msgstr "сектор"
+
+msgid "since the first month kept"
+msgstr "с первого сохранённого месяца"
+
+msgid "staff"
+msgstr "сотрудники"
+
+msgid "staff debt"
+msgstr "долг сотрудника"
+
+msgid "staff debts"
+msgstr "долги сотрудников"
+
+msgid "taken off before paying"
+msgstr "удержано до выплаты"
+
+msgid "territory"
+msgstr "территория"
+
+msgid "to receive"
+msgstr "к получению"
+
+msgid "to the card"
+msgstr "на карту"
+
+msgid "total"
+msgstr "итого"
+
+msgid "with extras"
+msgstr "доплаты"
+
+msgid "working"
+msgstr "работают"
+
+msgid "«Дт-Кт» row"
+msgstr "строка «Дт-Кт»"
+
+msgctxt "menu group"
+msgid "Salaries"
+msgstr "Зарплата"
+
+msgctxt "menu"
+msgid "Staff"
+msgstr "Сотрудники"
+
+msgctxt "menu"
+msgid "By department"
+msgstr "По отделам"
+
+msgctxt "menu"
+msgid "Staff debts"
+msgstr "Долги сотрудников"
+
+msgctxt "menu"
+msgid "Load the payroll"
+msgstr "Загрузить ведомость"
+
+msgid "%(kind)s of %(amount)s for %(name)s is entered."
+msgstr "%(kind)s на %(amount)s для %(name)s внесено."
+
+msgid "A new borrower, or more to one who owes. It is repaid from the salary (the payroll's «Рассрочка») or in cash / by bank."
+msgstr "Новый заёмщик или ещё сумма тому, кто уже должен. Погашается из зарплаты («Рассрочка» в ведомости) или наличными / через банк."
+
+msgid "A repayment in cash or by bank. What is taken from the salary comes from the payroll by itself."
+msgstr "Погашение наличными или через банк. Удержания из зарплаты приходят из ведомости сами."
+
+msgid "No payroll for %(month)s yet: load that month's payroll workbook."
+msgstr "Ведомости за %(month)s ещё нет: загрузите ведомость за этот месяц."
+
+msgid "Delete this entry?"
+msgstr "Удалить эту запись?"
+
+msgid "Enter the loan"
+msgstr "Внести займ"
+
+msgid "Enter the repayment"
+msgstr "Внести погашение"
+
+msgid "From the salary"
+msgstr "Из зарплаты"
+
+msgid "Give a loan"
+msgstr "Выдать займ"
+
+msgid "Give the loan"
+msgstr "Выдать займ"
+
+msgid "Lent in the month"
+msgstr "Выдано за месяц"
+
+msgid "Loaded months"
+msgstr "Загруженные месяцы"
+
+msgid "Loan given"
+msgstr "Выдан займ"
+
+msgid "No one owes anything. «Give a loan» enters the first one."
+msgstr "Никто ничего не должен. «Выдать займ» внесёт первый."
+
+msgid "On the workbook's «Долг», not in the staff list:"
+msgstr "В листе «Долг» книги, но нет в списке сотрудников:"
+
+msgid "Owed at the month's end"
+msgstr "Долг на конец месяца"
+
+msgid "Owed when the month began"
+msgstr "Долг на начало месяца"
+
+msgid "Owes after it"
+msgstr "Долг после"
+
+msgid "Owes nothing; no loans entered."
+msgstr "Ничего не должен; займов нет."
+
+msgid "Repaid in the month"
+msgstr "Погашено за месяц"
+
+msgid "Repayment"
+msgstr "Погашение"
+
+msgid "Say how it was repaid."
+msgstr "Укажите, как погашено."
+
+msgid "The entry is deleted."
+msgstr "Запись удалена."
+
+msgid "The entry isn't saved: check the fields."
+msgstr "Запись не сохранена: проверьте поля."
+
+msgid "UZS. «From the salary» comes from the month's payroll (its «Рассрочка» column) by itself; cash and bank repayments and loans are entered here. A person's every entry, with what they owed after it, is on their card."
+msgstr "Сум. «Из зарплаты» приходит из ведомости месяца (колонка «Рассрочка») сама; погашения наличными и через банк и займы вносятся здесь. Все записи сотрудника с долгом после каждой — в его карточке."
+
+msgid "What"
+msgstr "Что"
+
+msgid "cash / bank"
+msgstr "наличные / банк"
+
+msgid "debt entries"
+msgstr "записи по долгам"
+
+msgid "debt entry"
+msgstr "запись по долгу"
+
+msgid "from the payroll"
+msgstr "из ведомости"
+
+msgid "from the salary"
+msgstr "из зарплаты"
+
+msgid "how"
+msgstr "как"
+
+msgid "lent"
+msgstr "выдано"
+
+msgid "loan not entered"
+msgstr "займ не внесён"
+
+msgid "paid off"
+msgstr "погашен"
+
+msgid "%(counter)s person had a repayment (a «Рассрочка» deduction) with no loan entered: enter the loan it repays."
+msgid_plural "%(counter)s people had a repayment (a «Рассрочка» deduction) with no loan entered: enter the loan it repays."
+msgstr[0] "%(counter)s сотрудник имеет удержание («Рассрочка») без внесённого займа: внесите займ, который оно погашает."
+msgstr[1] "%(counter)s сотрудника имеют удержание («Рассрочка») без внесённого займа: внесите займы, которые они погашают."
+msgstr[2] "%(counter)s сотрудников имеют удержание («Рассрочка») без внесённого займа: внесите займы, которые они погашают."
+
+msgid "$ per unit"
+msgstr "$ за шт"
+
+msgid "A product with sales in a closed month keeps its group until that month is reopened."
+msgstr "Продукт с продажами в закрытом месяце сохраняет группу, пока этот месяц не откроют снова."
+
+msgid "Add the rate"
+msgstr "Добавить ставку"
+
+msgid "As the tax code sets it, per litre of the drink."
+msgstr "Как установлено Налоговым кодексом, за литр напитка."
+
+msgid "since %(month)s"
+msgstr "с %(month)s"
+
+msgid "Delete this rate? Its months take the rate before it."
+msgstr "Удалить ставку? Её месяцы возьмут предыдущую ставку."
+
+msgid "Edit the group"
+msgstr "Изменить группу"
+
+msgid "Edit the rate"
+msgstr "Изменить ставку"
+
+msgid "Excise group"
+msgstr "Группа акциза"
+
+msgid "Excise of the month, USD"
+msgstr "Акциз за месяц, USD"
+
+msgid "Excise on sales"
+msgstr "Акциз с продаж"
+
+msgid "Excise per unit = the group's rate per litre × the can's litres ÷ the month's rate."
+msgstr "Акциз за шт = ставка группы за литр × литры банки ÷ курс месяца."
+
+msgid "Excise: the rates per litre by product group, and the month's excise on sales"
+msgstr "Акциз: ставки за литр по группам продукции и акциз с продаж за месяц"
+
+msgid "From the month"
+msgstr "С месяца"
+
+msgid "Group saved."
+msgstr "Группа сохранена."
+
+msgid "In UZS"
+msgstr "В сумах"
+
+msgid "It applies from this month until the next rate."
+msgstr "Действует с этого месяца до следующей ставки."
+
+msgid "It is the «Прочие» credit of the «Акциз» row of «Дт-Кт» by itself, and so the P&L's excise."
+msgstr "Он сам становится кредитом «Прочие» строки «Акциз» в «Дт-Кт», а значит и акцизом в ОФР."
+
+msgid "Its sales bear its group's excise per litre. Empty: no excise (water)."
+msgstr "С его продаж начисляется акциз его группы за литр. Пусто — без акциза (вода)."
+
+msgid "Its «Прочие» credit is the month's excise on sales, worked out from «Продажа» and the excise rates (Handbooks › Excise)."
+msgstr "Её кредит «Прочие» — акциз с продаж за месяц, рассчитанный по «Продаже» и ставкам акциза (Справочники › Акциз)."
+
+msgid "Litres taxed"
+msgstr "Литров с акцизом"
+
+msgid "New group"
+msgstr "Новая группа"
+
+msgid "New rate"
+msgstr "Новая ставка"
+
+msgid "No excise groups yet: add one on the right."
+msgstr "Групп акциза пока нет: добавьте справа."
+
+msgid "No products in it."
+msgstr "Продуктов нет."
+
+msgid "No rate yet: its products bear no excise"
+msgstr "Ставки нет: акциз не начисляется"
+
+msgid "No sales of products with excise this month."
+msgstr "В этом месяце нет продаж продукции с акцизом."
+
+msgid "Not changed, a closed month has their sales (reopen it first): %(names)s."
+msgstr "Не изменено, есть продажи в закрытом месяце (сначала откройте его): %(names)s."
+
+msgid "Products and their excise group"
+msgstr "Продукция и её группа акциза"
+
+msgid "Products' excise groups saved: %(count)s."
+msgstr "Группы акциза сохранены: %(count)s."
+
+msgid "Rates"
+msgstr "Ставки"
+
+msgid "Save the groups"
+msgstr "Сохранить группы"
+
+msgid "Sold without excise (no group):"
+msgstr "Продано без акциза (нет группы):"
+
+msgid "Sold, but their group has no rate for the month — their excise is missing:"
+msgstr "Продано, но у группы нет ставки на месяц — акциз не начислен:"
+
+msgid "The month it applies from."
+msgstr "Месяц, с которого действует."
+
+msgid "The month's excise is each product's units sold (export aside) × its litres × its group's rate, in USD at the month's rate, as the workbook's «Зона сборки» works it out."
+msgstr "Акциз месяца — продажи каждого продукта в штуках (без экспорта) × его литры × ставка группы, в USD по курсу месяца, как считает «Зона сборки» в книге."
+
+msgid "The month's excise on sales"
+msgstr "Акциз с продаж за месяц"
+
+msgid "The month's rate"
+msgstr "Курс месяца"
+
+msgid "UZS per litre"
+msgstr "Сум за литр"
+
+msgid "Units: the month's sales («Продажа»), returns less; export bears no excise. Per unit: the rate per litre × the can's litres ÷ the month's rate, as «Зона сборки». The total is the «Прочие» credit of the «Акциз» row of «Дт-Кт», and the P&L's excise."
+msgstr "Штуки: продажи месяца («Продажа») за вычетом возвратов; экспорт без акциза. За шт: ставка за литр × литры банки ÷ курс месяца, как в «Зоне сборки». Итог — кредит «Прочие» строки «Акциз» в «Дт-Кт» и акциз в ОФР."
+
+msgid "When the law changes a rate, add a new rate from that month: the months before keep theirs."
+msgstr "Когда закон меняет ставку, добавьте новую ставку с этого месяца: прошлые месяцы сохранят свои."
+
+msgid "Without a group: no excise (water)."
+msgstr "Без группы — без акциза (вода)."
+
+msgid "e.g. the article of the tax code."
+msgstr "например, статья Налогового кодекса."
+
+msgid "excise account"
+msgstr "счёт акциза"
+
+msgid "excise group"
+msgstr "группа акциза"
+
+msgid "excise groups"
+msgstr "группы акциза"
+
+msgid "excise on the month's sales (units × litres × the group's rate)"
+msgstr "акциз с продаж месяца (штуки × литры × ставка группы)"
+
+msgid "excise rate"
+msgstr "ставка акциза"
+
+msgid "excise rates"
+msgstr "ставки акциза"
+
+msgid "litres"
+msgstr "литры"
+
+msgid "no excise"
+msgstr "без акциза"
+
+msgid "taxed"
+msgstr "с акцизом"
+
+msgid "USD. Revenue: «Продажа» with VAT, its VAT a tax (160). Cost of sales: the units at the month's average price, plus production expenses. Expenses: «Отчёт по затратам» paid by cash and bank (a line paid with VAT: the bank part without its 12 %%), plus what is charged without money — the «Дт-Кт» rows charged to the line (salaries, SmartUp, rent, excise, the distributors' services); depreciation from the balance sheet; exchange differences from «Дт-Кт». Click a line to open it."
+msgstr "USD. Выручка: «Продажа» с НДС, её НДС — налог (160). Себестоимость: количество по средней цене месяца плюс производственные расходы. Расходы: «Отчёт по затратам», оплаченный кассой и банком (строка с НДС — банковская часть без 12 %%), плюс начисленное без денег — строки «Дт-Кт», отнесённые на строку (зарплата, SmartUp, аренда, акциз, услуги дистрибьюторов); амортизация — из баланса; курсовые разницы — из «Дт-Кт». Нажмите на строку, чтобы раскрыть."
+
+msgid "%(count)s products sold this month have no excise rate."
+msgstr "Продуктов, проданных в этом месяце без ставки акциза: %(count)s."
+
+msgid "%(count)s raw materials are short."
+msgstr "Не хватает сырья: %(count)s позиций."
+
+msgid "%(count)s staff repay loans that were never entered."
+msgstr "Сотрудников, гасящих не внесённые займы: %(count)s."
+
+msgid "%(month)s has no figures yet: the latest month with them is shown."
+msgstr "За %(month)s цифр ещё нет: показан последний месяц с цифрами."
+
+msgid "to %(day)s · %(progress)s%% of the month gone"
+msgstr "по %(day)s · прошло %(progress)s%% месяца"
+
+msgid "Cash view"
+msgstr "Денежный вид"
+
+msgid "Customers owe us"
+msgstr "Нам должны"
+
+msgid "Everything is in order."
+msgstr "Всё в порядке."
+
+msgid "Largest customers this month"
+msgstr "Крупнейшие покупатели месяца"
+
+msgid "Lighter bars: the workbook's «Срав.таб», before the system. Click a month to see its result."
+msgstr "Светлые столбцы — «Срав.таб» из книги, до системы. Нажмите на месяц, чтобы увидеть его итог."
+
+msgid "No plans or results for this month yet."
+msgstr "За этот месяц пока нет ни планов, ни результатов."
+
+msgid "No sales this month yet."
+msgstr "В этом месяце продаж пока нет."
+
+msgid "Now"
+msgstr "Сейчас"
+
+msgid "Production: made / plan"
+msgstr "Производство: выпущено / план"
+
+msgid "Result of the month"
+msgstr "Итог месяца"
+
+msgid "Revenue by month"
+msgstr "Выручка по месяцам"
+
+msgid "Sales: sold / plan"
+msgstr "Продажи: продано / план"
+
+msgid "The balance sheet doesn't balance: assets and liabilities differ by $ %(diff)s."
+msgstr "Баланс не сходится: актив и пассив расходятся на $ %(diff)s."
+
+msgid "The company today"
+msgstr "Компания сегодня"
+
+msgid "The payroll of %(month)s is not loaded."
+msgstr "Ведомость зарплаты за %(month)s не загружена."
+
+msgid "balance sheet at %(day)s"
+msgstr "по балансу на %(day)s"
+
+msgid "customers"
+msgstr "покупателей"
+
+msgid "dot: net profit (red — a loss)"
+msgstr "точка — чистая прибыль (красная — убыток)"
+
+msgid "finished goods"
+msgstr "готовая продукция"
+
+msgid "gross margin"
+msgstr "валовая маржа"
+
+msgid "in USD at today's rate"
+msgstr "в USD по сегодняшнему курсу"
+
+msgid "money, debts and stock at today's end"
+msgstr "деньги, долги и склад на конец сегодняшнего дня"
+
+msgid "net profit"
+msgstr "чистая прибыль"
+
+msgid "of the month's plan"
+msgstr "от плана месяца"
+
+msgid "pcs"
+msgstr "шт."
+
+msgid "the line marks how much of the month is gone: a bar past it is ahead of the plan."
+msgstr "черта — сколько месяца прошло: полоса правее неё опережает план."
+
+msgid "worked out %(when)s"
+msgstr "рассчитано %(when)s"
+
+msgid "Largest creditors"
+msgstr "Крупнейшие кредиторы"
+
+msgid "No daily figures yet: the balance sheet and P&L are worked out hourly."
+msgstr "Ежедневных цифр ещё нет: баланс и ОФР рассчитываются каждый час."
+
+msgid "The figures were last worked out %(when)s: the hourly refresh may be stopped."
+msgstr "Цифры последний раз рассчитаны %(when)s: ежечасное обновление, возможно, остановлено."
+
+msgid "We owe nobody."
+msgstr "Мы никому не должны."
+
+msgid "money at today's end; debts and stock as the balance sheet has them"
+msgstr "деньги — на конец сегодняшнего дня; долги и склад — по балансу"
+
+msgid "At the end of %(day)s"
+msgstr "На конец %(day)s"
+
+msgid "The company on %(day)s"
+msgstr "Компания на %(day)s"
+
+msgid "money at the day's end; debts and stock as the balance sheet has them"
+msgstr "деньги — на конец дня; долги и склад — по балансу"
+
+msgid "the whole month"
+msgstr "весь месяц"
+
+msgid "the last month before %(day)s"
+msgstr "последний месяц до %(day)s"
+
+msgid "Lighter bars: the workbook's «Срав.таб», before the system. Click a month to open its P&L."
+msgstr "Светлые столбцы — «Срав.таб» из книги, до системы. Нажмите на месяц, чтобы открыть его ОФР."
+
+msgid "Not kept for this day: the figures of that day were worked out before the list was."
+msgstr "За этот день список не сохранён: цифры дня рассчитаны раньше, чем появился этот список."
+
+msgid "balance"
+msgstr "остаток"
+
+msgid "By article"
+msgstr "По статьям"
+
+msgid "No article"
+msgstr "Без статьи"
+
+msgid "No money in or out in this period."
+msgstr "За этот период денег не поступало и не расходовалось."
+
+msgid "Rows"
+msgstr "Строк"
+
+msgid "The period as filtered, every row"
+msgstr "Период с текущими фильтрами, все строки"
+
+msgid "The period by article"
+msgstr "Период по статьям"
+
+msgid "opening"
+msgstr "на начало"
+
+msgid "the rows shown, transfers between accounts aside"
+msgstr "показанные строки, без переводов между счетами"
+
+msgid "Add and change groups and rates"
+msgstr "Добавлять и менять группы и ставки"
+
+msgid "Add and change prices"
+msgstr "Добавлять и менять цены"
+
+msgid "Add operations"
+msgstr "Добавлять операции"
+
+msgid "Can cancel and restore operations"
+msgstr "Может отменять и восстанавливать операции"
+
+msgid "Can close and reopen a month"
+msgstr "Может закрывать и открывать месяц"
+
+msgid "Can download operations to Excel"
+msgstr "Может выгружать операции в Excel"
+
+msgid "Can download settlements to Excel"
+msgstr "Может выгружать взаиморасчёты в Excel"
+
+msgid "Can load operations from Excel and bank statements"
+msgstr "Может загружать операции из Excel и выписок банка"
+
+msgid "Can load the balance workbook, «Срав.таб» and «Свод»"
+msgstr "Может загружать книгу «БАЛАНС», «Срав.таб» и «Свод»"
+
+msgid "Can load «Дт-Кт» and openings from the workbook"
+msgstr "Может загружать «Дт-Кт» и начальные сальдо из книги"
+
+msgid "Can type balance sheet figures and the «ОС» register"
+msgstr "Может вводить цифры баланса и реестр «ОС»"
+
+msgid "Cancel and restore operations"
+msgstr "Отменять и восстанавливать операции"
+
+msgid "Changes apply to everyone with this role at once, stay after program updates and are recorded below. A dot marks an action changed from the standard."
+msgstr "Изменения сразу действуют для всех с этой ролью, сохраняются после обновлений программы и записываются ниже. Точка отмечает действие, изменённое относительно стандарта."
+
+msgid "Close and reopen a month"
+msgstr "Закрывать и открывать месяц"
+
+msgid "Delete compensations"
+msgstr "Удалять компенсации"
+
+msgid "Delete entered loans and repayments"
+msgstr "Удалять внесённые займы и погашения"
+
+msgid "Delete opening balances"
+msgstr "Удалять начальные сальдо"
+
+msgid "Delete prices"
+msgstr "Удалять цены"
+
+msgid "Delete rates"
+msgstr "Удалять ставки"
+
+msgid "Download to Excel"
+msgstr "Выгружать в Excel"
+
+msgid "Each section has its actions: «View» opens its pages, the others enter, change, cancel, delete, load from Excel or download. An action brings «View» with it."
+msgstr "У каждого раздела свои действия: «Просмотр» открывает его страницы, остальные — ввод, изменение, отмена, удаление, загрузка из Excel или выгрузка. Любое действие включает «Просмотр»."
+
+msgid "Edit operations"
+msgstr "Изменять операции"
+
+msgid "Enter and change"
+msgstr "Вносить и изменять"
+
+msgid "Enter loans and repayments"
+msgstr "Вносить займы и погашения"
+
+msgid "Excise: rates per litre and the month's excise"
+msgstr "Акциз: ставки за литр и акциз месяца"
+
+msgid "Financial reports: balance sheet, P&L, «ОС», comparisons"
+msgstr "Финансовые отчёты: баланс, ОФР, «ОС», сравнения"
+
+msgid "In the standard, taken away"
+msgstr "Есть в стандарте, снято"
+
+msgid "Load Excel and bank statements"
+msgstr "Загружать Excel и выписки банка"
+
+msgid "Load from the workbook"
+msgstr "Загружать из книги"
+
+msgid "Load the payroll workbook"
+msgstr "Загружать ведомость зарплаты"
+
+msgid "Load the workbook «БАЛАНС», «Срав.таб», «Свод»"
+msgstr "Загружать книгу «БАЛАНС», «Срав.таб», «Свод»"
+
+msgid "Not in the standard, given"
+msgstr "Нет в стандарте, выдано"
+
+msgid "Not part of «works»: given by itself"
+msgstr "Не входит в «работает»: выдаётся отдельно"
+
+msgid "Partly"
+msgstr "Частично"
+
+msgid "Salaries: the payroll, staff, departments, staff debts"
+msgstr "Зарплата: ведомость, сотрудники, отделы, долги сотрудников"
+
+msgid "Set the section at once"
+msgstr "Задать раздел целиком"
+
+msgid "Settlements: «Дт-Кт», compensations, reconciliations"
+msgstr "Взаиморасчёты: «Дт-Кт», компенсации, акты сверки"
+
+msgid "Type balance sheet figures and the «ОС» register"
+msgstr "Вводить цифры баланса и реестр «ОС»"
+
+msgid "View"
+msgstr "Просмотр"
+
+msgid "actions"
+msgstr "действия"
+
+msgid "actions after"
+msgstr "действия после"
+
+msgid "actions before"
+msgstr "действия до"
+
+msgid "largest debtors and creditors"
+msgstr "крупнейшие дебиторы и кредиторы"
+
+msgid "«Works» ticks the section's standard actions; a dashed one (deleting what others entered) is given by itself."
+msgstr "«Работает» отмечает стандартные действия раздела; пунктирное (удаление внесённого другими) выдаётся отдельно."
+
+msgid "“Works”: the section's standard actions. “Views”: sees it only. “Partly”: some of its actions (point at a cell to see which). Money records are cancelled rather than deleted."
+msgstr "«Работает» — стандартные действия раздела. «Смотрит» — только видит. «Частично» — часть действий (наведите на ячейку, чтобы увидеть какие). Денежные записи не удаляются, а отменяются."
+
+msgid "%(name)s: the balance after each movement is in the last column."
+msgstr "%(name)s: остаток после каждого движения — в последнем столбце."
+
+msgid "Batch of %(date)s, %(quantity)s pcs"
+msgstr "Партия от %(date)s, %(quantity)s шт."
+
+msgid "Bought from %(supplier)s"
+msgstr "Куплено у %(supplier)s"
+
+msgid "Choose one item to see its balance after each movement."
+msgstr "Выберите одну позицию, чтобы увидеть остаток после каждого движения."
+
+msgid "Every movement the filters show, with why"
+msgstr "Все движения по фильтрам, с основанием"
+
+msgid "Finished goods movements"
+msgstr "Движения готовой продукции"
+
+msgid "For %(product)s: batch of %(date)s, %(quantity)s pcs"
+msgstr "На %(product)s: партия от %(date)s, %(quantity)s шт."
+
+msgid "Material movements"
+msgstr "Движения сырья"
+
+msgid "Opening balance from the warehouse file"
+msgstr "Начальный остаток из файла склада"
+
+msgid "Opening balance from the «БАЛАНС» workbook"
+msgstr "Начальный остаток из книги «БАЛАНС»"
+
+msgid "Receipt from %(supplier)s, № %(number)s"
+msgstr "Поступление от %(supplier)s, № %(number)s"
+
+msgid "Return from %(customer)s"
+msgstr "Возврат от %(customer)s"
+
+msgid "Shipped to %(customer)s"
+msgstr "Отгружено %(customer)s"
+
+msgid "Used by product"
+msgstr "Расход по продуктам"
+
+msgid "Used by the norms for: %(products)s"
+msgstr "Израсходовано по нормам на: %(products)s"
+
+msgid "Used in production by the norms («Зона сборки»)"
+msgstr "Израсходовано на производство по нормам («Зона сборки»)"
+
+msgid "What came in and went out, day by day, and why — with Excel"
+msgstr "Что пришло и ушло, по дням и с основанием — с выгрузкой в Excel"
+
+msgid "Why"
+msgstr "Основание"
+
+msgid "Other receipt («Зона сборки»)"
+msgstr "Приход прочие («Зона сборки»)"
+
+msgid "Other issue («Зона сборки»)"
+msgstr "Расход прочие («Зона сборки»)"
+
+msgid "Reconciled with the stock count"
+msgstr "Сверка с инвентаризацией"
+
+msgid "Shipped («Зона сборки»)"
+msgstr "Отгружено («Зона сборки»)"
+
+msgid "Produced («Зона сборки»)"
+msgstr "Выпущено («Зона сборки»)"

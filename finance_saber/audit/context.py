@@ -30,14 +30,53 @@ def current() -> Actor | None:
     return _current.get()
 
 
+def _networks(values) -> list:
+    import ipaddress
+
+    found = []
+    for value in values:
+        try:
+            found.append(ipaddress.ip_network(str(value).strip(), strict=False))
+        except ValueError:
+            continue
+    return found
+
+
+def _address(value):
+    import ipaddress
+
+    try:
+        return ipaddress.ip_address(value.strip().strip("[]"))
+    except ValueError:
+        return None
+
+
 def client_ip(request) -> str | None:
-    """The client's address. Behind a proxy, set AUDIT_TRUSTED_PROXY_HEADER to the header it sets."""
+    """The client's address, for the audit log and the sign-in throttle.
+
+    Behind nginx (deploy/nginx) every request comes from 127.0.0.1 and the client is in X-Forwarded-For, which nginx
+    appends to. That header is believed only when the request comes from a trusted proxy (AUDIT_TRUSTED_PROXIES:
+    addresses or networks, the machine itself by default) — anyone else could send it to pass as another address —
+    and the address taken is the right-most one that isn't a trusted proxy: what our own proxy saw. Addresses on the
+    left of it were written by the client and may be forged.
+    """
     from django.conf import settings
 
-    header = getattr(settings, "AUDIT_TRUSTED_PROXY_HEADER", "")
-    if header and (forwarded := request.META.get(header)):
-        return forwarded.split(",")[0].strip() or None
-    return request.META.get("REMOTE_ADDR") or None
+    remote = request.META.get("REMOTE_ADDR") or None
+    header = getattr(settings, "AUDIT_TRUSTED_PROXY_HEADER", "HTTP_X_FORWARDED_FOR")
+    trusted = _networks(getattr(settings, "AUDIT_TRUSTED_PROXIES", ("127.0.0.1", "::1")))
+    remote_address = _address(remote) if remote else None
+
+    def is_trusted(address) -> bool:
+        return any(address in network for network in trusted)
+
+    if remote_address is None or not header or not is_trusted(remote_address):
+        return str(remote_address) if remote_address else None
+    for value in reversed((request.META.get(header) or "").split(",")):
+        address = _address(value)
+        if address is not None and not is_trusted(address):
+            return str(address)
+    return str(remote_address)
 
 
 class AuditMiddleware:

@@ -2,16 +2,26 @@ from django.contrib.auth.decorators import login_not_required
 from django.db import connection
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import render
+from django.utils.dateparse import parse_date
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_GET
 from django.views.generic import TemplateView
 
-from . import dashboard, navigation
+from . import cockpit, dashboard, navigation
+
+CASH_VIEW = ("view", "period", "from", "to")  # asked for the cash dashboard
 
 
 @require_GET
 def home(request: HttpRequest) -> HttpResponse:
-    """The dashboard: the company's money, sales, production and plans for a chosen period."""
+    """Finance and the director: the company on one screen (cockpit.py). Everyone else — and they too, by «Денежный
+    вид» — the cash dashboard: money, sales, production and plans for a chosen period."""
+    if request.user.has_perm("reporting.view_reportline") and not any(key in request.GET for key in CASH_VIEW):
+        try:
+            day = parse_date(request.GET.get("day", ""))
+        except ValueError:  # a date that doesn't exist (31.02)
+            day = None
+        return render(request, "core/home_finance.html", {"cockpit": cockpit.build(request.user, day)})
     period = dashboard.period_from(request.GET)
     return render(request, "core/home.html", dashboard.build(request.user, period))
 

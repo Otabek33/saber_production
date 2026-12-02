@@ -3,6 +3,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.contrib.messages.views import SuccessMessageMixin
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Count, F, Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect, render
@@ -129,6 +130,10 @@ class OperationListView(PermissionMixin, DeskMixin, TemplateView):
         return OperationForm(data, initial=initial, desk=self.desk)
 
     def get(self, request, *args, **kwargs):
+        if request.GET.get("export") == "xlsx":
+            if not request.user.has_perm("cashbook.export_operations"):
+                raise PermissionDenied
+            return self.export()
         return self.render_to_response(self.get_context_data(entry_form=self.get_entry_form()))
 
     def post(self, request, *args, **kwargs):
@@ -146,8 +151,8 @@ class OperationListView(PermissionMixin, DeskMixin, TemplateView):
         query["entry_kind"] = operation.kind
         return redirect(f"{request.path}?{query.urlencode()}#entry")
 
-    def get_context_data(self, **kwargs):
-        filter_form, filters = self.get_filters()
+    def ledger(self, filters):
+        """The filtered period: its rows with the desk's running balance (every operation moves it)."""
         desk_operations = self.desk.operations.all()
         shown = desk_operations.filter(date__gte=filters["date_from"], date__lte=filters["date_to"])
         if filters.get("kind"):
@@ -167,7 +172,66 @@ class OperationListView(PermissionMixin, DeskMixin, TemplateView):
                 | Q(counterparty__inn__icontains=query)
                 | Q(document_number__icontains=query)
             )
-        ledger = build_ledger(desk_operations, filters["date_from"], filters["date_to"], shown)
+        return build_ledger(desk_operations, filters["date_from"], filters["date_to"], shown)
+
+    def by_article(self, ledger) -> list[dict]:
+        """The shown rows added up by kind and article, per account — where the period's money came from and went.
+        Transfers between the desk's own accounts are internal and left out; cancelled rows don't count."""
+        groups = {}
+        for row in ledger.rows:
+            operation = row.operation
+            if operation.is_cancelled or operation.kind == Kind.TRANSFER:
+                continue
+            article = operation.category.article if operation.category_id else None
+            key = (operation.kind, article.pk if article else None)
+            group = groups.setdefault(key, {"kind": operation.kind, "article": article, "amounts": {}, "count": 0})
+            group["count"] += 1
+            for account, amount in {**row.income, **row.expense}.items():
+                group["amounts"][account] = group["amounts"].get(account, Decimal(0)) + amount
+        order = {Kind.INCOME: 0, Kind.EXPENSE: 1}
+        return sorted(groups.values(), key=lambda group: (order.get(group["kind"], 2),
+                                                          -sum(group["amounts"].values())))  # fmt: skip
+
+    def export(self):
+        """The filtered period as an .xlsx: the opening, every row with each account's in, out and balance, the
+        totals and the closing — all rows, not one page."""
+        from django.utils.translation import gettext
+
+        _filter_form, filters = self.get_filters()
+        ledger = self.ledger(filters)
+        accounts = list(self.desk.account_choices)
+        if filters.get("account"):
+            accounts = [(value, label) for value, label in accounts if value == filters["account"]]
+        headers = [gettext("Date"), gettext("Type"), gettext("Article"), gettext("Category"), gettext("Counterparty"),
+                   gettext("Note"), gettext("Document no."), gettext("Status")]  # fmt: skip
+        for _value, label in accounts:
+            headers += [f"{label}: {gettext('in')}", f"{label}: {gettext('out')}", f"{label}: {gettext('balance')}"]
+        first = len(headers) - 3 * len(accounts)
+        blank = [""] * (first - 1)
+        rows = [[gettext("Opening balance"), *blank]
+                + [cell for value, _label in accounts for cell in ("", "", ledger.opening.get(value, 0))]]  # fmt: skip
+        for row in ledger.rows:
+            operation = row.operation
+            category = operation.category
+            rows.append([
+                operation.date, operation.get_kind_display(), category.article.name if category else "",
+                category.name if category else "", operation.counterparty.name if operation.counterparty_id else "",
+                operation.note, operation.document_number,
+                gettext("cancelled") if operation.is_cancelled else "",
+                *[cell for value, _label in accounts
+                  for cell in (row.income.get(value) or "", row.expense.get(value) or "", row.balance.get(value, 0))],
+            ])  # fmt: skip
+        rows.append([gettext("Total for the period"), *blank]
+                    + [cell for value, _label in accounts for cell in (ledger.income_total.get(value, 0),
+                                                                       ledger.expense_total.get(value, 0),
+                                                                       ledger.closing.get(value, 0))])  # fmt: skip
+        sheet = exports.Sheet(self.desk.name, headers, rows, money_columns=range(first, len(headers)))
+        name = f"{self.desk.name} {filters['date_from']:%d.%m.%Y}-{filters['date_to']:%d.%m.%Y}.xlsx"
+        return exports.xlsx_response(name, [sheet])
+
+    def get_context_data(self, **kwargs):
+        filter_form, filters = self.get_filters()
+        ledger = self.ledger(filters)
         if self.desk.is_bank:
             kwargs.setdefault("upload_form", StatementUploadForm())
             kwargs["unclassified_count"] = bank.unclassified_counterparties().count()
@@ -193,6 +257,8 @@ class OperationListView(PermissionMixin, DeskMixin, TemplateView):
             active_filters=active_filters,
             filters_open=bool(active_filters) or not filter_form.is_valid(),
             periods=self.periods(filters),
+            by_article=self.by_article(ledger),
+            export_url=self.query(export="xlsx"),
             **kwargs,
         )
         # Every account's balance on top, each a link to its own operations; the table shows only the
@@ -284,7 +350,7 @@ def _source_label(source: str) -> str:
 
 
 @require_POST
-@permission(change="cashbook.add_operation")
+@permission(view="cashbook.view_operation", change="cashbook.import_operations")
 def upload_statement(request, desk):
     """Record a bank statement (.xlsx) on a bank desk; lines recorded before are skipped."""
     desk = get_object_or_404(CashDesk, slug=desk, is_active=True, kind="bank")
@@ -323,7 +389,7 @@ def upload_statement(request, desk):
 
 
 @require_POST
-@permission(change="cashbook.add_operation")
+@permission(view="cashbook.view_operation", change="cashbook.import_operations")
 def upload_fin_turnover(request, desk):
     """Load «Фин оборот» onto a bank desk: the sub-accounts and the months before the desk starts."""
     from . import fin_turnover
@@ -441,7 +507,7 @@ def _record_bank_report(request, desk, content: bytes):
 
 
 @require_POST
-@permission(change=("cashbook.add_operation", "cashbook.change_operation"))
+@permission(view="cashbook.view_operation", change="cashbook.import_operations")
 def upload_fin_kassa(request, desk):
     """Replace a month of a cash desk with the sheets «Касса» and «П-касса» of «Фин оборот»."""
     from . import fin_kassa, fin_turnover
@@ -493,7 +559,7 @@ def upload_fin_kassa(request, desk):
 WORKBOOK_SESSION_KEY = "cashbook_workbook"
 
 
-@permission(view="cashbook.add_operation")
+@permission(view="cashbook.import_operations")
 def workbook_import(request):
     """Import the finance workbook (Situation.xlsx) into every cash desk at once.
 
@@ -551,7 +617,7 @@ def workbook_import(request):
 
 
 @require_POST
-@permission(change="cashbook.change_operation")
+@permission(view="cashbook.view_operation", change="cashbook.cancel_operation")
 def toggle_cancelled(request, desk, pk):
     """Cancel an operation (or restore a cancelled one). Operations are never deleted."""
     operation = get_object_or_404(Operation, desk__slug=desk, pk=pk)

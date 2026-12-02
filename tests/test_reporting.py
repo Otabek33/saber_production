@@ -154,23 +154,6 @@ def test_salaries_count_as_charged_and_payments_settle_them(book):
     assert [item["usd"] for item in items] == [D(20000)]
 
 
-def test_the_accruals_page_saves_updates_and_clears(client, finance, technologist, book):
-    salary, vat = line("Зарплата"), line("НДС")
-    url = reverse("reporting:accruals")
-    client.force_login(finance)
-    page = client.get(url, {"month": "2026-10"})
-    assert page.status_code == 200 and salary in [row["line"] for row in page.context["rows"]]
-    client.post(url, {"month": "2026-10", f"amount_{salary.pk}": "828\xa0360\xa0000,50", f"currency_{salary.pk}": "UZS",
-                      f"amount_{vat.pk}": "40810", f"currency_{vat.pk}": "USD", f"rate_{vat.pk}": "12100"})  # fmt: skip
-    saved = {item.line: item for item in Accrual.objects.filter(month=OCT[1])}
-    assert saved[salary].amount == D("828360000.50") and saved[vat].currency == "USD" and saved[vat].rate == 12100
-    response = client.post(url, {"month": "2026-10", f"amount_{salary.pk}": "", f"amount_{vat.pk}": "abc"}, follow=True)
-    assert set(Accrual.objects.filter(month=OCT[1]).values_list("line", flat=True)) == {vat.pk}  # cleared; bad left
-    assert "НДС" in response.content.decode()
-    client.force_login(technologist)
-    assert client.get(url).status_code == 403
-
-
 def test_a_report_is_worked_out_once_per_page():
     """Inside request_memo the same arguments give the same report; outside it, each call works it out again."""
     from finance_saber.core.memo import memoized, request_memo

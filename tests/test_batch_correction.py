@@ -166,7 +166,10 @@ def test_only_the_lines_really_changed_are_marked_as_edited(client, corrector, b
     assert run.lines.get(material=lemon).used is None  # unchanged: still "by the norm"
 
 
-def test_the_stock_figures_open_their_movements(client, finance, batch):
+def test_the_stock_figures_open_their_movements(client, finance, batch, monkeypatch):
+    from django.utils import timezone
+
+    monkeypatch.setattr(timezone, "localdate", lambda *args: DAY)  # «this month» is the batch's month, not today's
     client.force_login(finance)
     content = client.get(reverse("production:materials")).content.decode()
     sugar = batch["sugar"]

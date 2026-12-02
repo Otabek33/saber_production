@@ -243,7 +243,7 @@
           </div>
         </div>
 
-        {% if perms.cashbook.change_operation and not locked %}
+        {% if perms.cashbook.cancel_operation and not locked %}
           <div class="card mb-0 border-{% if object.is_cancelled %}success{% else %}danger{% endif %}-subtle">
             <div class="card-body p-3">
               <form method="post" action="{% url 'cashbook:operation_cancel' desk.slug object.pk %}" class="d-flex align-items-center gap-2">

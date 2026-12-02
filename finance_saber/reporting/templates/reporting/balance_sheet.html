@@ -34,13 +34,13 @@
         <span class="badge bg-warning-subtle text-warning ms-2">{% translate "Open: figures follow the documents" %}</span>
       {% endif %}
       <div class="ms-auto d-flex flex-wrap gap-2">
-        {% if can_edit and sheet.is_month_end %}
+        {% if sheet.is_month_end %}
           {% if sheet.closed %}
-            {% if not locked and month_over %}<button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#close-month-modal"><iconify-icon icon="solar:lock-keyhole-minimalistic-line-duotone"></iconify-icon> {% translate "Forbid changes" %}</button>{% endif %}
+            {% if can_close and not locked and month_over %}<button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#close-month-modal"><iconify-icon icon="solar:lock-keyhole-minimalistic-line-duotone"></iconify-icon> {% translate "Forbid changes" %}</button>{% endif %}
             {% if request.user.is_superuser %}<button type="button" class="btn btn-sm bg-warning-subtle text-warning" data-bs-toggle="modal" data-bs-target="#reopen-month-modal">{% translate "Reopen the month" %}</button>{% endif %}
           {% else %}
-            {% if not editing %}<a href="?month={{ month|date:'Y-m' }}&edit=1" class="btn btn-sm bg-primary-subtle text-primary"><iconify-icon icon="solar:pen-2-line-duotone"></iconify-icon> {% translate "Type the figures" %}</a>{% endif %}
-            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#close-month-modal"{% if not sheet.balanced or not month_over %} disabled title="{% if not month_over %}{% translate "A month can be closed once it is over." %}{% else %}{% translate "The balance sheet doesn't balance." %}{% endif %}"{% endif %}><iconify-icon icon="solar:lock-keyhole-minimalistic-line-duotone"></iconify-icon> {% translate "Close the month" %}</button>
+            {% if can_edit and not editing %}<a href="?month={{ month|date:'Y-m' }}&edit=1" class="btn btn-sm bg-primary-subtle text-primary"><iconify-icon icon="solar:pen-2-line-duotone"></iconify-icon> {% translate "Type the figures" %}</a>{% endif %}
+            {% if can_close %}<button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#close-month-modal"{% if not sheet.balanced or not month_over %} disabled title="{% if not month_over %}{% translate "A month can be closed once it is over." %}{% else %}{% translate "The balance sheet doesn't balance." %}{% endif %}"{% endif %}><iconify-icon icon="solar:lock-keyhole-minimalistic-line-duotone"></iconify-icon> {% translate "Close the month" %}</button>{% endif %}
           {% endif %}
         {% endif %}
       </div>
@@ -124,7 +124,7 @@
     {% endwith %}
   {% endif %}
 
-  {% if needs_opening and can_edit %}
+  {% if needs_opening and can_close %}
     <div class="alert alert-info d-flex flex-wrap align-items-center gap-2">
       <span class="me-auto">{% translate "The previous month isn't closed in the system: the opening column is worked out from what it has. Take the opening from the workbook's «Баланс» instead (its «На начало» column)." %}</span>
       <form method="post">{% csrf_token %}<input type="hidden" name="action" value="opening"><button type="submit" class="btn btn-sm btn-primary">{% translate "Take the opening from the workbook" %}</button></form>
@@ -182,7 +182,7 @@
   {% if editing %}</form>{% endif %}
 
 
-  {% if can_edit %}
+  {% if can_load %}
     <div class="card mt-3">
       <div class="card-body py-3 px-4">
         <form method="post" enctype="multipart/form-data" class="row g-2 align-items-end form-compact">
@@ -199,7 +199,7 @@
   {% endif %}
   {% include "reporting/_daily_history.html" %}
 
-  {% if can_edit and sheet.is_month_end %}
+  {% if sheet.is_month_end and can_close or sheet.is_month_end and request.user.is_superuser %}
     {% with items=sheet.items %}
     <div class="modal fade" id="close-month-modal" tabindex="-1" aria-labelledby="close-month-title" aria-hidden="true">
       <div class="modal-dialog modal-dialog-centered">

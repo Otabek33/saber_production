@@ -1,0 +1,103 @@
+{% extends "layouts/app.html" %}
+{% load i18n static %}
+{% comment %}
+  Staff debts — the ledger for a month (views.debts_page, debts.py): what everyone owed when it began, was lent and
+  repaid (from the salary — the payroll's «Рассрочка» — or in cash / by bank) and owes at its end. «Выдать займ»
+  enters a loan (a new borrower too), «Погашение» a repayment; a person's history is on their card.
+{% endcomment %}
+
+{% block title %}{% translate "Staff debts" context "menu" %}{% endblock %}
+
+{% block content %}
+  <div class="card mb-3">
+    <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2">
+      <div class="me-2">
+        <div class="text-muted text-uppercase fw-semibold fo-eyebrow">{% translate "Salaries" %}</div>
+        <div class="fs-6 fw-bold">{% translate "Staff debts" context "menu" %}</div>
+      </div>
+      <a href="?month={{ previous_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Previous month" %}">‹</a>
+      <span class="fs-5 fw-semibold text-capitalize">{{ month|date:"F Y" }}</span>
+      <a href="?month={{ next_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Next month" %}">›</a>
+      {% if can_edit %}
+        <div class="ms-auto d-flex gap-2">
+          <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#debt-loan"><iconify-icon icon="solar:hand-money-line-duotone"></iconify-icon> {% translate "Give a loan" %}</button>
+          <button type="button" class="btn btn-sm bg-success-subtle text-success" data-bs-toggle="modal" data-bs-target="#debt-repay" data-debt-employee=""><iconify-icon icon="solar:wallet-money-line-duotone"></iconify-icon> {% translate "Repayment" %}</button>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {# The month in four figures #}
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-xl-3"><div class="card h-100 mb-0 fo-tile fo-tile-primary"><div class="card-body p-2 px-3">
+      <div class="fo-tile-label">{% translate "Owed when the month began" %}</div><div class="fo-tile-value">{{ totals.opening|floatformat:"0g" }}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card h-100 mb-0 fo-tile fo-tile-warning"><div class="card-body p-2 px-3">
+      <div class="fo-tile-label">{% translate "Lent in the month" %}</div><div class="fo-tile-value">{{ totals.loans|floatformat:"0g" }}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card h-100 mb-0 fo-tile fo-tile-success"><div class="card-body p-2 px-3">
+      <div class="fo-tile-label">{% translate "Repaid in the month" %}</div><div class="fo-tile-value">{{ totals.repaid|floatformat:"0g" }}</div>
+      <div class="fo-tile-change text-muted">{% translate "from the salary" %} {{ totals.from_salary|floatformat:"0g" }} · {% translate "cash / bank" %} {{ totals.other_repaid|floatformat:"0g" }}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card h-100 mb-0 fo-tile fo-tile-danger"><div class="card-body p-2 px-3">
+      <div class="fo-tile-label">{% translate "Owed at the month's end" %}</div><div class="fo-tile-value">{{ owed|floatformat:"0g" }}</div></div></div></div>
+  </div>
+
+  {% if overpaid %}
+    <div class="alert alert-warning py-2 fs-3">
+      <iconify-icon icon="solar:danger-triangle-line-duotone"></iconify-icon>
+      {% blocktranslate count counter=overpaid|length %}{{ counter }} person had a repayment (a «Рассрочка» deduction) with no loan entered: enter the loan it repays.{% plural %}{{ counter }} people had a repayment (a «Рассрочка» deduction) with no loan entered: enter the loan it repays.{% endblocktranslate %}
+    </div>
+  {% endif %}
+
+  <div class="card mb-0">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0 pr-table">
+        <thead><tr><th>{% translate "Name" %}</th><th class="num">{% translate "at the start" %}</th><th class="num">{% translate "lent" %}</th><th class="num">{% translate "from the salary" %}</th><th class="num">{% translate "cash / bank" %}</th><th class="num">{% translate "at the end" %}</th>{% if can_edit %}<th></th>{% endif %}</tr></thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td>
+                <a href="{% url 'payroll:employee' row.employee.pk %}#debt" class="fw-semibold">{{ row.employee.name }}</a>
+                <div class="fs-1 text-muted">{{ row.employee.position|default:"" }}{% if row.status == "overpaid" %} <span class="badge bg-warning-subtle text-warning">{% translate "loan not entered" %}</span>{% elif row.status == "settled" %} <span class="badge bg-success-subtle text-success">{% translate "paid off" %}</span>{% endif %}</div>
+              </td>
+              <td class="num">{{ row.opening|floatformat:"0g" }}</td>
+              <td class="num">{% if row.loans %}+{{ row.loans|floatformat:"0g" }}{% endif %}</td>
+              <td class="num text-success">{% if row.from_salary %}−{{ row.from_salary|floatformat:"0g" }}{% endif %}</td>
+              <td class="num text-success">{% if row.other_repaid %}−{{ row.other_repaid|floatformat:"0g" }}{% endif %}</td>
+              <td class="num fw-semibold{% if row.closing < 0 %} text-warning{% elif row.closing > 0 %} text-danger{% endif %}">{{ row.closing|floatformat:"0g" }}</td>
+              {% if can_edit %}
+                <td class="text-end text-nowrap">
+                  {% if row.status == "overpaid" %}<button type="button" class="btn btn-sm bg-warning-subtle text-warning" data-bs-toggle="modal" data-bs-target="#debt-loan" data-debt-employee="{{ row.employee.pk }}">{% translate "Enter the loan" %}</button>
+                  {% elif row.closing > 0 %}<button type="button" class="btn btn-sm bg-success-subtle text-success" data-bs-toggle="modal" data-bs-target="#debt-repay" data-debt-employee="{{ row.employee.pk }}">{% translate "Repayment" %}</button>{% endif %}
+                </td>
+              {% endif %}
+            </tr>
+          {% empty %}
+            <tr><td colspan="7" class="text-center text-muted py-4">{% translate "No one owes anything. «Give a loan» enters the first one." %}</td></tr>
+          {% endfor %}
+        </tbody>
+        {% if rows %}<tfoot><tr class="fw-bold ledger-opening"><td>{% translate "Total" %}</td><td class="num">{{ totals.opening|floatformat:"0g" }}</td><td class="num">{{ totals.loans|floatformat:"0g" }}</td><td class="num">{{ totals.from_salary|floatformat:"0g" }}</td><td class="num">{{ totals.other_repaid|floatformat:"0g" }}</td><td class="num">{{ totals.closing|floatformat:"0g" }}</td>{% if can_edit %}<td></td>{% endif %}</tr></tfoot>{% endif %}
+      </table>
+    </div>
+    <div class="px-3 py-2 border-top fs-2 text-muted">{% translate "UZS. «From the salary» comes from the month's payroll (its «Рассрочка» column) by itself; cash and bank repayments and loans are entered here. A person's every entry, with what they owed after it, is on their card." %}</div>
+  </div>
+
+  {% if unmatched %}
+    <div class="card mt-3 mb-0"><div class="card-body py-2 px-3 fs-3">
+      <b>{% translate "On the workbook's «Долг», not in the staff list:" %}</b>
+      {% for debt in unmatched %}{{ debt.name }} ({% translate "at the end" %} {{ debt.closing|default_if_none:"—"|floatformat:"0g" }}){% if not forloop.last %}; {% endif %}{% endfor %}
+    </div></div>
+  {% endif %}
+
+  {% if can_edit %}
+    {% include "payroll/_debt_modal.html" with modal_id="debt-loan" form=loan_form title=_("Give a loan") icon="solar:hand-money-line-duotone" submit=_("Give the loan") next="" %}
+    {% include "payroll/_debt_modal.html" with modal_id="debt-repay" form=repay_form title=_("Repayment") icon="solar:wallet-money-line-duotone" submit=_("Enter the repayment") next="" %}
+  {% endif %}
+{% endblock %}
+
+{% block vendor_css %}
+  <link rel="stylesheet" href="{% static 'matdash/libs/select2/dist/css/select2.min.css' %}">
+{% endblock %}
+
+{% block scripts %}
+  {% include "production/_select2_scripts.html" %}
+  <script src="{% static 'js/payroll.js' %}"></script>
+{% endblock %}

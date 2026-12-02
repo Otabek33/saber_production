@@ -39,6 +39,8 @@ class Figures:
     usd: Decimal = ZERO  # USD with VAT, each line at the month's rate (an export line in dollars: as billed)
     vat_usd: Decimal = ZERO  # its VAT (none on export)
     export_usd: Decimal = ZERO  # of ``usd``, export
+    export_units: int = 0  # of ``units``, export
+    export_cost: Decimal = ZERO  # of ``cost``, export
     smartup: Decimal = ZERO  # SmartUp's own amounts, UZS (differs from gross at transfer prices)
     cost: Decimal = ZERO  # USD
     uncosted: int = 0  # units of products without a price this month
@@ -53,6 +55,8 @@ class Figures:
             "usd",
             "vat_usd",
             "export_usd",
+            "export_units",
+            "export_cost",
             "smartup",
             "cost",
             "uncosted",
@@ -178,13 +182,16 @@ def _organisation(key, row, head, rate) -> Organisation:
 
 
 @memoized
-def build(month: datetime.date, stock=None) -> Report:
+def build(month: datetime.date, stock=None, until: datetime.date | None = None) -> Report:
+    """The month's sales; with ``until``, only up to that day (in USD at its rate) — the home page's month so far."""
     from finance_saber.sales.models import Plan
     from finance_saber.settlements.models import Compensation
 
     from . import stock_zone
 
     start, end = month_span(month)
+    if until is not None and start <= until < end:
+        end = until
     rate = Rates().on(end)
     stock = stock or stock_zone.build(start, targets=(stock_zone.PRODUCTS,))
     prices = {line.item.pk: line.price for line in stock.goods.lines if line.price}
@@ -210,11 +217,15 @@ def build(month: datetime.date, stock=None) -> Report:
         figures = Figures(rate=rate, units=sign * line.quantity, gross=sign * amount.value, smartup=sign * line.amount,
                           usd=sign * usd, vat_usd=sign * usd * amount.vat_share,
                           export_usd=sign * usd if amount.export else ZERO)  # fmt: skip
+        if amount.export:
+            figures.export_units = figures.units
         price = prices.get(line.product_id)
         if price is None:
             figures.uncosted = line.quantity
         else:
             figures.cost = figures.units * price
+            if amount.export:
+                figures.export_cost = figures.cost
         if amount.missing:
             figures.unpriced = line.quantity
         if shipment.is_return:

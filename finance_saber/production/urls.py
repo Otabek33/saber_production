@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import control_views, cost_views, order_views, views
+from . import control_views, cost_views, excise_views, order_views, views
 
 app_name = "production"
 urlpatterns = [
@@ -34,6 +34,9 @@ urlpatterns = [
     path("products/purchases/<int:pk>/cancel/", views.purchase_cancel, name="purchase_cancel"),
     path("transfer-prices/", views.transfer_prices, name="transfer_prices"),
     path("transfer-prices/<int:pk>/delete/", views.transfer_price_delete, name="transfer_price_delete"),
+    path("excise/", excise_views.rates_page, name="excise_rates"),
+    path("excise/rates/<int:pk>/delete/", excise_views.rate_delete, name="excise_rate_delete"),
+    path("excise/month/", excise_views.month_page, name="excise_month"),
     path("services/", views.service_list, name="services"),
     path("services/new/", views.service_form, name="service_add"),
     path("services/<int:pk>/", views.service_form, name="service_edit"),

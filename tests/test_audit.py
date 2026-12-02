@@ -235,3 +235,49 @@ def test_prune_deletes_only_old_entries(db):
 def test_prune_keeps_at_least_a_month(db):
     with pytest.raises(Exception, match="30 days"):
         call_command("prune_audit", "--days", "7")
+
+
+# --- The client's address behind the proxy -----------------------------------------------------
+
+
+@pytest.mark.parametrize(("remote", "forwarded", "expected"), [
+    ("127.0.0.1", "", "127.0.0.1"),  # no proxy header: the address itself
+    ("127.0.0.1", "203.0.113.7", "203.0.113.7"),  # nginx on this machine, the client as it saw it
+    ("127.0.0.1", "6.6.6.6, 203.0.113.7", "203.0.113.7"),  # the left one the client wrote itself: not believed
+    ("127.0.0.1", "203.0.113.7, 127.0.0.1", "203.0.113.7"),  # our own proxies skipped from the right
+    ("198.51.100.9", "203.0.113.7", "198.51.100.9"),  # not a trusted proxy: its header is ignored
+    ("127.0.0.1", "not-an-ip, 2001:db8::5", "2001:db8::5"),
+    ("127.0.0.1", "garbage", "127.0.0.1"),
+])  # fmt: skip
+def test_the_clients_address_behind_the_proxy(rf, remote, forwarded, expected):
+    from finance_saber.audit.context import client_ip
+
+    request = rf.get("/", REMOTE_ADDR=remote, **({"HTTP_X_FORWARDED_FOR": forwarded} if forwarded else {}))
+    assert client_ip(request) == expected
+
+
+def test_signing_in_behind_the_proxy_logs_the_real_address(client, finance):
+    client.post(LOGIN, {"username": "farida", "password": "s3cret-pass"}, HTTP_X_FORWARDED_FOR="203.0.113.7")
+    [event] = events(action=Action.LOGIN)
+    assert event.ip == "203.0.113.7"
+
+
+def test_failed_sign_ins_count_per_client_not_for_everyone(client, finance):
+    """The throttle sees each client's own failures: one person's wrong passwords don't lock the others out."""
+    from finance_saber.users import throttle
+
+    for _attempt in range(throttle.IP_FAILURES):
+        client.post(LOGIN, {"username": "nobody", "password": "wrong"}, HTTP_X_FORWARDED_FOR="203.0.113.7")
+    assert set(AuditEvent.objects.filter(action=Action.LOGIN_FAILED).values_list("ip", flat=True)) == {"203.0.113.7"}
+    client.post(LOGIN, {"username": "farida", "password": "s3cret-pass"}, HTTP_X_FORWARDED_FOR="198.51.100.20")
+    assert events(action=Action.LOGIN)  # another client signs in
+
+
+def test_the_systems_own_figures_are_not_logged(db):
+    """The hourly balance sheet and P&L (and «Свод» kept to open fast) are the system's work, not anyone's action."""
+    from finance_saber.reporting.models import DailyReport
+
+    report = DailyReport.objects.create(day=datetime.date(2026, 12, 2), balance={"100": "1"}, pnl={})
+    report.balance = {"100": "2"}
+    report.save()
+    assert not AuditEvent.objects.filter(model="reporting.dailyreport").exists()

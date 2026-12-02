@@ -1,0 +1,154 @@
+{% extends "layouts/app.html" %}
+{% load i18n static %}
+{% comment %}
+  «Акциз» (excise_views.rates_page): the excise groups — each with its rate per litre in force, the rates before and
+  ahead, its products — a rate added from a month or a group added on the right, and below every product's group.
+  The month's excise on sales is worked out from them (excise.py, excise_month.html).
+{% endcomment %}
+
+{% block title %}{% translate "Excise" %}{% endblock %}
+
+{% block page_header %}
+  {% translate "Handbooks" as section %}
+  {% translate "Excise" as title %}
+  {% include "partials/_page_header.html" with section=section title=title %}
+{% endblock %}
+
+{% block content %}
+  <div class="row g-3">
+    <div class="col-xl-8">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <div class="text-muted fs-3">{% translate "Excise per unit = the group's rate per litre × the can's litres ÷ the month's rate." %}</div>
+        <a href="{% url 'production:excise_month' %}?month={{ month|date:'Y-m' }}" class="btn btn-sm btn-primary ms-auto"><iconify-icon icon="solar:calculator-minimalistic-line-duotone"></iconify-icon> {% translate "The month's excise on sales" %}</a>
+      </div>
+      <div class="row g-3">
+        {% for item in groups %}
+          <div class="col-md-6 col-xxl-4">
+            <div class="card h-100 mb-0">
+              <div class="card-body p-3">
+                <div class="d-flex align-items-start gap-2">
+                  <div class="flex-grow-1">
+                    <div class="fw-semibold">{{ item.group.name }}</div>
+                    {% if item.group.note %}<div class="text-muted fs-2">{{ item.group.note }}</div>{% endif %}
+                  </div>
+                  {% if can_edit %}<a href="?group={{ item.group.pk }}" class="btn btn-sm bg-secondary-subtle text-secondary" aria-label="{% translate "Edit" %}"><iconify-icon icon="solar:pen-2-line-duotone"></iconify-icon></a>{% endif %}
+                </div>
+                <div class="mt-2 mb-2">
+                  {% if item.current %}
+                    <span class="fs-6 fw-bold">{{ item.current.per_liter|floatformat:"-2g" }}</span> <span class="text-muted">{% translate "UZS per litre" %}</span>
+                    <div class="text-muted fs-2">{% blocktranslate with month=item.current.date|date:"m.Y" %}since {{ month }}{% endblocktranslate %}</div>
+                  {% else %}
+                    <span class="badge bg-warning-subtle text-warning">{% translate "No rate yet: its products bear no excise" %}</span>
+                  {% endif %}
+                </div>
+                {% if item.rates %}
+                  <table class="table table-sm align-middle mb-2 fs-2">
+                    <tbody>
+                      {% for rate in item.rates %}
+                        <tr{% if not rate.in_force and not rate.ahead %} class="text-muted"{% endif %}>
+                          <td class="text-nowrap text-capitalize">{{ rate.date|date:"M Y" }}{% if rate.in_force %} <span class="badge bg-success-subtle text-success">{% translate "in force" %}</span>{% elif rate.ahead %} <span class="badge bg-info-subtle text-info">{% translate "upcoming" %}</span>{% endif %}</td>
+                          <td class="num fw-semibold">{{ rate.per_liter|floatformat:"-2g" }}</td>
+                          <td class="text-end text-nowrap">
+                            {% if perms.production.change_exciserate %}<a href="?edit={{ rate.pk }}" class="btn btn-sm py-0 px-1 text-secondary" aria-label="{% translate "Edit" %}" title="{{ rate.note }}"><iconify-icon icon="solar:pen-2-line-duotone"></iconify-icon></a>{% endif %}
+                            {% if perms.production.delete_exciserate %}
+                              <form method="post" action="{% url 'production:excise_rate_delete' rate.pk %}" class="d-inline">
+                                {% csrf_token %}<button type="submit" class="btn btn-sm py-0 px-1 text-danger" data-confirm="{% translate "Delete this rate? Its months take the rate before it." %}" aria-label="{% translate "Delete" %}"><iconify-icon icon="solar:trash-bin-minimalistic-line-duotone"></iconify-icon></button>
+                              </form>
+                            {% endif %}
+                          </td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                {% endif %}
+                <div class="d-flex flex-wrap gap-1">
+                  {% for product in item.products %}<span class="badge rounded-pill bg-body-tertiary text-body fw-normal">{{ product.name }}</span>{% empty %}<span class="text-muted fs-2">{% translate "No products in it." %}</span>{% endfor %}
+                </div>
+              </div>
+            </div>
+          </div>
+        {% empty %}
+          <div class="col-12"><div class="card mb-0"><div class="card-body text-muted text-center py-4">{% translate "No excise groups yet: add one on the right." %}</div></div></div>
+        {% endfor %}
+      </div>
+
+      <div class="card mt-3 mb-0" id="products">
+        <div class="card-body py-2 px-3 border-bottom d-flex align-items-center gap-2">
+          <h6 class="mb-0">{% translate "Products and their excise group" %}</h6>
+          <span class="text-muted fs-2">{% translate "Without a group: no excise (water)." %}</span>
+        </div>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="assign">
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 ledger-table">
+              <thead><tr><th>{% translate "Product" %}</th><th class="num">{% translate "Volume, l" %}</th><th>{% translate "Excise group" %}</th></tr></thead>
+              <tbody>
+                {% for product in products %}
+                  <tr>
+                    <td>{{ product.name }}</td>
+                    <td class="num">{{ product.volume|floatformat:"-3" }}</td>
+                    <td>
+                      {% if can_edit %}
+                        <select name="product-{{ product.pk }}" class="form-select form-select-sm" aria-label="{{ product.name }}">
+                          <option value="">— {% translate "no excise" %} —</option>
+                          {% for group in all_groups %}<option value="{{ group.pk }}"{% if group.pk == product.excise_group_id %} selected{% endif %}>{{ group.name }}</option>{% endfor %}
+                        </select>
+                      {% else %}{{ product.excise_group|default:"—" }}{% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% if can_edit %}
+            <div class="px-3 py-2 border-top d-flex align-items-center gap-2">
+              <button type="submit" class="btn btn-sm btn-primary">{% translate "Save the groups" %}</button>
+              <span class="text-muted fs-2">{% translate "A product with sales in a closed month keeps its group until that month is reopened." %}</span>
+            </div>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+
+    <div class="col-xl-4">
+      {% if can_edit %}
+        <div class="card mb-3">
+          <div class="card-body p-4">
+            <h5 class="card-title mb-3">{% if editing %}{% translate "Edit the rate" %}{% else %}{% translate "New rate" %}{% endif %}</h5>
+            <form method="post" novalidate class="form-compact">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="rate">
+              {% include "forms/_fields.html" with form=rate_form %}
+              <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+                {% if editing %}<a href="{% url 'production:excise_rates' %}" class="btn bg-danger-subtle text-danger">{% translate "Cancel" %}</a>{% endif %}
+              </div>
+            </form>
+          </div>
+        </div>
+        <div class="card mb-3">
+          <div class="card-body p-4">
+            <h5 class="card-title mb-3">{% if editing_group %}{% translate "Edit the group" %}{% else %}{% translate "New group" %}{% endif %}</h5>
+            <form method="post" novalidate class="form-compact">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="group">
+              {% include "forms/_fields.html" with form=group_form %}
+              <div class="d-flex gap-2">
+                <button type="submit" class="btn bg-primary-subtle text-primary">{% translate "Save" %}</button>
+                {% if editing_group %}<a href="{% url 'production:excise_rates' %}" class="btn bg-danger-subtle text-danger">{% translate "Cancel" %}</a>{% endif %}
+              </div>
+            </form>
+          </div>
+        </div>
+      {% endif %}
+      <div class="card bg-info-subtle shadow-none">
+        <div class="card-body p-4 fs-3">
+          <p>{% translate "The month's excise is each product's units sold (export aside) × its litres × its group's rate, in USD at the month's rate, as the workbook's «Зона сборки» works it out." %}</p>
+          <p>{% translate "It is the «Прочие» credit of the «Акциз» row of «Дт-Кт» by itself, and so the P&L's excise." %}</p>
+          <p class="mb-0">{% translate "When the law changes a rate, add a new rate from that month: the months before keep theirs." %}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

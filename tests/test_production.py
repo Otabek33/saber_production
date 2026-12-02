@@ -235,3 +235,31 @@ def test_recipe_page_saves_norms(client, user, drink, sugar, cans):
     response = client.post(reverse("production:recipe_edit", args=[drink.pk]), data)
     assert response.status_code == 302
     assert drink.recipe.get(material=sugar).quantity_per_unit == D("0.04")
+
+
+def test_movements_say_why_and_keep_a_balance_and_download(client, user, drink, sugar):
+    """Each movement says why (the product a material went into, a count's note); with one material, the balance
+    after each; «Excel» has every filtered movement and what each product used."""
+    import io
+
+    import openpyxl
+
+    services.save_day(DAY, {drink: 600}, user=user)  # uses 21.3 kg of sugar
+    MaterialMove.objects.create(material=sugar, date=DAY + datetime.timedelta(days=1),
+                                kind=MaterialMove.Kind.WRITE_OFF, quantity=D("-5"), note="Порвался мешок")  # fmt: skip
+    client.force_login(user)
+    url = reverse("production:moves")
+    page = client.get(url, {"target": "materials", "item": sugar.pk})
+    rows = {move.kind: move for move in page.context["page_obj"]}
+    assert drink.name in rows["consumption"].why.text and rows["consumption"].why.url
+    assert "Порвался мешок" in rows["write_off"].why.text
+    assert rows["opening"].balance_after == D("100")
+    assert rows["consumption"].balance_after == D("78.7")
+    assert rows["write_off"].balance_after == D("73.7")
+    assert page.context["total_in"] == D("100") and page.context["total_out"] == D("26.3")
+
+    download = client.get(url, {"target": "materials", "item": sugar.pk, "export": "xlsx"})
+    book = openpyxl.load_workbook(io.BytesIO(download.content))
+    moves, used = book.worksheets
+    assert moves.max_row == 1 + 3  # the header, the opening, the consumption, the write-off
+    assert [row for row in used.iter_rows(min_row=2, values_only=True)][0][3:] == (drink.name, 21.3)

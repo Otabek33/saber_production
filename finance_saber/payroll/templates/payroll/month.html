@@ -1,0 +1,132 @@
+{% extends "layouts/app.html" %}
+{% load i18n static %}
+{% comment %}
+  The month's payroll (views.month_page): headcount and totals, the departments' payroll and what the salaries row of
+  «Дт-Кт» was credited with, then each department — closed to its total, opened to its people on a click. A name
+  opens the person's card.
+{% endcomment %}
+
+{% block title %}{% translate "Payroll" context "menu" %}{% endblock %}
+
+{% block content %}
+  <div class="card mb-3">
+    <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2">
+      <div class="me-2">
+        <div class="text-muted text-uppercase fw-semibold fo-eyebrow">{% translate "Salaries" %}</div>
+        <div class="fs-6 fw-bold text-capitalize">{% if payroll %}{% blocktranslate with month=payroll.month|date:"F Y" %}Payroll of {{ month }}{% endblocktranslate %}{% else %}{% translate "Payroll" context "menu" %}{% endif %}</div>
+      </div>
+      <a href="?month={{ previous_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Previous month" %}">‹</a>
+      <span class="fs-6 fw-semibold text-capitalize">{{ shown|date:"F Y" }}</span>
+      <a href="?month={{ next_month|date:'Y-m' }}" class="btn btn-sm bg-primary-subtle text-primary" aria-label="{% translate "Next month" %}">›</a>
+      {% if months %}
+        <div class="d-flex flex-wrap gap-1 ms-1" aria-label="{% translate "Loaded months" %}">
+          {% for month in months|slice:":12" %}<a href="?month={{ month|date:'Y-m' }}" class="badge rounded-pill text-capitalize text-decoration-none {% if month == shown %}bg-primary{% else %}bg-primary-subtle text-primary{% endif %}">{{ month|date:"M Y" }}</a>{% endfor %}
+        </div>
+      {% endif %}
+      <div class="ms-auto d-flex flex-wrap gap-2">
+        <a href="{% url 'payroll:employees' %}" class="btn btn-sm bg-secondary-subtle text-secondary"><iconify-icon icon="solar:users-group-rounded-line-duotone"></iconify-icon> {% translate "Staff" context "menu" %}</a>
+        <a href="{% url 'payroll:departments' %}" class="btn btn-sm bg-secondary-subtle text-secondary"><iconify-icon icon="solar:chart-2-line-duotone"></iconify-icon> {% translate "By department" context "menu" %}</a>
+        {% if perms.payroll.add_payrollmonth %}<a href="{% url 'payroll:upload' %}" class="btn btn-sm btn-primary"><iconify-icon icon="solar:upload-minimalistic-line-duotone"></iconify-icon> {% translate "Load the payroll" context "menu" %}</a>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  {% if not payroll %}
+    <div class="card"><div class="card-body text-center text-muted p-5">
+      <iconify-icon icon="solar:document-add-line-duotone" class="fs-1 mb-2"></iconify-icon>
+      <div class="mb-3">{% blocktranslate with month=shown|date:"F Y" %}No payroll for {{ month }} yet: load that month's payroll workbook.{% endblocktranslate %}</div>
+      {% if perms.payroll.add_payrollmonth %}<a href="{% url 'payroll:upload' %}" class="btn btn-primary btn-sm"><iconify-icon icon="solar:upload-minimalistic-line-duotone"></iconify-icon> {% translate "Load the payroll" context "menu" %}</a>{% endif %}
+    </div></div>
+  {% else %}
+    {# The month in six figures #}
+    <div class="row g-2 mb-3">
+      {% with t=totals %}
+        <div class="col-6 col-md-4 col-xl-2"><div class="card h-100 mb-0 fo-tile fo-tile-primary"><div class="card-body p-2 px-3">
+          <div class="fo-tile-label">{% translate "People paid" %}</div><div class="fo-tile-value">{{ t.count }}</div>
+          <div class="fo-tile-change text-muted">{% translate "average" %} {{ t.average|floatformat:"0g" }}</div></div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="card h-100 mb-0 fo-tile fo-tile-info"><div class="card-body p-2 px-3">
+          <div class="fo-tile-label">{% translate "Payroll, UZS" %}</div><div class="fo-tile-value">{{ t.total|floatformat:"0g" }}</div>
+          <div class="fo-tile-change text-muted">{% translate "with extras" %} {{ t.extra|floatformat:"0g" }}</div></div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="card h-100 mb-0 fo-tile fo-tile-warning"><div class="card-body p-2 px-3">
+          <div class="fo-tile-label">{% translate "Advances and deductions" %}</div><div class="fo-tile-value">{{ t.deductions|floatformat:"0g" }}</div>
+          <div class="fo-tile-change text-muted">{% translate "taken off before paying" %}</div></div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="card h-100 mb-0 fo-tile fo-tile-success"><div class="card-body p-2 px-3">
+          <div class="fo-tile-label">{% translate "In cash" %}</div><div class="fo-tile-value">{{ t.cash|floatformat:"0g" }}</div>
+          <div class="fo-tile-change text-muted">{% translate "to the card" %} {{ t.to_card|floatformat:"0g" }}</div></div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="card h-100 mb-0 fo-tile fo-tile-danger"><div class="card-body p-2 px-3">
+          <div class="fo-tile-label">{% translate "Still to receive" %}</div><div class="fo-tile-value">{{ t.to_receive|floatformat:"0g" }}</div>
+          <div class="fo-tile-change text-muted">{% translate "paid out" %} {{ t.paid|floatformat:"0g" }}</div></div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><a href="{% if payroll.dtkt_row %}{% url 'settlements:dtkt_row' payroll.dtkt_row.pk %}?month={{ payroll.month|date:'Y-m' }}{% else %}#{% endif %}" class="card h-100 mb-0 fo-tile fo-tile-primary text-reset text-decoration-none"><div class="card-body p-2 px-3">
+          <div class="fo-tile-label">{% translate "Salaries in «Дт-Кт»" %}</div><div class="fo-tile-value">$ {{ payroll.credited|floatformat:"0g" }}</div>
+          <div class="fo-tile-change text-muted">{% translate "rate" %} {{ payroll.rate|floatformat:"0g" }}</div></div></a></div>
+      {% endwith %}
+    </div>
+
+    <div class="row g-3">
+      {# The departments block: what counts as salaries #}
+      <div class="col-xl-4">
+        <div class="card h-100 mb-0">
+          <div class="px-3 py-2 border-bottom"><h6 class="card-title mb-0">{% translate "BON's departments" %}</h6></div>
+          <ul class="list-group list-group-flush">
+            {% for department in departments %}
+              <li class="list-group-item px-3 py-2 d-flex align-items-center gap-2 fs-3{% if not department.counted %} text-muted{% endif %}">
+                <span class="text-truncate">{{ department.label }}</span>
+                {% if not department.counted %}<span class="badge bg-secondary-subtle text-secondary fs-1" title="{% translate "The distributors' bonus reimbursement (with VAT): not the company's payroll." %}">{% translate "not counted" %}</span>{% endif %}
+                <span class="ms-auto text-end"><b>$ {{ department.usd|floatformat:"0g" }}</b><div class="fs-1 text-muted">{{ department.uzs|floatformat:"0g" }}</div></span>
+              </li>
+            {% endfor %}
+          </ul>
+          <div class="px-3 py-2 border-top fs-2 text-muted">{{ payroll.file_name }} · {{ payroll.loaded_at|date:"d.m.Y H:i" }}{% if payroll.loaded_by %} · {{ payroll.loaded_by }}{% endif %}</div>
+          {% if drivers or advances or debts %}
+            <div class="px-3 py-2 border-top d-flex flex-wrap gap-2 fs-2">
+              {% if debts %}<a href="{% url 'payroll:debts' %}?month={{ payroll.month|date:'Y-m' }}" class="fo-chip text-reset text-decoration-none">{% translate "Staff debts" context "menu" %} · {{ debts }}</a>{% endif %}
+              {% if advances %}<span class="fo-chip">{% translate "Advances" %} · {{ advances|length }}</span>{% endif %}
+              {% if drivers %}<span class="fo-chip">{% translate "Drivers" %} · {{ drivers|length }}</span>{% endif %}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+      {# Each department, opened to its people #}
+      <div class="col-xl-8">
+        <div class="card mb-0">
+          <div class="px-3 py-2 border-bottom d-flex align-items-center gap-2">
+            <h6 class="card-title mb-0">{% translate "By department" context "menu" %}</h6>
+            <input type="search" class="form-control form-control-sm ms-auto" style="max-width: 220px" placeholder="{% translate "Find a person…" %}" data-pr-search aria-label="{% translate "Find a person…" %}">
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 pr-table">
+              <thead><tr><th>{% translate "Name" %}</th><th class="num">{% translate "Days" %}</th><th class="num">{% translate "Salary" %}</th><th class="num">{% translate "Total" %}</th><th class="num">{% translate "Deductions" %}</th><th class="num">{% translate "To receive" %}</th></tr></thead>
+              {% for section in sections %}
+                <tbody>
+                  <tr class="pr-group" role="button" data-bs-toggle="collapse" data-bs-target=".pr-g{{ forloop.counter }}" aria-expanded="false">
+                    <td><iconify-icon icon="solar:alt-arrow-right-line-duotone" class="sv-chevron"></iconify-icon> <b class="text-capitalize">{{ section.label }}</b> <span class="badge rounded-pill bg-body-tertiary text-muted fw-normal">{{ section.count }}</span></td>
+                    <td></td><td></td>
+                    <td class="num fw-semibold">{{ section.total|floatformat:"0g" }}</td>
+                    <td class="num text-muted">{{ section.deductions|floatformat:"0g" }}</td>
+                    <td class="num fw-semibold">{{ section.to_receive|floatformat:"0g" }}</td>
+                  </tr>
+                  {% for line in section.lines %}
+                    <tr class="collapse pr-line pr-g{{ forloop.parentloop.counter }}" data-pr-name="{{ line.employee.name|lower }}">
+                      <td><a href="{% url 'payroll:employee' line.employee.pk %}" class="fw-semibold">{{ line.employee.name }}</a><div class="fs-1 text-muted">{{ line.position|default:"—" }}{% if line.sector %} · {{ line.sector }}{% endif %}{% if line.has_card %} · <iconify-icon icon="solar:card-line-duotone" title="{% translate "payroll card" %}"></iconify-icon>{% endif %}</div></td>
+                      <td class="num">{{ line.days|floatformat:"-1" }}{% if line.overtime_hours %}<div class="fs-1 text-muted">+{{ line.overtime_hours|floatformat:"-1" }} {% translate "h" %}</div>{% endif %}</td>
+                      <td class="num">{{ line.salary|floatformat:"0g" }}</td>
+                      <td class="num fw-semibold">{{ line.total|floatformat:"0g" }}{% if line.extra %}<div class="fs-1 text-success">+{{ line.extra|floatformat:"0g" }}</div>{% endif %}</td>
+                      <td class="num text-muted">{% if line.deductions %}{{ line.deductions|floatformat:"0g" }}{% endif %}</td>
+                      <td class="num">{{ line.to_receive|floatformat:"0g" }}{% if line.cash %}<div class="fs-1 text-muted">{% translate "cash" %} {{ line.cash|floatformat:"0g" }}</div>{% endif %}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              {% endfor %}
+              <tfoot><tr class="fw-bold ledger-opening"><td>{% translate "Total" %} · {{ totals.count }}</td><td></td><td></td><td class="num">{{ totals.total|floatformat:"0g" }}</td><td class="num">{{ totals.deductions|floatformat:"0g" }}</td><td class="num">{{ totals.to_receive|floatformat:"0g" }}</td></tr></tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/payroll.js' %}"></script>
+{% endblock %}

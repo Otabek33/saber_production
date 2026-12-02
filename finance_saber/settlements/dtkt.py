@@ -22,6 +22,9 @@ A row (DtKtRow) is a firm or an item (НДС, зарплата, ОС…). For a 
 * the VAT offset account («НДС», DtKtRow.collects_vat) is the other side of every firm's VAT: its VAT
   debit is the month's VAT offset (credit) of all the other rows, the material receipts' VAT included,
   and its credit their VAT debits. Only VAT no firm row carries (expenses, sales) is an entry of its own;
+* the excise account («Акциз», DtKtRow.collects_excise) is credited in «Прочие» with the month's excise on sales
+  (production/excise.py: units sold × litres × the group's rate per litre), replacing the workbook's figure but
+  not a typed one;
 * the exchange difference, which the closing subtracts (as column «I» of the sheet).
 
 Closing = opening + debit − credit − exchange difference. Positive: debit (the firm owes us; for a
@@ -73,6 +76,8 @@ class Line:
     receipts_vat: Decimal = ZERO  # of its VAT credit, the material receipts' (no warehouse entry this month)
     workbook_warehouse: Decimal | None = None  # the workbook's warehouse (debit less credit), beside the documents
     assets_received: Decimal = ZERO  # fixed assets paid to it that came in this month (the «ОС» register)
+    excise: Decimal | None = None  # the excise account: the month's excise on sales, its «Прочие» credit (excise.py)
+    workbook_excise: Decimal | None = None  # and the workbook's figure it replaced, as a check
     workbook_services_moved: Decimal = ZERO  # of its «Услуги» credit, the system's receipts (counted as warehouse)
     vat_from_rows: tuple = (ZERO, ZERO)  # the VAT offset account: the other rows' VAT, (debit, credit) here
     counted: bool = True  # False before the row's first month
@@ -454,6 +459,11 @@ def _month_lines(month, rows, entries, report=None) -> list[Line]:
     landed = landed_costs(month)
     bottled = service_bills(month)
     received = assets_received(month)
+    due = None  # the month's excise on sales, for the excise account
+    if any(row.collects_excise for row in rows):
+        from finance_saber.production import excise
+
+        due = excise.total(month)
     lines = []
     for row in rows:
         line = Line(row=row)
@@ -514,6 +524,15 @@ def _month_lines(month, rows, entries, report=None) -> list[Line]:
                         left -= taken
                 line.credit[EntryKind.SERVICES] += received[row.pk]
                 line.assets_received = received[row.pk]
+        if row.collects_excise and due is not None:
+            typed = own.get(EntryKind.OTHER)
+            if typed is None or typed.from_workbook:  # the system's excise replaces the workbook's, not a typed one
+                if typed is not None:
+                    line.debit[EntryKind.OTHER] -= typed.debit
+                    line.credit[EntryKind.OTHER] -= typed.credit
+                    line.workbook_excise = typed.credit - typed.debit
+                line.credit[EntryKind.OTHER] += due
+                line.excise = due
         lines.append(line)
     _collect_vat(lines)
     return lines
@@ -676,6 +695,7 @@ def documents_of(code, month: datetime.date) -> list[Document]:
     return sorted(found, key=lambda document: document.date)
 
 
+@memoized
 def on_day(day: datetime.date, report=None) -> list[Line]:
     """Each row on a day of a month not closed yet: the month's opening plus what the system has moved up to the day —
     money, shipments and receipts, landed costs, bottling. The month's typed or loaded entries count at its end (they

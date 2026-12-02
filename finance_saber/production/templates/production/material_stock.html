@@ -22,6 +22,11 @@
             <iconify-icon icon="solar:import-line-duotone"></iconify-icon> {% translate "Receipt" %}
           </a>
           {% endif %}
+          {% if perms.production.view_materialmove %}
+          <a href="{% url 'production:moves' %}?target=materials&from={{ month_start|date:'Y-m-d' }}" class="btn btn-sm bg-secondary-subtle text-secondary" title="{% translate "What came in and went out, day by day, and why — with Excel" %}">
+            <iconify-icon icon="solar:transfer-vertical-line-duotone"></iconify-icon> {% translate "Material movements" %}
+          </a>
+          {% endif %}
           {% if perms.production.view_materialreceipt %}
           <a href="{% url 'production:receipts' %}" class="btn btn-sm bg-secondary-subtle text-secondary">
             <iconify-icon icon="solar:document-text-line-duotone"></iconify-icon> {% translate "Receipts journal" %}

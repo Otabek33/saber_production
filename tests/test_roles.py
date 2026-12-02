@@ -63,9 +63,15 @@ def test_nobody_but_the_superuser_deletes(db):
     # Exceptions: recipe lines (editing a recipe), plans (drafts, cleared by emptying a cell) and
     # products (only one entered by mistake: any with production, stock or shipments is protected) and
     # accruals (a month's charge, cleared by emptying its cell) and service tariffs (a price typed by mistake;
-    # batches then take the previous one).
+    # batches then take the previous one) and excise rates (likewise: its months take the previous one; a closed
+    # month's can't be deleted); a compensation, an opening balance or a staff loan entered by mistake (each its own
+    # action on the Roles page; money operations are only ever cancelled).
     allowed = {
+        "settlements.delete_compensation",
+        "settlements.delete_openingbalance",
+        "payroll.delete_debtentry",
         "production.delete_servicetariff",
+        "production.delete_exciserate",
         "production.delete_transferprice",
         "production.delete_recipeline",
         "production.delete_product",
@@ -73,7 +79,7 @@ def test_nobody_but_the_superuser_deletes(db):
         "planning.delete_collectionplan",
         "reporting.delete_accrual",
     }
-    grantable = {perm for area in AREAS if area.editable for perm in area.permissions("edit")}
+    grantable = {perm for area in AREAS if area.editable for action in area.actions for perm in action.perms}
     assert not {perm for perm in grantable if ".delete_" in perm} - allowed
 
 

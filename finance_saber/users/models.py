@@ -61,7 +61,9 @@ class RoleAccess(models.Model):
 
     role = models.CharField(_("role"), max_length=50)
     area = models.CharField(_("section"), max_length=50)
-    level = models.CharField(_("access"), max_length=10, blank=True)  # "", "view" or "edit"
+    level = models.CharField(_("access"), max_length=10, blank=True)  # before actions: "", "view" or "edit"
+    # The section's actions the role has (users/roles.py, Action.key); None: a level stored before actions.
+    actions = models.JSONField(_("actions"), null=True, blank=True)
     changed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, models.SET_NULL, null=True, blank=True, related_name="+", verbose_name=_("changed by")
     )
@@ -83,6 +85,8 @@ class RoleAccessChange(models.Model):
     area = models.CharField(_("section"), max_length=50)
     old_level = models.CharField(_("was"), max_length=10, blank=True)
     new_level = models.CharField(_("now"), max_length=10, blank=True)
+    old_actions = models.JSONField(_("actions before"), null=True, blank=True)  # None: logged as levels
+    new_actions = models.JSONField(_("actions after"), null=True, blank=True)
     changed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, models.SET_NULL, null=True, blank=True, related_name="+", verbose_name=_("changed by")
     )

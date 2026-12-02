@@ -82,6 +82,11 @@ class Row:
         return SECOND[self.section] if self.total or self.section in ("production", "sales_units", "cost") else ""
 
     @property
+    def url(self) -> str:
+        """The line's name as a link: the source of its last month that has one."""
+        return next((cell.url for cell in reversed(self.series) if cell is not None and cell.url), "")
+
+    @property
     def quantity(self) -> bool:
         return self.section in QUANTITIES
 
@@ -250,22 +255,30 @@ def system_month(month: datetime.date) -> list[tuple[str, str, Cell]]:
     add("cost", "", total.cost, _share(total.cost, total.units), by_products)
     for item in products:
         add("cost", item.product.name, item.figures.cost, item.figures.unit_cost, by_products)
+
+    def source(part, code: str) -> str:
+        """Where a line's amount comes from: the operations, its «Дт-Кт» row (the payroll's salaries), the register…"""
+        return part.source_url or part.url or opened(code)
+
+    def opened(code: str) -> str:
+        return f"{pnl_url}&open={code}#line-{code}"
+
     production = [part for part in lines["20"].parts if part.url.startswith(detail)]
-    add("production_expenses", "", sum((part.total for part in production), ZERO), None, pnl_url)
+    add("production_expenses", "", sum((part.total for part in production), ZERO), None, opened("20"))
     for part in production:
-        add("production_expenses", part.label, part.total, None, part.url)
+        add("production_expenses", part.label, part.total, None, source(part, "20"))
     add("gross", "", lines["30"].amount, _share(lines["30"].amount, lines["10"].amount), pnl_url)
-    add("other_income", "", lines["80"].amount, None, pnl_url)
+    add("other_income", "", lines["80"].amount, None, opened("80"))
     for part in lines["80"].parts:
-        add("other_income", part.label, part.total, None, part.url)
+        add("other_income", part.label, part.total, None, source(part, "80"))
     spent = sum((lines[code].amount for code in ("50", "60", "70", "100", "160")), ZERO)
     add("expenses", "", spent, None, pnl_url)
     for section, codes in (("selling", ("50",)), ("admin", ("60",)), ("other", ("70",)),
                            ("financial", ("110", "120", "130", "140")), ("taxes", ("160",))):  # fmt: skip
-        add(section, "", sum((lines[code].amount for code in codes), ZERO), None, pnl_url)
+        add(section, "", sum((lines[code].amount for code in codes), ZERO), None, opened(codes[0]))
         for code in codes:
             for part in lines[code].parts:
-                add(section, part.label, part.total, None, part.url or pnl_url)
+                add(section, part.label, part.total, None, source(part, code))
     add("net", "", lines["200"].amount, _share(lines["200"].amount, lines["10"].amount), pnl_url)
     revenue = lines["10"].amount
     for section, label, cell in found:  # an expense section's total: its share of revenue, as «Срав.таб»
@@ -296,7 +309,7 @@ def build(months: list[datetime.date]) -> Report:
     for key, _label, _second in SECTIONS:
         row(key, "")
     stored = {}
-    for figure in ComparisonFigure.objects.filter(month__in=months):
+    for figure in ComparisonFigure.objects.filter(month__in=months, section__in=order):  # not «Свод»'s (summary.py)
         stored.setdefault(figure.month, []).append(figure)
     with request_memo():
         for month in months:
@@ -399,6 +412,6 @@ def load_workbook(file) -> int:
         else:
             unique[key] = figure
     with transaction.atomic():
-        ComparisonFigure.objects.filter(month__in=months).delete()
+        ComparisonFigure.objects.filter(month__in=months, section__in=[key for key, _l, _s in SECTIONS]).delete()
         ComparisonFigure.objects.bulk_create(unique.values())
     return len(months)

@@ -22,11 +22,10 @@ from finance_saber.core.permissions import permission
 
 from . import balance_opening, balance_output, balance_prices, expenses, lines, stock_zone, turnover
 from .forms import ReportLineForm
-from .models import Accrual, ReportLine, Section
+from .models import ReportLine, Section
 
 VIEW = "reporting.view_reportline"
 EDIT = ("reporting.add_reportline", "reporting.change_reportline")
-ACCRUE = ("reporting.add_accrual", "reporting.change_accrual", "reporting.delete_accrual")
 LINK = "cashbook.change_category"
 
 
@@ -184,57 +183,6 @@ def mapping(request):
             "linked": sum(1 for row in rows if row["category"].report_line),
             "suggested": sum(1 for row in rows if row["suggested"]),
         },
-    )  # fmt: skip
-
-
-@permission(view=VIEW, change=ACCRUE)
-def accruals(request):
-    """A month's charges on the lines counted as charged: salaries, taxes, depreciation (old «ПРОЧИЕ»)."""
-    month = _month(request)
-    previous, following = _months(month)
-    accrual_lines = list(ReportLine.objects.filter(accrual=True, is_active=True))
-    saved = {item.line_id: item for item in Accrual.objects.filter(month=month)}
-    before = {item.line_id: item for item in Accrual.objects.filter(month=previous)}
-    if request.method == "POST":
-        errors, changed = [], 0
-        with transaction.atomic():
-            for line in accrual_lines:
-                text = request.POST.get(f"amount_{line.pk}", "").replace(" ", "").replace(" ", "").replace(",", ".")
-                rate_text = request.POST.get(f"rate_{line.pk}", "").replace(" ", "").replace(",", ".")
-                currency = (
-                    request.POST.get(f"currency_{line.pk}")
-                    if request.POST.get(f"currency_{line.pk}") in Accrual.Currency.values
-                    else "UZS"
-                )
-                note = request.POST.get(f"note_{line.pk}", "")[:255]
-                item = saved.get(line.pk)
-                if not text:
-                    if item is not None:
-                        item.delete()
-                        changed += 1
-                    continue
-                try:
-                    amount = Decimal(text)
-                    rate = Decimal(rate_text) if rate_text else None
-                except InvalidOperation:
-                    errors.append(line.name)
-                    continue
-                if item is None:
-                    item = Accrual(month=month, line=line, created_by=request.user)
-                if (item.amount, item.currency, item.rate, item.note) != (amount, currency, rate, note) or not item.pk:
-                    item.amount, item.currency, item.rate, item.note = amount, currency, rate, note
-                    item.save()
-                    changed += 1
-        if errors:
-            messages.error(request, _("Not a number, left as it was: %(lines)s") % {"lines": ", ".join(errors)})
-        messages.success(request, _("Accruals saved: %(count)s changed.") % {"count": changed})
-        return redirect(f"{request.path}?month={month:%Y-%m}")
-    rows = [{"line": line, "item": saved.get(line.pk), "before": before.get(line.pk)} for line in accrual_lines]
-    return render(
-        request,
-        "reporting/accruals.html",
-        {"rows": rows, "month": month, "previous_month": previous, "next_month": following,
-         "currencies": Accrual.Currency.values},
     )  # fmt: skip
 
 
@@ -570,10 +518,26 @@ def _sales_xlsx(report):
     ])  # fmt: skip
 
 
-BALANCE_EDIT = ("reporting.change_reportline",)
+# The report pages' actions, each its own on the Roles page: typing figures, loading workbooks, closing a month.
+BALANCE_EDIT = ("reporting.edit_balance",)
+LOAD = "reporting.load_workbooks"
+CLOSE = "reporting.close_month"
 
 
-@permission(view="reporting.view_reportline", change=BALANCE_EDIT)
+def _need(request, perm):
+    """A POST doing what the user may not: refused (the page itself only needs viewing)."""
+    from django.core.exceptions import PermissionDenied
+
+    if perm and not request.user.has_perm(perm):
+        raise PermissionDenied
+
+
+def _can(request) -> dict:
+    return {"can_edit": request.user.has_perms(BALANCE_EDIT), "can_load": request.user.has_perm(LOAD),
+            "can_close": request.user.has_perm(CLOSE)}  # fmt: skip
+
+
+@permission(view="reporting.view_reportline")
 @memo_on_get
 def balance_sheet_page(request):
     """The balance sheet (Form №1) at a month's end or on any day, beside the workbook's «Баланс»; finance types what
@@ -590,6 +554,7 @@ def balance_sheet_page(request):
     here = f"{reverse('reporting:balance_sheet')}?month={month:%Y-%m}"
     if request.method == "POST":
         action = request.POST.get("action")
+        _need(request, {"workbook": LOAD, "opening": CLOSE, "inputs": BALANCE_EDIT[0], "close": CLOSE}.get(action))
         if action == "workbook" and request.FILES.get("file"):
             try:
                 count = balance_sheet.load_workbook(request.FILES["file"], month)
@@ -672,14 +637,14 @@ def balance_sheet_page(request):
         "next_month": following, "editing": editing, "typed_here": typed_here, "differences": differences,
         "owed_by_pnl": owed_by_pnl, "net_profit": net_profit, "history": daily.month_history(month),
         "locked": balance_sheet.locked(month), "month_over": month_end < timezone.localdate(),
-        "can_edit": request.user.has_perms(BALANCE_EDIT),
+        **_can(request),
         "has_workbook": BalanceWorkbook.objects.filter(form="balance", month=month).exists(),
         "needs_opening": not sheet.previous_closed
         and BalanceWorkbook.objects.filter(form="balance", month=month).exists(),
     })  # fmt: skip
 
 
-@permission(view="reporting.view_reportline", change=BALANCE_EDIT)
+@permission(view="reporting.view_reportline")
 @memo_on_get
 def profit_and_loss_page(request):
     """«ОФР» (Form №2) of a month from the system, each line opened into its report lines and «Дт-Кт» rows, beside the
@@ -690,6 +655,7 @@ def profit_and_loss_page(request):
 
     month = _month(request)
     if request.method == "POST" and request.FILES.get("file"):
+        _need(request, LOAD)
         try:
             balance_sheet.load_workbook(request.FILES["file"], month)
         except balance_sheet.BalanceWorkbookError as error:
@@ -701,12 +667,12 @@ def profit_and_loss_page(request):
     previous, following = _months(month)
     return render(request, "reporting/profit_and_loss.html", {
         "statement": statement, "month": month, "previous_month": previous, "next_month": following,
-        "history": daily.month_history(month), "can_edit": request.user.has_perms(BALANCE_EDIT),
+        "history": daily.month_history(month), **_can(request),
         "open_line": request.GET.get("open", ""),
     })  # fmt: skip
 
 
-@permission(view="reporting.view_reportline", change=BALANCE_EDIT)
+@permission(view="reporting.view_reportline")
 def fixed_assets_page(request):
     """«Основные средства»: the month's register from the workbook's «ОС» — each asset's start, what came in and went
     out, its depreciation and what it is left at; the balance sheet's lines 100–120 are its sums."""
@@ -717,6 +683,8 @@ def fixed_assets_page(request):
 
     month = _month(request)
     here = f"{reverse('reporting:fixed_assets')}?month={month:%Y-%m}"
+    if request.method == "POST" and request.POST.get("action") in ("links", "keep"):
+        _need(request, BALANCE_EDIT[0])
     if request.method == "POST" and request.POST.get("action") == "links":
         from finance_saber.settlements.models import DtKtRow
 
@@ -757,6 +725,7 @@ def fixed_assets_page(request):
                           % {"count": count})  # fmt: skip
         return redirect(here)
     if request.method == "POST" and request.FILES.get("file"):
+        _need(request, LOAD)
         import openpyxl
 
         try:
@@ -805,11 +774,11 @@ def fixed_assets_page(request):
         and register.previous_closing(month) is None and not locked,
         "previous_end": previous_end, "start_difference": start_difference, "payments": payments,
         "rows": DtKtRow.objects.filter(is_active=True).order_by("name") if request.user.has_perms(BALANCE_EDIT)
-        else [], "can_edit": request.user.has_perms(BALANCE_EDIT),
+        else [], **_can(request),
     })  # fmt: skip
 
 
-@permission(view="reporting.view_reportline", change=BALANCE_EDIT)
+@permission(view="reporting.view_reportline")
 @memo_on_get
 def comparison_page(request):
     """«Сравнительный отчёт» (the workbook's «Срав.таб»): months side by side — the system's where it has them in
@@ -819,6 +788,7 @@ def comparison_page(request):
     from . import comparison
 
     if request.method == "POST" and request.FILES.get("file"):
+        _need(request, LOAD)
         try:
             count = comparison.load_workbook(request.FILES["file"])
         except comparison.ComparisonError as error:
@@ -850,7 +820,7 @@ def comparison_page(request):
         return _comparison_xlsx(report)
     return render(request, "reporting/comparison.html", {
         "report": report, "first": months[0], "last": months[-1], "today": today, "presets": presets, "span": span,
-        "can_edit": request.user.has_perms(BALANCE_EDIT),
+        **_can(request),
     })  # fmt: skip
 
 
@@ -889,3 +859,65 @@ def finance_overview_page(request):
         "overview": overview, "month": month, "previous_month": previous, "next_month": following,
         "today": timezone.localdate(), "bridge": bridge,
     })  # fmt: skip
+
+
+@permission(view="reporting.view_reportline")
+@memo_on_get
+def summary_page(request):
+    """«Свод по критериям» (the workbook's «Свод»): the company month by month — volume, revenue, profit, expenses,
+    net profit and the founders' account — the system's months from it, the earlier ones from the workbook."""
+    from django.contrib import messages as flash
+
+    from . import summary
+
+    if request.method == "POST" and request.FILES.get("file"):
+        _need(request, LOAD)
+        try:
+            count = summary.load_workbook(request.FILES["file"])
+        except summary.SummaryError as error:
+            flash.error(request, _(str(error)))
+        else:
+            flash.success(request, _("«Свод» is loaded: %(count)s months.") % {"count": count})
+        return redirect(reverse("reporting:summary"))
+    today = timezone.localdate()
+    first = summary.first_month() or today.replace(month=1, day=1)
+    refresh = request.GET.get("refresh") == "1"
+    years = summary.build(first, today.replace(day=1), refresh=refresh)
+    if refresh:  # worked out again: back to the plain address, so a reload doesn't do it again
+        return redirect(f"{reverse('reporting:summary')}?year={request.GET.get('year', '')}")
+    if request.GET.get("export") == "xlsx":
+        return _summary_xlsx(years)
+    chosen = (
+        int(request.GET["year"]) if request.GET.get("year", "").isdigit() else (years[0].year if years else today.year)
+    )
+    view = summary.year_view(years, chosen)
+    return render(request, "reporting/summary.html", {
+        "years": years, "view": view, "chosen": chosen, "headline": summary.headline(years),
+        "built_at": min((month.built_at for year in years for month in year.months if month.built_at), default=None),
+        **_can(request),
+    })  # fmt: skip
+
+
+def _summary_xlsx(years):
+    from . import summary
+
+    headers = [_("Month"), _("Source"), *[str(label) for _key, _letter, label, _group, _kind in summary.COLUMNS]]
+    rows = []
+    for year in reversed(years):
+        for month in year.months:
+            rows.append(
+                [
+                    month.month.strftime("%m.%Y"),
+                    month.source,
+                    *[round(value, 4) if value is not None else None for _key, value, _url, _kind in month.cells],
+                ]
+            )
+        rows.append(
+            [
+                str(year.year),
+                _("Year"),
+                *[round(value, 4) if value is not None else None for _key, value, _growth, _kind in year.cells],
+            ]
+        )
+    sheet = exports.Sheet(_("Summary"), headers, rows, money_columns=set(range(2, len(headers))))
+    return exports.xlsx_response(exports.dated_filename("summary"), [sheet])

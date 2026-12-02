@@ -33,6 +33,15 @@ from .models import Compensation, DtKtEntry, DtKtRow, EntryKind, OpeningBalance,
 
 VIEW = "settlements.view_openingbalance"
 CHANGE = ("settlements.add_openingbalance", "settlements.change_openingbalance")
+IMPORT, EXPORT = "settlements.import_settlements", "settlements.export_settlements"
+
+
+def _may_export(request):
+    """An Excel download takes the data out: its own action on the Roles page."""
+    from django.core.exceptions import PermissionDenied
+
+    if not request.user.has_perm(EXPORT):
+        raise PermissionDenied
 
 
 def _filter(rows, params):
@@ -55,6 +64,7 @@ def balances(request):
     on_date = parse_date(request.GET.get("date") or "") or timezone.localdate()
     rows = _filter(ledger.balances(on_date), request.GET)
     if request.GET.get("export") == "xlsx":
+        _may_export(request)
         return _balances_xlsx(rows, on_date)
     totals = {
         name: sum((getattr(row, name) for row in rows), Decimal(0))
@@ -120,6 +130,7 @@ def statement(request, pk):
     date_to = parse_date(request.GET.get("to") or "") or today
     result = ledger.statement(partner, date_from, date_to)
     if request.GET.get("export") == "xlsx":
+        _may_export(request)
         ours = Company.objects.filter(is_own=True).first()
         name = f"{_('Reconciliation statement')} {partner.name[:60]} {date_to.isoformat()}.xlsx"
         return exports.attachment(akt.akt_bytes(result, ours), name)
@@ -144,7 +155,7 @@ def statement(request, pk):
 
 
 @require_POST
-@permission(view=VIEW, change=CHANGE)
+@permission(view=VIEW, change=IMPORT)
 def openings_import(request):
     """Load partners' opening balances from Excel (the file of Download opening balances, filled in)."""
     form = HandbookUploadForm(request.POST, request.FILES)
@@ -169,7 +180,7 @@ def openings_import(request):
     return redirect("settlements:balances")
 
 
-@permission(view=VIEW)
+@permission(view=EXPORT)
 def openings_export(request):
     """Every partner's opening balance as an Excel file, to fill in and load back."""
     return exports.xlsx_response(exports.dated_filename(_("Opening balances")), [openings.openings_sheet()])
@@ -196,6 +207,7 @@ def dtkt_page(request):
     month = _month(request)
     report = dtkt.build(month)
     if request.GET.get("export") == "xlsx":
+        _may_export(request)
         return _dtkt_xlsx(report)
     previous, following = _months(month)
     return render(
@@ -270,8 +282,22 @@ def dtkt_row(request, pk):
         sources = {"cash": system, "bank": system, EntryKind.WAREHOUSE: warehouse}
         for kind in line.landed:
             sources[kind] = _("landed costs of imports")
+        links = {}  # {kind: the page its amount comes from}
         if line.assets_received:
             sources[EntryKind.SERVICES] = _("fixed assets received («ОС» register)")
+            links[EntryKind.SERVICES] = f"{reverse('reporting:fixed_assets')}?month={month:%Y-%m}"
+        from finance_saber.payroll.models import PayrollMonth
+
+        payroll = PayrollMonth.objects.filter(month=month, dtkt_row=row).first()
+        if payroll is not None:  # the salaries row: credited from the month's payroll workbook
+            sources[EntryKind.SERVICES] = _("the payroll workbook (%(file)s, %(when)s)") % {
+                "file": payroll.file_name or "—",
+                "when": date_format(timezone.localtime(payroll.loaded_at), "d.m.Y H:i"),
+            }
+            links[EntryKind.SERVICES] = f"{reverse('payroll:month')}?month={month:%Y-%m}"
+        if line.excise is not None:  # the excise account: the month's excise on sales
+            sources[EntryKind.OTHER] = _("excise on the month's sales (units × litres × the group's rate)")
+            links[EntryKind.OTHER] = f"{reverse('production:excise_month')}?month={month:%Y-%m}"
         for kind in line.bottling:
             sources[kind] = (
                 _("bottling by service tariffs") if kind not in line.landed else _("landed costs and bottling")
@@ -284,9 +310,10 @@ def dtkt_row(request, pk):
             sources[EntryKind.VAT] = _("receipts' VAT, and typed in") if typed_vat else _("receipts' VAT")
         labels = {"cash": _("Cash"), "bank": _("Transfers")} | dict(EntryKind.choices)
         for kind in dtkt.KINDS:
-            breakdown.append((labels[kind], line.debit[kind], line.credit[kind], sources.get(kind, typed)))
+            source = sources.get(kind, typed)
+            breakdown.append((labels[kind], line.debit[kind], line.credit[kind], source, links.get(kind, "")))
         fx_debit, fx_credit = (-line.fx, Decimal(0)) if line.fx < 0 else (Decimal(0), line.fx)
-        breakdown.append((labels[EntryKind.FX], fx_debit, fx_credit, typed))
+        breakdown.append((labels[EntryKind.FX], fx_debit, fx_credit, typed, ""))
     vat_rows = []
     if row.collects_vat and line:
         for other in dtkt.build(month, report).lines:
@@ -376,7 +403,7 @@ def dtkt_row_edit(request, pk=None):
 
 
 @require_POST
-@permission(view=VIEW, change=CHANGE)
+@permission(view=VIEW, change=IMPORT)
 def dtkt_import(request):
     """Load a month of «Дт-Кт» from the workbook (its «ДтКт-Сырье» and «Дт-Кт Внутр.Гр.» sheets)."""
     form = DtKtUploadForm(request.POST, request.FILES)
@@ -466,7 +493,7 @@ def compensation(request, pk=None):
 
 
 @require_POST
-@permission(view=VIEW, change=CHANGE)
+@permission(view=VIEW, change="settlements.delete_compensation")
 def compensation_delete(request, pk):
     item = get_object_or_404(Compensation, pk=pk)
     item.delete()

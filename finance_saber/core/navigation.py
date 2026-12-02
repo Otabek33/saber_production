@@ -90,9 +90,11 @@ NEW_PAGES = frozenset({
     "production:suppliers", "production:costs", "production:expiry", "production:losses", "production:close",
     "production:margin", "production:service_tariffs", "production:services", "production:purchases",
     "settlements:dtkt", "settlements:compensations", "purchases:vendors", "purchases:bills", "purchases:payments",
-    "reporting:expenses", "reporting:lines", "reporting:accruals", "reporting:stock_zone", "reporting:turnover",
+    "reporting:expenses", "reporting:lines", "reporting:stock_zone", "reporting:turnover",
     "reporting:sales", "production:transfer_prices", "reporting:balance_sheet", "reporting:profit_and_loss",
-    "reporting:fixed_assets", "reporting:comparison", "reporting:finance_overview",
+    "reporting:fixed_assets", "reporting:comparison", "reporting:finance_overview", "reporting:summary",
+    "payroll:month", "payroll:employees", "payroll:departments", "payroll:debts", "payroll:upload",
+    "production:excise_rates", "production:excise_month",
 })  # fmt: skip
 
 # The money side of the menu (accounting, purchases, reports): for roles that see the cash desks.
@@ -109,7 +111,9 @@ NAVIGATION = (
             NavItem(
                 pgettext_lazy("menu group", "Money"),
                 children_from=cash_desk_items,
-                children=(NavItem(_("Upload Excel"), "cashbook:workbook_import", permission="cashbook.add_operation"),),
+                children=(
+                    NavItem(_("Upload Excel"), "cashbook:workbook_import", permission="cashbook.import_operations"),
+                ),
             ),
             NavItem(
                 pgettext_lazy("menu group", "Settlements"),
@@ -133,7 +137,6 @@ NAVIGATION = (
                         also_active_on=("settlements:compensation", "settlements:compensation_add"),
                         permission="settlements.view_openingbalance",
                     ),
-                    NavItem(_("Accruals"), "reporting:accruals", permission="reporting.view_reportline"),
                     NavItem(
                         _("Transfer prices"),
                         "production:transfer_prices",
@@ -173,7 +176,9 @@ NAVIGATION = (
                         permission="production.view_costs",
                     ),
                     NavItem(_("Comparative report"), "reporting:comparison", permission="reporting.view_reportline"),
-                    NavItem(pgettext_lazy("menu", "Cash flow"), "core:cash_flow", permission=MONEY),
+                    NavItem(
+                        pgettext_lazy("menu", "Summary"), "reporting:summary", permission="reporting.view_reportline"
+                    ),
                 ),
             ),
             NavItem(
@@ -182,8 +187,32 @@ NAVIGATION = (
                     NavItem(_("Profit & loss"), "reporting:profit_and_loss", permission="reporting.view_reportline"),
                     NavItem(_("Balance sheet"), "reporting:balance_sheet", permission="reporting.view_reportline"),
                     NavItem(_("Fixed assets"), "reporting:fixed_assets", permission="reporting.view_reportline"),
-                    NavItem(_("Chart of accounts"), "core:accounts", permission=MONEY),
-                    NavItem(_("Journal entries"), "core:journal", permission=MONEY),
+                    NavItem(_("Excise on sales"), "production:excise_month", permission="production.view_exciserate"),
+                ),
+            ),
+            NavItem(
+                pgettext_lazy("menu group", "Salaries"),
+                children=(
+                    NavItem(pgettext_lazy("menu", "Payroll"), "payroll:month", permission="payroll.view_payrollmonth"),
+                    NavItem(
+                        pgettext_lazy("menu", "Staff"),
+                        "payroll:employees",
+                        also_active_on=("payroll:employee",),
+                        permission="payroll.view_payrollmonth",
+                    ),
+                    NavItem(
+                        pgettext_lazy("menu", "By department"),
+                        "payroll:departments",
+                        permission="payroll.view_payrollmonth",
+                    ),
+                    NavItem(
+                        pgettext_lazy("menu", "Staff debts"), "payroll:debts", permission="payroll.view_payrollmonth"
+                    ),
+                    NavItem(
+                        pgettext_lazy("menu", "Load the payroll"),
+                        "payroll:upload",
+                        permission="payroll.add_payrollmonth",
+                    ),
                 ),
             ),
             NavItem(
@@ -402,6 +431,7 @@ NAVIGATION = (
                 permission="cashbook.view_company",
             ),
             NavItem(_("Exchange rates"), "planning:rates", permission="cashbook.view_exchangerate"),
+            NavItem(_("Excise"), "production:excise_rates", permission="production.view_excisegroup"),
         ),
     ),
 )

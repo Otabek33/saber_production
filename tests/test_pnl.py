@@ -194,6 +194,10 @@ def test_the_comparative_report(month, monkeypatch, client, finance):
     assert revenue.series[0].value == 900 and revenue.series[1].value == D(1000)
     assert admin.series[0].second == D("0.33") and admin.series[1].value == pnl.build(OCT).by_code["60"].amount
     assert net.series[1].url.startswith(reverse("reporting:profit_and_loss"))
+    assert admin.series[1].url.endswith("&open=60#line-60")  # the P&L line opened
+    for part in pnl.build(OCT).by_code["60"].parts:  # each line opens where its amount comes from, as the P&L's
+        line = rows[("admin", part.label)]
+        assert line.series[1].url == (part.source_url or part.url) and line.url == line.series[1].url
     assert rows[("revenue", "Т Клубника")].series == [revenue.series[0].__class__(D(900), None), None]
     client.force_login(finance)
     url = reverse("reporting:comparison")
@@ -254,3 +258,96 @@ def test_each_expense_opens_where_its_amount_comes_from(month, client, finance):
     assert round(detail.context["in_pnl"], 2) == round(rent.total, 2) and detail.context["total"] == D(100)
     page = client.get(reverse("reporting:profit_and_loss"), {"month": "2026-10", "open": "60"})
     assert 'id="line-60"' in page.content.decode() and page.context["open_line"] == "60"
+
+
+def test_the_summary_by_criteria(month, monkeypatch, client, finance):
+    """«Свод»: the system's month from the P&L and the sales (each figure a link), a month before it from the
+    workbook's «Свод»; the worked-out columns the same way for both; a year with its growth over the same months."""
+    from io import BytesIO
+
+    import openpyxl
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from finance_saber.reporting import stock_zone, summary
+
+    zone = stock_zone.Zone(OCT, OCT, stock_zone.Block(stock_zone.PRODUCTS, []), stock_zone.Block("materials", []))
+    monkeypatch.setattr(stock_zone, "build", lambda *args, **kwargs: zone)
+    monkeypatch.setattr(pnl, "counted", lambda month: month == OCT)
+    book = openpyxl.Workbook()
+    sheet = book.active
+    sheet.title = "Свод"
+    sheet.append([None, None, None, "СВОД по критериям"])
+    sheet.append([])
+    sheet.append([])
+    # columns B…W: year, month, the date (D), then E production … W owed to the founders
+    oct25 = [900, 100, 0, 800, 0, 400, 0, None, 50, None, 0, 200, 10, 40, None, None, None, 30, 5000]
+    sep26 = [1000, 200, 0, 900, 0, 450, 0, None, 60, None, 0, 210, 10, 50, None, None, None, 40, 5100]
+    sheet.append([None, 2025, 10, datetime.datetime(2025, 10, 13), *oct25])
+    sheet.append([None, 2026, 9, datetime.datetime(2026, 9, 19), *sep26])
+    sheet.append([None, 2026, 12, datetime.datetime(2026, 12, 20), *([None] * 18), 5100])  # a month to come: skipped
+    data = BytesIO()
+    book.save(data)
+    assert summary.load_workbook(BytesIO(data.getvalue())) == 2
+    years = summary.build(datetime.date(2025, 10, 1), OCT)
+    by_month = {m.month: m for year in years for m in year.months}
+    september = by_month[datetime.date(2026, 9, 1)]
+    assert september.source == "workbook" and september.values["net"] == D(450 - 210 - 10 - 50)
+    assert september.values["price_local"] == D("4.5")
+    october = by_month[OCT]
+    lines = pnl.build(OCT).by_code
+    assert october.source == "system" and october.values["net"] == lines["200"].amount
+    assert october.urls["revenue_local"].startswith(reverse("reporting:sales"))
+    assert years[0].year == 2026 and years[1].year == 2025 and years[0].previous is not None  # October over October
+    client.force_login(finance)
+    page = client.get(reverse("reporting:summary"), {"year": "2026"})
+    view = page.context["view"]
+    assert page.status_code == 200 and "sv-chart-data" in page.content.decode()
+    assert len(view["slots"]) == 12 and view["slots"][9].data.source == "system"  # October
+    assert view["kpis"][2]["value"] == lines["200"].amount + september.values["net"]  # the year's net profit
+    assert 'id="sv-month-10"' in page.content.decode()
+    assert client.get(reverse("reporting:summary"), {"export": "xlsx"}).status_code == 200
+    assert (
+        client.post(reverse("reporting:summary"), {"file": SimpleUploadedFile("b.xlsx", data.getvalue())}).status_code
+        == 302
+    )
+
+
+def test_the_summary_keeps_a_system_month(month, monkeypatch):
+    """A system month is worked out once and kept: from its snapshot within the hour, again when older or asked to;
+    a closed month for good, once closing has dropped the snapshot it had."""
+    from django.utils import timezone
+
+    from finance_saber.production.models import ClosedPeriod
+    from finance_saber.reporting import stock_zone, summary
+    from finance_saber.reporting.models import SummarySnapshot
+
+    zone = stock_zone.Zone(OCT, OCT, stock_zone.Block(stock_zone.PRODUCTS, []), stock_zone.Block("materials", []))
+    monkeypatch.setattr(stock_zone, "build", lambda *args, **kwargs: zone)
+    calls = []
+    real = summary.system_month
+    monkeypatch.setattr(summary, "system_month", lambda month: calls.append(month) or real(month))
+    first = summary.cached_month(OCT)
+    assert calls == [OCT] and SummarySnapshot.objects.filter(month=OCT).exists()
+    again = summary.cached_month(OCT)
+    assert calls == [OCT] and again.values["net"] == first.values["net"]  # from the snapshot
+    SummarySnapshot.objects.filter(month=OCT).update(built_at=timezone.now() - datetime.timedelta(hours=2))
+    summary.cached_month(OCT)
+    assert len(calls) == 2  # an hour old: worked out again
+    summary.cached_month(OCT, refresh=True)
+    assert len(calls) == 3
+    ClosedPeriod.objects.create(closed_until=datetime.date(2026, 10, 31))
+    SummarySnapshot.objects.filter(month=OCT).update(built_at=timezone.now() - datetime.timedelta(days=30))
+    summary.cached_month(OCT, refresh=True)
+    assert len(calls) == 3  # closed: kept for good
+
+
+def test_the_comparison_skips_the_summary_figures(db):
+    """«Свод» keeps its figures in the same table (section «svod»): the comparison does not show them."""
+    from finance_saber.reporting import comparison, summary
+    from finance_saber.reporting.models import ComparisonFigure
+
+    sep = datetime.date(2026, 9, 1)
+    ComparisonFigure.objects.create(month=sep, section="revenue", label="", value=D(900))
+    ComparisonFigure.objects.create(month=sep, section=summary.SECTION, label="sales", value=D(5))
+    report = comparison.build([sep])
+    assert all(row.section != summary.SECTION for row in report.rows)

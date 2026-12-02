@@ -18,6 +18,8 @@ from .models import (
     DEFAULT_ALLOWED_LOSS,
     QUANTITY_STEP,
     VAT_RATE,
+    ExciseGroup,
+    ExciseRate,
     LandedCost,
     LandedRule,
     Material,
@@ -1234,3 +1236,37 @@ class ProductPurchaseForm(OpenPeriodFormMixin, BootstrapFormMixin, forms.ModelFo
         self.fields["supplier"].queryset = Company.objects.filter(is_own=False).order_by("name")
         if not self.instance.pk:
             self.initial.setdefault("date", timezone.localdate())
+
+
+class ExciseGroupForm(BootstrapFormMixin, forms.ModelForm):
+    """A group of products bearing the same excise per litre (Handbooks › Excise)."""
+
+    class Meta:
+        model = ExciseGroup
+        fields = ["name", "note", "position"]
+
+
+class ExciseRateForm(OpenPeriodFormMixin, BootstrapFormMixin, forms.ModelForm):
+    """An excise group's rate per litre from a month (Handbooks › Excise): a new rate is a new row."""
+
+    per_liter = MoneyField(label=_("UZS per litre"), min_value=Decimal(0), decimal_places=2,
+                           help_text=_("As the tax code sets it, per litre of the drink."))  # fmt: skip
+    date = forms.DateField(
+        label=_("From the month"), widget=forms.DateInput(attrs={"type": "month"}, format="%Y-%m"),
+        input_formats=["%Y-%m", "%Y-%m-%d"], help_text=_("It applies from this month until the next rate."),
+    )  # fmt: skip
+
+    class Meta:
+        model = ExciseRate
+        fields = ["group", "date", "per_liter", "note"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.instance.pk and not self.initial.get("date"):
+            self.initial["date"] = timezone.localdate().replace(day=1)
+
+    def clean_date(self):
+        date = self.cleaned_data.get("date")
+        if date:
+            self.cleaned_data["date"] = date = date.replace(day=1)
+        return super().clean_date()

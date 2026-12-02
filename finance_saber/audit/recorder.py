@@ -24,13 +24,27 @@ from django.utils.translation import gettext as _
 
 from .context import client_ip, current
 
-TRACKED_APPS = {"cashbook", "production", "sales", "planning", "settlements", "purchases", "users", "reporting"}
+TRACKED_APPS = {
+    "cashbook", "production", "sales", "planning", "settlements", "purchases", "users", "reporting", "payroll",
+}  # fmt: skip
 SKIPPED_MODELS = {
     "users.telegramlinktoken",
     "users.passwordresetcode",
     "users.roleaccess",
     "users.roleaccesschange",
     "users.notification",  # the system's messages and their read marks, not business records
+    # Worked out by the system itself, not anyone's action: the hourly balance sheet and P&L (reporting/daily.py),
+    # «Свод» kept to open fast (reporting/summary.py).
+    "reporting.dailyreport",
+    "reporting.summarysnapshot",
+    # What a payroll workbook brings (payroll/importer.py): the load itself is recorded (payroll.payrollmonth),
+    # not its hundreds of rows.
+    "payroll.employee",
+    "payroll.salaryrate",
+    "payroll.payrollline",
+    "payroll.debt",
+    "payroll.advance",
+    "payroll.driverpay",
 }
 DERIVED_MOVES = {"production.materialmove", "production.productmove"}
 IGNORED_FIELDS = {"id", "last_login", "created_at", "updated_at"}
@@ -51,6 +65,8 @@ def tracked(sender, instance) -> bool:
     except LookupError:
         return False
     if meta.label_lower in DERIVED_MOVES and (instance.run_id or instance.source):
+        return False
+    if meta.label_lower == "payroll.debtentry" and instance.payroll_id:  # a deduction the payroll brought
         return False
     return True
 

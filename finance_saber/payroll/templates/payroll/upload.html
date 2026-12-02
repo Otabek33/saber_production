@@ -1,0 +1,105 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{% comment %}
+  Loading the month's payroll workbook (views.upload_page, importer.py): check first — what each sheet holds (the
+  staff, the month's payroll, debts, advances, drivers) and BON's departments with what counts as salaries — beside
+  what the salaries row of «Дт-Кт» has now; then load: everything is kept and the row credited.
+{% endcomment %}
+
+{% block title %}{% translate "Load the payroll" context "menu" %}{% endblock %}
+
+{% block content %}
+  <div class="row g-3">
+    <div class="col-xl-5">
+      <div class="card mb-3">
+        <div class="card-body p-4">
+          <h5 class="card-title mb-1">{% translate "Load the month's payroll" %}</h5>
+          <p class="text-muted fs-3 mb-3">{% translate "Every sheet of the workbook is kept: the staff with their positions, departments, hire dates and status, the salary of each month, the month's payroll for each person, debts, advances and the drivers' pay. BON's departments together credit the salaries row of «Дт-Кт». Loading a month again replaces it." %}</p>
+          {% if row %}
+            <div class="d-flex align-items-center gap-2 p-2 px-3 mb-3 rounded bg-primary-subtle">
+              <iconify-icon icon="solar:users-group-rounded-line-duotone" class="text-primary fs-5"></iconify-icon>
+              <div class="fs-3"><span class="text-muted">{% translate "Credited row" %}:</span> <a href="{% url 'settlements:dtkt_row' row.pk %}" class="fw-semibold">{{ row.name }}</a></div>
+            </div>
+          {% else %}
+            <div class="alert alert-warning py-2">{% translate "No «Дт-Кт» row is charged to «Зарплата»: the staff and payroll are kept, but no row is credited." %}</div>
+          {% endif %}
+          <form method="post" enctype="multipart/form-data" class="form-compact">
+            {% csrf_token %}
+            {% include "forms/_field.html" with field=form.file %}
+            <div class="row g-2">
+              <div class="col-sm-6">{% include "forms/_field.html" with field=form.month %}</div>
+              <div class="col-sm-6 d-flex align-items-end">{% include "forms/_field.html" with field=form.dry_run %}</div>
+            </div>
+            <button type="submit" class="btn btn-primary"><iconify-icon icon="solar:upload-minimalistic-line-duotone"></iconify-icon> {% translate "Check / load" %}</button>
+          </form>
+        </div>
+      </div>
+      {% if history %}
+        <div class="card mb-0">
+          <div class="px-4 py-3 border-bottom"><h6 class="card-title mb-0">{% translate "Loaded before" %}</h6></div>
+          <ul class="list-group list-group-flush">
+            {% for item in history %}
+              <li class="list-group-item px-4 py-2 d-flex align-items-center gap-2 fs-3">
+                <a href="{% url 'payroll:month' %}?month={{ item.month|date:'Y-m' }}" class="fw-semibold text-capitalize">{{ item.month|date:"F Y" }}</a>
+                <span class="text-muted fs-2 text-truncate">{{ item.file_name }} · {{ item.loaded_at|date:"d.m H:i" }} · {{ item.loaded_by|default:"—" }}</span>
+                <span class="ms-auto fw-semibold text-nowrap">{% if item.credited %}$ {{ item.credited|floatformat:"2g" }}{% endif %}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="col-xl-7">
+      {% if result %}
+        <div class="card mb-3">
+          <div class="px-4 py-3 border-bottom d-flex align-items-center gap-2">
+            <h5 class="card-title mb-0 text-capitalize">{% if result.month %}{{ result.month|date:"F Y" }}{% else %}{% translate "Month not named" %}{% endif %}</h5>
+            <span class="text-muted fs-2 text-truncate">{{ result.file_name }}</span>
+            {% if form.cleaned_data.dry_run %}<span class="badge bg-info-subtle text-info ms-auto">{% translate "checked, not saved" %}</span>{% endif %}
+          </div>
+          <div class="card-body px-4 py-3">
+            <div class="row g-2 text-center">
+              <div class="col-4 col-md"><div class="fo-chip w-100 justify-content-center flex-column py-2"><b class="fs-5">{{ result.staff|length }}</b><span class="text-muted">{% translate "staff" %} ({{ result.working }} {% translate "working" %})</span></div></div>
+              <div class="col-4 col-md"><div class="fo-chip w-100 justify-content-center flex-column py-2"><b class="fs-5">{{ result.lines|length }}</b><span class="text-muted">{% translate "in the month's payroll" %}</span></div></div>
+              <div class="col-4 col-md"><div class="fo-chip w-100 justify-content-center flex-column py-2"><b class="fs-5">{{ result.debts|length }}</b><span class="text-muted">{% translate "debts" %}</span></div></div>
+              <div class="col-6 col-md"><div class="fo-chip w-100 justify-content-center flex-column py-2"><b class="fs-5">{{ result.advances|length }}</b><span class="text-muted">{% translate "advances" %}</span></div></div>
+              <div class="col-6 col-md"><div class="fo-chip w-100 justify-content-center flex-column py-2"><b class="fs-5">{{ result.drivers|length }}</b><span class="text-muted">{% translate "drivers" %}</span></div></div>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 ledger-table">
+              <thead><tr><th>{% translate "BON's departments" %}</th><th class="num">UZS</th><th class="num">USD</th><th></th></tr></thead>
+              <tbody>
+                {% for department in result.departments %}
+                  <tr class="{% if not department.counted %}text-muted{% endif %}">
+                    <td>{{ department.label }}</td>
+                    <td class="num">{{ department.uzs|floatformat:"0g" }}</td>
+                    <td class="num fw-semibold">{{ department.usd|floatformat:"2g" }}</td>
+                    <td>{% if department.counted %}<span class="badge bg-success-subtle text-success">{% translate "salaries" %}</span>{% else %}<span class="badge bg-secondary-subtle text-secondary" title="{% translate "The distributors' bonus reimbursement (with VAT): not the company's payroll." %}">{% translate "not counted" %}</span>{% endif %}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+              <tfoot>
+                <tr class="fw-bold ledger-opening"><td>{% translate "Salaries of the month" %}</td><td class="num">{{ result.total_uzs|floatformat:"0g" }}</td><td class="num">$ {{ result.total|floatformat:"2g" }}</td><td class="text-muted fs-2 fw-normal">{% if result.credit_rate %}{% translate "rate" %} {{ result.credit_rate|floatformat:"2g" }}{% endif %}</td></tr>
+              </tfoot>
+            </table>
+          </div>
+          {% if row and result.month %}
+            <div class="px-4 py-3 border-top fs-3">
+              {% translate "Now on the row" %} («{% translate "Services" %}», {% translate "credit" %}):
+              <b>{% if current %}$ {{ current.credit|floatformat:"2g" }}{% else %}—{% endif %}</b>
+              {% if current and current.credit == result.total %}<span class="badge bg-success-subtle text-success ms-1">{% translate "the same" %}</span>{% elif current %}<span class="badge bg-warning-subtle text-warning ms-1">{% translate "will change" %}</span>{% endif %}
+              {% if form.cleaned_data.dry_run %}<div class="text-muted fs-2 mt-1">{% translate "Untick «Only check, don't save» and load again to keep it all." %}</div>{% endif %}
+            </div>
+          {% endif %}
+        </div>
+      {% else %}
+        <div class="card mb-0 h-100"><div class="card-body d-flex flex-column align-items-center justify-content-center text-center text-muted p-5">
+          <iconify-icon icon="solar:document-add-line-duotone" class="fs-1 mb-2"></iconify-icon>
+          <div>{% translate "Choose the month's payroll workbook: what each sheet holds shows here before anything is saved." %}</div>
+        </div></div>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

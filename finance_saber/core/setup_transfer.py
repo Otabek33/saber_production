@@ -158,13 +158,20 @@ def export() -> dict:
          "price_currency": item.price_currency, "is_active": item.is_active}
         for item in Material.objects.order_by("kind", "name")
     ]  # fmt: skip
-    from finance_saber.production.models import Product
+    from finance_saber.production.models import ExciseGroup, Product
 
+    rows["excise"] = [
+        {"name": group.name, "note": group.note, "position": group.position,
+         "rates": [[_plain(rate.date), _plain(rate.per_liter), rate.note] for rate in group.rates.order_by("date")]}
+        for group in ExciseGroup.objects.prefetch_related("rates")
+    ]  # fmt: skip
     rows["products"] = [
         {"name": item.name, "sales_name": item.sales_name, "volume": _plain(item.volume), "position": item.position,
          "shelf_life": item.shelf_life, "is_active": item.is_active, "is_bought": item.is_bought,
+         "excise_group": item.excise_group.name if item.excise_group else None,
          "aliases": [[alias.name, alias.source] for alias in item.aliases.all()]}
-        for item in Product.objects.prefetch_related("aliases").order_by("position", "name")
+        for item in Product.objects.select_related("excise_group").prefetch_related("aliases").order_by("position",
+                                                                                                         "name")
     ]  # fmt: skip
     rows["service_recipes"] = [
         {"product": line.product.name, "service": line.material.name,
@@ -181,7 +188,8 @@ def export() -> dict:
         {"section": row.section, "name": row.name, "position": row.position, "short_name": row.short_name,
          "company_code": _plain(row.company_code), "line": line_ref(row.line), "company": company_ref(row.company),
          "opening_month": _plain(row.opening_month), "opening": _plain(row.opening),
-         "collects_vat": row.collects_vat, "collects_customs": row.collects_customs, "is_active": row.is_active,
+         "collects_vat": row.collects_vat, "collects_customs": row.collects_customs,
+         "collects_excise": row.collects_excise, "is_active": row.is_active,
          "expense_line": line_ref(row.expense_line), "expense_from": row.expense_from}
         for row in DtKtRow.objects.select_related("line", "expense_line", "company__parent")
         .order_by("section", "position", "pk")
@@ -385,14 +393,27 @@ class Loader:
                        "price": _decimal(row["price"])}  # fmt: skip
             _upsert(tally, Material, {"name": row["name"]}, values)
 
+    def excise(self, rows, tally):
+        """The excise groups by name, each with its rates per litre by month."""
+        from finance_saber.production.models import ExciseGroup, ExciseRate
+
+        for row in rows:
+            values = {"note": row["note"], "position": row["position"]}
+            group = _upsert(tally, ExciseGroup, {"name": row["name"]}, values)
+            for date, per_liter, note in row["rates"]:
+                _upsert(tally, ExciseRate, {"group": group, "date": _date(date)},
+                        {"per_liter": _decimal(per_liter), "note": note})  # fmt: skip
+
     def products(self, rows, tally):
         """Finished goods by name, with their other names; a name now a product's is no longer skipped on import."""
-        from finance_saber.production.models import Product, ProductAlias, SkippedName
+        from finance_saber.production.models import ExciseGroup, Product, ProductAlias, SkippedName
 
         for row in rows:
             values = {"sales_name": row["sales_name"], "volume": _decimal(row["volume"]), "position": row["position"],
                       "shelf_life": row["shelf_life"], "is_active": row["is_active"],
                       "is_bought": row.get("is_bought", False)}  # fmt: skip
+            if "excise_group" in row:
+                values["excise_group"] = ExciseGroup.objects.filter(name=row["excise_group"]).first()
             product = _upsert(tally, Product, {"name": row["name"]}, values)
             names = [row["name"], row["sales_name"]]
             for name, source in row.get("aliases", []):
@@ -451,6 +472,7 @@ class Loader:
                       "company_code": _decimal(row["company_code"]), "line": line, "company": company,
                       "opening_month": _date(row["opening_month"]), "opening": _decimal(row["opening"]),
                       "collects_vat": row["collects_vat"], "collects_customs": row["collects_customs"],
+                      "collects_excise": row.get("collects_excise", False),
                       "is_active": row["is_active"], "expense_line": find_line(row.get("expense_line")),
                       "expense_from": row.get("expense_from", "all")}  # fmt: skip
             _upsert(tally, DtKtRow, {"section": row["section"], "name": row["name"]}, values)
@@ -507,12 +529,13 @@ class Loader:
 
 
 SECTIONS = ("report_lines", "articles", "categories", "regions", "companies", "company_aliases", "counterparties",
-            "cash_desks", "materials", "products", "service_recipes", "landed_rules", "dtkt_rows", "service_tariffs",
-            "transfer_prices", "balance_inputs", "compensations")  # fmt: skip
+            "cash_desks", "materials", "excise", "products", "service_recipes", "landed_rules", "dtkt_rows",
+            "service_tariffs", "transfer_prices", "balance_inputs", "compensations")  # fmt: skip
 SECTION_LABELS = {
     "report_lines": "Report lines («Оборот»)", "articles": "Articles", "categories": "Categories",
     "regions": "Regions", "companies": "Companies (codes, ours)", "company_aliases": "Company aliases",
     "counterparties": "Counterparties", "cash_desks": "Cash desks", "materials": "Materials",
+    "excise": "Excise groups and rates",
     "products": "Finished goods", "service_recipes": "Services in recipes", "landed_rules": "Landed-cost rules",
     "dtkt_rows": "«Дт-Кт» rows",
     "service_tariffs": "Service tariffs", "transfer_prices": "Transfer prices",

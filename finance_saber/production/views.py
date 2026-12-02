@@ -1653,14 +1653,20 @@ class ProductCreateView(PermissionMixin, SuccessMessageMixin, CreateView):
 
 
 def moves(request):
-    """All stock movements of materials or products, filtered and paginated."""
+    """All stock movements of materials or products, filtered: each with why it happened (the product a material
+    went into, the supplier, the customer…), the totals in and out, one item's balance after each movement, and
+    the whole filtered list as an Excel download (movements.py)."""
+    from . import movements
+
     target = request.GET.get("target", "materials")
-    model, field = (ProductMove, "product") if target == "products" else (MaterialMove, "material")
+    products = target == "products"
+    model, field = (ProductMove, "product") if products else (MaterialMove, "material")
     if not request.user.has_perm(f"production.view_{model._meta.model_name}"):
         raise PermissionDenied
-    items = model.objects.select_related(field, "created_by").order_by("-date", "-id")
-    if request.GET.get("item"):
-        items = items.filter(**{f"{field}_id": request.GET["item"]})
+    items = model.objects.select_related(field, "created_by", "run__product").order_by("-date", "-id")
+    item_id = request.GET.get("item") if (request.GET.get("item") or "").isdigit() else None
+    if item_id:
+        items = items.filter(**{f"{field}_id": item_id})
     if request.GET.get("kind"):
         items = items.filter(kind=request.GET["kind"])
     date_from, date_to = parse_date(request.GET.get("from") or ""), parse_date(request.GET.get("to") or "")
@@ -1668,7 +1674,23 @@ def moves(request):
         items = items.filter(date__gte=date_from)
     if date_to:
         items = items.filter(date__lte=date_to)
+    if request.GET.get("export") == "xlsx":
+        name = _("Finished goods movements") if products else _("Material movements")
+        sheets = [movements.sheet(items, products, field)]
+        if not products:  # and what each product used of each material, by the batches' recipes
+            sheets.append(movements.by_product_sheet(item_id, date_from, date_to))
+        return exports.xlsx_response(exports.dated_filename(name), sheets)
+    totals = items.filter(is_cancelled=False).aggregate(
+        money_in=Sum("quantity", filter=Q(quantity__gt=0)), money_out=Sum("quantity", filter=Q(quantity__lt=0))
+    )
     page = Paginator(items, PAGE_SIZE).get_page(request.GET.get("page"))
+    why = movements.reasons(page.object_list, products)
+    after = movements.balances(model, field, item_id, page.object_list, date_from) if item_id else {}
+    for move in page.object_list:
+        move.why, move.balance_after = why.get(move.pk), after.get(move.pk)
+    query = request.GET.copy()
+    query.pop("page", None)
+    query["export"] = "xlsx"
     return render(
         request,
         "production/moves.html",
@@ -1677,8 +1699,12 @@ def moves(request):
             "target": target,
             "field": field,
             "kinds": model.Kind.choices,
-            "choices": (Product if target == "products" else Material).objects.all(),
+            "choices": (Product if products else Material).objects.all(),
             "can_cancel": request.user.has_perm(f"production.change_{model._meta.model_name}"),
+            "chosen": (Product if products else Material).objects.filter(pk=item_id).first() if item_id else None,
+            "total_in": totals["money_in"] or 0,
+            "total_out": -(totals["money_out"] or 0),
+            "export_url": f"?{query.urlencode()}",
         },
     )
 
