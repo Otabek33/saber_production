@@ -54,6 +54,9 @@
             <button type="button" class="btn btn-sm bg-primary-subtle text-primary" data-bs-toggle="collapse" data-bs-target="#panel-upload" aria-expanded="false" aria-controls="panel-upload">
               <iconify-icon icon="solar:upload-minimalistic-line-duotone"></iconify-icon>{% translate "Upload statement" %}
             </button>
+            <button type="button" class="btn btn-sm bg-primary-subtle text-primary" data-bs-toggle="collapse" data-bs-target="#panel-fin-turnover" aria-expanded="false" aria-controls="panel-fin-turnover">
+              <iconify-icon icon="solar:upload-minimalistic-line-duotone"></iconify-icon>{% translate "Load «Фин оборот»" %}
+            </button>
           {% endif %}
           {% if not desk.is_bank and "card" in desk.accounts and perms.cashbook.import_operations %}
             <button type="button" class="btn btn-sm bg-primary-subtle text-primary" data-bs-toggle="collapse" data-bs-target="#panel-fin-kassa" aria-expanded="false" aria-controls="panel-fin-kassa">
@@ -90,6 +93,107 @@
     </div>
   </div>
 
+  {% if corrections and perms.cashbook.add_operation and perms.cashbook.import_operations %}
+    {# The last statement's accounts whose opening differs from the books' (views.correct_opening) #}
+    <div class="card border border-warning mb-3">
+      <div class="card-body py-3 px-4">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <iconify-icon icon="solar:scale-line-duotone" class="fs-5 text-warning"></iconify-icon>
+          <h6 class="mb-0">{% translate "The opening differs from the bank's statement" %}</h6>
+          <form method="post" action="{% url 'cashbook:correct_opening' desk=desk.slug %}" class="ms-auto">
+            {% csrf_token %}<button type="submit" name="dismiss" value="1" class="btn btn-sm bg-secondary-subtle text-secondary">{% translate "Hide" %}</button>
+          </form>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-2 ledger-table">
+            <thead><tr><th>{% translate "Account" %}</th><th>{% translate "Statement from" %}</th><th class="num">{% translate "In the books" %}</th><th class="num">{% translate "At the bank" %}</th><th class="num">{% translate "Difference" %}</th><th></th></tr></thead>
+            <tbody>
+              {% for item in corrections %}
+                <tr>
+                  <td class="fw-semibold">{{ item.label }}</td>
+                  <td>{{ item.first|date:"d.m.Y" }}</td>
+                  <td class="num">{{ item.books|floatformat:"2g" }}</td>
+                  <td class="num">{{ item.opening|floatformat:"2g" }}</td>
+                  <td class="num fw-semibold {% if item.difference < 0 %}text-danger{% else %}text-success{% endif %}">{% if item.difference > 0 %}+{% endif %}{{ item.difference|floatformat:"2g" }} {{ item.currency }}</td>
+                  <td class="text-end">
+                    <form method="post" action="{% url 'cashbook:correct_opening' desk=desk.slug %}">
+                      {% csrf_token %}<input type="hidden" name="account" value="{{ item.account }}">
+                      <button type="submit" class="btn btn-sm btn-warning">{% translate "Correct to the statement" %}</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="text-muted fs-2">{% translate "First look for what is missing or loaded twice (earlier statements, «Фин оборот»). What is left is booked as «Корректировка остатка (+/−)» the day before the statement: a bookkeeping entry, not money in or out. If that day is closed, it goes on the first open day." %}</div>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if asia_check and perms.cashbook.import_operations %}
+    {# The last «Фин оборот»: «Asia» against the bank's lines, month by month (fin_turnover.reconcile) #}
+    <div class="card border border-danger mb-3">
+      <div class="card-body py-3 px-4">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <iconify-icon icon="solar:scale-line-duotone" class="fs-5 text-danger"></iconify-icon>
+          <h6 class="mb-0">{% translate "«Asia» and the bank differ" %}</h6>
+          <form method="post" action="{% url 'cashbook:correct_opening' desk=desk.slug %}" class="ms-auto">
+            {% csrf_token %}<button type="submit" name="dismiss_asia" value="1" class="btn btn-sm bg-secondary-subtle text-secondary">{% translate "Hide" %}</button>
+          </form>
+        </div>
+        {% if asia_check.months %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-3 ledger-table">
+              <thead><tr><th>{% translate "Month" %}</th><th class="num">{% translate "Money in" %}: «Asia»</th><th class="num">{% translate "bank" %}</th><th class="num">{% translate "Difference" %}</th><th class="num">{% translate "Money out" %}: «Asia»</th><th class="num">{% translate "bank" %}</th><th class="num">{% translate "Difference" %}</th></tr></thead>
+              <tbody>
+                {% for month in asia_check.months %}
+                  <tr>
+                    <td class="fw-semibold text-capitalize"><a href="?date_from={{ month.month|date:'Y-m-d' }}&date_to={{ month.month|date:'Y-m-t' }}">{{ month.month|date:"F Y" }}</a></td>
+                    <td class="num">{{ month.asia_in|floatformat:"2g" }}</td><td class="num">{{ month.bank_in|floatformat:"2g" }}</td>
+                    <td class="num fw-semibold{% if month.in %} text-danger{% endif %}">{% if month.in %}{{ month.in|floatformat:"2g" }}{% endif %}</td>
+                    <td class="num">{{ month.asia_out|floatformat:"2g" }}</td><td class="num">{{ month.bank_out|floatformat:"2g" }}</td>
+                    <td class="num fw-semibold{% if month.out %} text-danger{% endif %}">{% if month.out %}{{ month.out|floatformat:"2g" }}{% endif %}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+        <div class="row g-3">
+          <div class="col-xl-6">
+            <h6 class="fs-3">{% blocktranslate with count=asia_check.missing_count %}In «Asia», not in the bank: {{ count }}{% endblocktranslate %}</h6>
+            <div class="table-responsive" style="max-height: 360px">
+              <table class="table table-sm align-middle mb-0 ledger-table fs-2">
+                <thead><tr><th>{% translate "Date" %}</th><th class="num">{% translate "Money in" %}</th><th class="num">{% translate "Money out" %}</th><th>{% translate "Code" %}</th><th>{% translate "From / to" %}</th></tr></thead>
+                <tbody>
+                  {% for row in asia_check.missing %}
+                    <tr title="{{ row.note }}"><td>{{ row.date|date:"d.m.Y" }}</td><td class="num">{{ row.money_in|default_if_none:""|floatformat:"2g" }}</td><td class="num">{{ row.money_out|default_if_none:""|floatformat:"2g" }}</td><td>{{ row.code }}</td><td>{{ row.reference|truncatechars:60 }}</td></tr>
+                  {% empty %}<tr><td colspan="5" class="text-muted">—</td></tr>{% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="col-xl-6">
+            <h6 class="fs-3">{% blocktranslate with count=asia_check.extra_count %}In the bank, not in «Asia»: {{ count }}{% endblocktranslate %}</h6>
+            <div class="table-responsive" style="max-height: 360px">
+              <table class="table table-sm align-middle mb-0 ledger-table fs-2">
+                <thead><tr><th>{% translate "Date" %}</th><th>{% translate "Type" %}</th><th class="num">{% translate "Amount" %}</th><th>{% translate "Counterparty" %}</th><th></th></tr></thead>
+                <tbody>
+                  {% for operation in asia_check.extra %}
+                    <tr title="{{ operation.note }}"><td>{{ operation.date|date:"d.m.Y" }}</td><td>{{ operation.get_kind_display }}</td><td class="num">{{ operation.amount|floatformat:"2g" }}</td><td>{{ operation.counterparty|default:"—"|truncatechars:40 }}</td>
+                      <td>{% if perms.cashbook.change_operation %}<a href="{% url 'cashbook:operation_edit' desk=desk.slug pk=operation.pk %}" class="text-primary"><iconify-icon icon="solar:pen-2-line-duotone"></iconify-icon></a>{% endif %}</td></tr>
+                  {% empty %}<tr><td colspan="5" class="text-muted">—</td></tr>{% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div class="text-muted fs-2 mt-2">{% blocktranslate with shifted=asia_check.shifted days=5 %}Each «Asia» row is looked for in the bank on its day with the same amount and direction; {{ shifted }} were found up to {{ days }} days apart and are not listed. Missing from the bank: load that month's statement, or enter the line. In the bank only: a duplicate or a line «Asia» doesn't have — check it and cancel what is wrong.{% endblocktranslate %}</div>
+      </div>
+    </div>
+  {% endif %}
+
   {% if desk.is_bank and perms.cashbook.import_operations %}
     {# Bank: upload the day's statement; lines already recorded are skipped #}
     <div class="collapse" id="panel-upload">
@@ -108,9 +212,15 @@
           <p class="text-muted fs-2 mb-0">
             {% translate "The bank's daily .xlsx export (columns Дата, Счет/ИНН, № док, Оборот Дебет, Оборот Кредит, Назначение платежа). Lines already recorded are skipped, and known counterparties are classified automatically." %}
           </p>
-          {# «Фин оборот»: the bank's sub-accounts (block, USD, export, RUB) and the months before this desk starts #}
+        </div>
+      </div>
+    </div>
+    {# «Фин оборот»: the bank's sub-accounts (block, USD, export, RUB) and the months before this desk starts #}
+    <div class="collapse" id="panel-fin-turnover">
+      <div class="card mb-3">
+        <div class="card-body py-3 px-4">
           <form method="post" action="{% url 'cashbook:fin_turnover_upload' desk=desk.slug %}" enctype="multipart/form-data"
-                class="row g-2 align-items-end form-compact mt-3 pt-3 border-top">
+                class="row g-2 align-items-end form-compact">
             {% csrf_token %}
             <div class="col-12 col-md">
               <label class="form-label" for="fin-turnover-file">{% translate "«Фин оборот» workbook (.xlsx)" %}</label>
@@ -122,6 +232,7 @@
           </form>
           <p class="text-muted fs-2 mb-0 mt-2">
             {% translate "Loads the sheets «Азия блок», «Азия USD», «Азия экспорт» and «RUBL»: reservations, conversions, payments to import suppliers and export proceeds. Each row's код picks its category and company. Rows already here are skipped, so load the file every month." %}
+            {% translate "«Asia» is the main account's statement for every month with no bank statement here (before the first one, with the workbook's opening balance); its codes give each line its article and company. In months with a statement it only files the bank's lines by their codes." %}
           </p>
         </div>
       </div>

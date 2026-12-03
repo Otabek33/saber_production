@@ -30,11 +30,13 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django.db import transaction
+from django.db.models import Q
 
 from . import bank
 from .company_codes import FIRST_COMPANY_CODE, NOT_COMPANIES
 from .models import (
     ACCOUNT_CURRENCY,
+    BOOKKEEPING_ARTICLES,
     Account,
     Article,
     ArticleKind,
@@ -63,6 +65,7 @@ COLUMNS = {
 }
 RATE_COLUMNS = ("Курс рубл", "Курс")
 TRANSFER_CODES = {Decimal(70), Decimal(71), Decimal(72)}  # конвертация, обмен валюты, переброска
+ZERO = Decimal(0)
 OPENING_CODE = Decimal(150)
 OPENING_ARTICLE = "Начальный остаток"
 CONVERSION_ARTICLE = "Конвертация"  # made by migration 0019, with these categories
@@ -310,7 +313,8 @@ class Loader:
     def category(self, article_name: str, name: str, kind: str) -> Category:
         key = (article_name, name)
         if key not in self._categories:
-            article, _ = Article.objects.get_or_create(name=article_name, defaults={"kind": kind, "position": 900})
+            article, _ = Article.objects.get_or_create(name=article_name, defaults={
+                "kind": kind, "position": 900, "in_cash_flow": article_name not in BOOKKEEPING_ARTICLES})  # fmt: skip
             self._categories[key] = Category.objects.get_or_create(article=article, name=name)[0]
         return self._categories[key]
 
@@ -578,56 +582,44 @@ class Loader:
             self.result.created[row.sheet] += 1
 
     def main_account(self, workbook: Workbook, rows: list[Row], main_legs: set):
-        """«Asia» rows of the months before «Банк» starts here, as bank statement lines."""
-        first = (
+        """«Asia» rows of the months «Банк» has no statement for, as bank statement lines: the months before its first
+        statement (with the workbook's opening balance) and any month between with none. A month with statement
+        lines is the bank's own and «Asia» only codes them (learn_codes)."""
+        from finance_saber.production import periods
+
+        bank_lines = (
             self.desk.operations.posted()
             .filter(account=Account.BANK)
             .exclude(source__startswith="fin:")
-            .order_by("date")
-            .first()
+            .exclude(source__startswith="correction:")
+            .exclude(category__article__name=OPENING_ARTICLE)
         )
-        if first is None:
+        statement_months = set(bank_lines.dates("date", "month"))
+        start = min(statement_months, default=None)
+        wanted = [row for row in rows if row.date.replace(day=1) not in statement_months]
+        if not wanted:
             return
-        start = first.date.replace(day=1)
-        earlier = [row for row in rows if row.date < start]
-        if not earlier:
-            return
-        opening = (
-            self.desk.operations.posted()
-            .filter(account=Account.BANK, kind=Kind.INCOME, date=first.date, category__article__name=OPENING_ARTICLE)
-            .first()
-        )
-        net = sum((row.money_in or 0) - (row.money_out or 0) for row in earlier)
-        if opening is None or workbook.opening is None or abs(workbook.opening + net - opening.amount) > 1:
+        until = periods.closed_until()
+        closed = sorted({row.date.replace(day=1) for row in wanted if until is not None and row.date <= until})
+        if closed:
             self.problem(
                 None,
-                f"«Asia» до {start:%m.%Y} не загружен: остаток на начало «Банка» не совпадает с файлом "
-                f"({workbook.opening} + {net} ≠ {opening.amount if opening else '—'})",
+                "«Asia» за " + ", ".join(f"{month:%m.%Y}" for month in closed) + f" не загружен: период до "
+                f"{until:%d.%m.%Y} закрыт. Администратор открывает его, файл загружается ещё раз, и период "
+                f"закрывается снова.",
             )
+            wanted = [row for row in wanted if row.date > until]
+        earlier = [row for row in wanted if start is None or row.date < start]
+        if earlier and len(earlier) == len([row for row in rows if start is None or row.date < start]):
+            if not self.opening(workbook, earlier, start):
+                wanted = [row for row in wanted if start is not None and row.date >= start]
+        elif earlier:  # part of them closed: the opening can't be moved before them
+            wanted = [row for row in wanted if start is not None and row.date >= start]
+        if not wanted:
             return
-        # The workbook's own opening balance replaces the one «Банк» started from.
-        first_day = min(row.date for row in earlier).replace(day=1) - datetime.timedelta(days=1)
-        if workbook.opening and self.source(f"{Account.BANK}:opening:{first_day:%Y%m%d}"):
-            self.save(
-                Operation(
-                    desk=self.desk,
-                    kind=Kind.INCOME,
-                    date=first_day,
-                    category=opening.category,
-                    account=Account.BANK,
-                    amount=workbook.opening,
-                    note=f"Начальный остаток из «Фин оборот» (вместо {opening.date:%d.%m.%Y})",
-                    source=f"fin:{Account.BANK}:opening:{first_day:%Y%m%d}",
-                    created_by=self.user,
-                )
-            )
-        opening.is_cancelled = True
-        opening.note = f"{opening.note} — заменён остатком из «Фин оборот»"[:500]
-        opening.save(update_fields=["is_cancelled", "note", "updated_at"])
-        self.result.opening_moved = True
         legs = Counter(main_legs)
         lines, seen = [], Counter()
-        for row in earlier:
+        for row in wanted:
             leg = (row.date, row.amount, row.kind)
             if legs[leg]:
                 legs[leg] -= 1
@@ -648,7 +640,58 @@ class Loader:
         report = bank.record_lines(self.desk, lines, self.user)
         self.result.created[MAIN_SHEET] += report.created
         self.result.duplicates += report.duplicates
-        self.result.main_months = sorted({row.date.replace(day=1) for row in earlier})
+        self.result.main_months = sorted({row.date.replace(day=1) for row in wanted})
+
+    def opening(self, workbook: Workbook, earlier: list[Row], start: datetime.date | None) -> bool:
+        """The workbook's opening balance before «Asia»'s first month, in place of the one «Банк» started from
+        (which has to be what those months add up to). False: they don't agree, the months are not loaded."""
+        opening = None
+        if start is not None:
+            first = (self.desk.operations.posted().filter(account=Account.BANK, date__gte=start)
+                     .exclude(source__startswith="fin:").order_by("date").first())  # fmt: skip
+            opening = (
+                self.desk.operations.posted()
+                .filter(
+                    account=Account.BANK, kind=Kind.INCOME, date=first.date, category__article__name=OPENING_ARTICLE
+                )
+                .first()
+            )
+        net = sum((row.money_in or 0) - (row.money_out or 0) for row in earlier)
+        # With no opening balance of its own («Банк» began from its first statement), the workbook's opening and
+        # its earlier months are that balance: nothing to check them against.
+        if workbook.opening is None or (opening is not None and abs(workbook.opening + net - opening.amount) > 1):
+            month = f"{start:%m.%Y}" if start else "—"
+            self.problem(
+                None,
+                f"«Asia» до {month} не загружен: остаток на начало «Банка» не совпадает с файлом "
+                f"({workbook.opening} + {net} ≠ {opening.amount if opening else '—'})",
+            )
+            return False
+        first_day = min(row.date for row in earlier).replace(day=1) - datetime.timedelta(days=1)
+        category = opening.category if opening is not None else self.category(OPENING_ARTICLE, OPENING_ARTICLE,
+                                                                               Kind.INCOME)  # fmt: skip
+        if workbook.opening and self.source(f"{Account.BANK}:opening:{first_day:%Y%m%d}"):
+            self.save(
+                Operation(
+                    desk=self.desk,
+                    kind=Kind.INCOME,
+                    date=first_day,
+                    category=category,
+                    account=Account.BANK,
+                    amount=workbook.opening,
+                    note=f"Начальный остаток из «Фин оборот» (вместо {opening.date:%d.%m.%Y})"
+                    if opening is not None
+                    else "Начальный остаток из «Фин оборот»",
+                    source=f"fin:{Account.BANK}:opening:{first_day:%Y%m%d}",
+                    created_by=self.user,
+                )
+            )
+        if opening is not None:
+            opening.is_cancelled = True
+            opening.note = f"{opening.note} — заменён остатком из «Фин оборот»"[:500]
+            opening.save(update_fields=["is_cancelled", "note", "updated_at"])
+        self.result.opening_moved = True
+        return True
 
 
 @transaction.atomic
@@ -796,3 +839,107 @@ def learn_codes(workbook: Workbook, desk: CashDesk) -> Learned:
             counterparty.save(update_fields=["category"])
             learned.counterparties += 1
     return learned
+
+
+# --- «Asia» against the bank's own lines ---------------------------------------------------------
+
+
+SHIFT_DAYS = 5  # «Asia» and the bank's statement may date the same payment this many days apart
+
+
+@dataclass
+class MonthCheck:
+    month: datetime.date
+    asia_in: Decimal
+    asia_out: Decimal
+    bank_in: Decimal
+    bank_out: Decimal
+
+    @property
+    def ok(self) -> bool:
+        return abs(self.asia_in - self.bank_in) < 1 and abs(self.asia_out - self.bank_out) < 1
+
+
+@dataclass
+class Reconciliation:
+    months: list = field(default_factory=list)  # [MonthCheck] of every month «Asia» has rows for
+    missing: list = field(default_factory=list)  # [Row] of «Asia» with no bank line of its day, amount and direction
+    extra: list = field(default_factory=list)  # [Operation] on the main account with no «Asia» row like it
+    shifted: list = field(default_factory=list)  # [(Row, Operation)]: the same money, a few days apart
+
+    @property
+    def differing(self) -> list:
+        return [month for month in self.months if not month.ok]
+
+
+def _received(operation: Operation, side: str) -> Decimal:
+    """What a line moved on the main account: a transfer into it, the amount it received."""
+    if side == "in" and operation.kind == Kind.TRANSFER and operation.to_amount:
+        return operation.to_amount
+    return operation.amount
+
+
+def reconcile(workbook: Workbook, desk: CashDesk) -> Reconciliation:
+    """The main account month by month: what «Asia» has in and out against the bank desk's lines (income and
+    transfers in, expenses and transfers out; the opening and balance corrections aside), and the rows of
+    each side the other has no line of the same day, amount and direction for."""
+    from collections import defaultdict
+
+    rows = [row for row in workbook.rows.get(MAIN_SHEET, []) if row.code != OPENING_CODE and row.amount]
+    result = Reconciliation()
+    if not rows:
+        return result
+    months = sorted({row.date.replace(day=1) for row in rows})
+    last = _month_end(months[-1])
+    bookkeeping = Q(category__article__name__in=BOOKKEEPING_ARTICLES)
+    operations = (
+        desk.operations.posted()
+        .filter(date__gte=months[0], date__lte=last)
+        .filter(Q(account=Account.BANK) | Q(to_account=Account.BANK))
+        .exclude(bookkeeping)
+        .select_related("counterparty")
+        .order_by("date", "pk")
+    )
+    lines = defaultdict(list)  # (day, amount, "in"/"out"): [operation]
+    totals = defaultdict(lambda: [ZERO, ZERO])
+    for operation in operations:
+        month = operation.date.replace(day=1)
+        if operation.account == Account.BANK and operation.kind == Kind.INCOME:
+            side, amount = "in", operation.amount
+        elif operation.to_account == Account.BANK and operation.kind == Kind.TRANSFER:
+            side, amount = "in", operation.to_amount or operation.amount
+        elif operation.account == Account.BANK:
+            side, amount = "out", operation.amount
+        else:
+            continue
+        totals[month][0 if side == "in" else 1] += amount
+        lines[(operation.date, amount, side)].append(operation)
+    asia = defaultdict(lambda: [ZERO, ZERO])
+    for row in rows:
+        side = "in" if row.money_in else "out"
+        asia[row.date.replace(day=1)][0 if side == "in" else 1] += row.amount
+        found = lines.get((row.date, row.amount, side))
+        if found:
+            found.pop(0)
+        else:
+            result.missing.append(row)
+    extra = sorted((operation for found in lines.values() for operation in found),
+                   key=lambda operation: (operation.date, operation.pk))  # fmt: skip
+    sides = {}  # operation pk: "in"/"out"
+    for (_day, _amount, side), found in lines.items():
+        for operation in found:
+            sides[operation.pk] = side
+    missing = []
+    for row in result.missing:  # the same amount and direction a few days apart: the books' date differs
+        side = "in" if row.money_in else "out"
+        twin = next((operation for operation in extra if sides[operation.pk] == side
+                     and abs((operation.date - row.date).days) <= SHIFT_DAYS
+                     and _received(operation, side) == row.amount), None)  # fmt: skip
+        if twin is None:
+            missing.append(row)
+        else:
+            extra.remove(twin)
+            result.shifted.append((row, twin))
+    result.missing, result.extra = missing, extra
+    result.months = [MonthCheck(month, *asia[month], *totals[month]) for month in months]
+    return result

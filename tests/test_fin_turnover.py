@@ -361,3 +361,75 @@ def test_every_month_has_the_same_rows_and_new_ones_join_by_themselves(bank_desk
     rows = {row.slug: row for _group, items in turnover.build(day(2026, 5, 1)).groups for row in items}
     assert rows[f"line:{line.pk}"].subgroup == "Импорт"
     assert rows["company:149.5"].label == "NEW LOCAL MCHJ"
+
+
+def test_with_no_opening_in_the_bank_the_earlier_months_bring_it(bank_desk):
+    """«Банк» started from its first statement with no opening balance: «Asia»'s opening and its earlier months
+    become it — the server's case, where loading stopped with «≠ —»."""
+    bank_desk.operations.filter(category__article__name="Начальный остаток").delete()
+    result = fin_turnover.load(fin_turnover.read(workbook()), bank_desk)
+    assert result.problems == [] and result.main_months == [day(2026, 3, 1)]
+    opening = bank_desk.operations.get(source__startswith="fin:bank:opening:")
+    assert (opening.date, opening.amount, opening.note) == (
+        day(2026, 2, 28),
+        D(1000000),
+        "Начальный остаток из «Фин оборот»",
+    )
+    assert not opening.category.article.in_cash_flow
+    # At April's start the books hold what the workbook does: 1 000 000 + March's 50 000 000 − 39 000 000.
+    assert balances(bank_desk.operations.filter(date__lt=day(2026, 4, 1)))[Account.BANK] == D(12000000)
+
+
+def test_earlier_months_in_a_closed_period_are_not_loaded_but_said(bank_desk):
+    from finance_saber.production.models import ClosedPeriod
+
+    bank_desk.operations.filter(category__article__name="Начальный остаток").delete()
+    ClosedPeriod.objects.create(closed_until=day(2026, 3, 5))  # «Asia»'s first row
+    result = fin_turnover.load(fin_turnover.read(workbook()), bank_desk)
+    assert any("закрыт" in text for _sheet, _row, text in result.problems)
+    assert not bank_desk.operations.filter(source__startswith="fin:bank:opening:").exists()
+    assert not bank_desk.operations.filter(date=day(2026, 3, 5)).exists()  # «Asia»'s own rows wait
+
+
+def test_asia_is_the_bank_statement_for_every_month_without_one(bank_desk):
+    """No statement loaded at all: «Asia» is the main account's statement, its codes giving the categories."""
+    bank_desk.operations.all().delete()
+    result = fin_turnover.load(fin_turnover.read(workbook()), bank_desk)
+    assert not [text for _sheet, _row, text in result.problems if "Asia" in text]
+    assert result.main_months == [day(2026, 3, 1), day(2026, 4, 1)]
+    assert bank_desk.operations.get(source__startswith="fin:bank:opening:").amount == D(1000000)
+    customer = bank_desk.operations.get(date=day(2026, 3, 5))
+    assert customer.counterparty.inn == "301234567" and customer.kind == Kind.INCOME
+    # April's reservation is one transfer to the block, not a second line of the main account.
+    april = bank_desk.operations.filter(date=day(2026, 4, 2), account=Account.BANK)
+    assert [(operation.kind, operation.to_account) for operation in april] == [(Kind.TRANSFER, Account.BANK_BLOCK)]
+    again = fin_turnover.load(fin_turnover.read(workbook()), bank_desk)
+    assert again.created[fin_turnover.MAIN_SHEET] == 0
+
+
+def test_asia_against_the_bank_month_by_month(client, finance, bank_desk):
+    """After loading, what «Asia» has that the bank lacks and the other way round, a few days' shift aside."""
+    fin_turnover.load(fin_turnover.read(workbook()), bank_desk)
+    paid = bank_desk.operations.get(date=day(2026, 3, 5))
+    paid.is_cancelled = True
+    paid.save()
+    stray = Operation.objects.create(desk=bank_desk, category=paid.category, kind=Kind.EXPENSE, account=Account.BANK,
+                                     date=day(2026, 3, 7), amount=D(777))  # fmt: skip
+    shifted = bank_desk.operations.get(date=day(2026, 3, 10), account=Account.BANK)
+    shifted.date = day(2026, 3, 12)  # the bank dates the reservation two days later
+    shifted.save()
+    check = fin_turnover.reconcile(fin_turnover.read(workbook()), bank_desk)
+    assert [row.date for row in check.missing] == [day(2026, 3, 5)]
+    sale = bank_desk.operations.get(date=day(2026, 4, 21))  # the sheet here has no «Asia» row for it
+    assert check.extra == [stray, sale] and len(check.shifted) == 1
+    march, _april = check.differing
+    assert (march.month, march.asia_in - march.bank_in, march.asia_out - march.bank_out) == (
+        day(2026, 3, 1), D(50000000), D(-777))  # fmt: skip
+
+    client.force_login(finance)
+    upload = SimpleUploadedFile("fin.xlsx", workbook().getvalue())
+    client.post(reverse("cashbook:fin_turnover_upload", kwargs={"desk": "bank"}), {"file": upload})
+    card = client.get(reverse("cashbook:operations", kwargs={"desk": "bank"})).context["asia_check"]
+    assert (card["missing_count"], card["extra"]) == (1, [stray, sale])
+    client.post(reverse("cashbook:correct_opening", kwargs={"desk": "bank"}), {"dismiss_asia": "1"})
+    assert client.get(reverse("cashbook:operations", kwargs={"desk": "bank"})).context["asia_check"] is None

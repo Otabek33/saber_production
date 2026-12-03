@@ -140,3 +140,30 @@ def test_a_counterparty_category_wins_over_its_article(desk):
     digital = Category.objects.create(article=article, name="Digital marketing")
     agency = Counterparty.objects.create(reference="A/3/Агентство", name="Агентство", article=article, category=digital)
     assert bank.bank_category(desk, agency, Kind.EXPENSE)[0] == digital
+
+
+def test_the_opening_is_corrected_to_the_statement(client, finance, desk):
+    """The books start the period 600 000 short: the button books the difference the day before it."""
+    desk.operations.update(amount=D(400000))
+    client.force_login(finance)
+    upload = SimpleUploadedFile("CBreport21.xls", statement())
+    client.post(reverse("cashbook:statement_upload", kwargs={"desk": "bank"}), {"file": upload})
+    page = client.get(reverse("cashbook:operations", kwargs={"desk": "bank"}))
+    [item] = page.context["corrections"]
+    assert (item["account"], item["difference"]) == (Account.BANK, D(600000))
+    client.post(reverse("cashbook:correct_opening", kwargs={"desk": "bank"}), {"account": Account.BANK})
+    correction = desk.operations.get(source__startswith="correction:")
+    assert (correction.kind, correction.date, correction.amount) == (Kind.INCOME, datetime.date(2026, 9, 30), 600000)
+    assert correction.category.article.name == "Корректировка остатка (+)"
+    assert not correction.category.article.in_cash_flow
+    assert not client.get(reverse("cashbook:operations", kwargs={"desk": "bank"})).context["corrections"]
+
+
+def test_a_closed_day_puts_the_correction_on_the_first_open_one(desk, finance):
+    from finance_saber.production.models import ClosedPeriod
+
+    ClosedPeriod.objects.create(closed_until=datetime.date(2026, 9, 30))
+    done = bank_report.correct_opening(desk, Account.BANK, datetime.date(2026, 10, 1), D(900000), user=finance)
+    assert done.moved and done.operation.date == datetime.date(2026, 10, 1)
+    assert (done.operation.kind, done.operation.amount) == (Kind.EXPENSE, D(100000))
+    assert bank_report.correct_opening(desk, Account.BANK, datetime.date(2026, 10, 2), D(900000)).operation is None

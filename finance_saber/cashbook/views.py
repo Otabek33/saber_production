@@ -236,6 +236,8 @@ class OperationListView(PermissionMixin, DeskMixin, TemplateView):
         if self.desk.is_bank:
             kwargs.setdefault("upload_form", StatementUploadForm())
             kwargs["unclassified_count"] = bank.unclassified_counterparties().count()
+            kwargs["corrections"] = _pending_corrections(self.request, self.desk)
+            kwargs["asia_check"] = _asia_check(self.request, self.desk)
 
         # Pages of PAGE_SIZE rows, opening on the last (newest) one. Each page starts
         # with the balance carried over from the rows before it.
@@ -407,6 +409,16 @@ def upload_fin_turnover(request, desk):
         messages.error(request, _("This isn't the «Фин оборот» workbook: it needs the sheets «Asia» and «Азия блок»."))
         return redirect(desk)
     result = fin_turnover.load(workbook, desk, user=request.user)
+    check = fin_turnover.reconcile(workbook, desk)
+    request.session[ASIA_CHECK_KEY % desk.slug] = {
+        "months": [[str(month.month), str(month.asia_in), str(month.asia_out), str(month.bank_in), str(month.bank_out)]
+                   for month in check.differing],
+        "missing": [[str(row.date), str(row.money_in or ""), str(row.money_out or ""),
+                     format(row.code.normalize(), "f") if row.code is not None else "", row.reference, row.note]
+                    for row in check.missing[:ASIA_CHECK_ROWS]],
+        "extra": [operation.pk for operation in check.extra[:ASIA_CHECK_ROWS]],
+        "counts": [len(check.missing), len(check.extra), len(check.shifted)],
+    }  # fmt: skip
     messages.success(request, _(
         "«Фин оборот» loaded: %(created)s operations added (%(transfers)s of them transfers between the bank's "
         "accounts), %(converted)s bank lines turned into the transfers they were, %(duplicates)s already there."
@@ -445,6 +457,84 @@ def upload_fin_turnover(request, desk):
     return redirect(desk)
 
 
+CORRECTIONS_KEY = "bank_corrections:%s"
+ASIA_CHECK_KEY = "asia_check:%s"  # the last «Фин оборот»'s «Asia» against the bank (fin_turnover.reconcile)
+ASIA_CHECK_ROWS = 200
+
+
+def _asia_check(request, desk) -> dict | None:
+    """The last «Фин оборот»'s «Asia» against the bank, for the card on the bank page; None: nothing differs."""
+    data = request.session.get(ASIA_CHECK_KEY % desk.slug)
+    if not data or not (data["months"] or data["missing"] or data["extra"]):
+        return None
+    months = []
+    for month, asia_in, asia_out, bank_in, bank_out in data["months"]:
+        asia_in, asia_out, bank_in, bank_out = map(Decimal, (asia_in, asia_out, bank_in, bank_out))
+        months.append({"month": parse_date(month), "asia_in": asia_in, "bank_in": bank_in, "in": asia_in - bank_in,
+                       "asia_out": asia_out, "bank_out": bank_out, "out": asia_out - bank_out})  # fmt: skip
+    missing = [{"date": parse_date(day), "money_in": Decimal(money_in) if money_in else None,
+                "money_out": Decimal(money_out) if money_out else None, "code": code, "reference": reference,
+                "note": note} for day, money_in, money_out, code, reference, note in data["missing"]]  # fmt: skip
+    extra = list(desk.operations.filter(pk__in=data["extra"]).select_related("counterparty", "category__article")
+                 .order_by("date", "pk"))  # fmt: skip
+    missing_count, extra_count, shifted = data["counts"]
+    return {"months": months, "missing": missing, "extra": extra, "missing_count": missing_count,
+            "extra_count": extra_count, "shifted": shifted}  # fmt: skip
+
+
+def _pending_corrections(request, desk) -> list:
+    """The last statement's accounts whose opening differs from the books': for the «Correct to the statement» card."""
+    labels = dict(Account.choices)
+    found = []
+    for item in request.session.get(CORRECTIONS_KEY % desk.slug, []):
+        opening, books = Decimal(item["opening"]), Decimal(item["books"])
+        found.append({**item, "label": labels.get(item["account"], item["account"]),
+                      "currency": ACCOUNT_CURRENCY.get(item["account"], ""), "first": parse_date(item["first"]),
+                      "opening": opening, "books": books, "difference": opening - books})  # fmt: skip
+    return found
+
+
+@require_POST
+@permission(view="cashbook.view_operation", change=("cashbook.add_operation", "cashbook.import_operations"))
+def correct_opening(request, desk):
+    """Bring an account's balance before the last statement to the bank's opening: one «Корректировка остатка»
+    entry (bank_report.correct_opening). Only what the uploaded statement said: the figures stay in the session."""
+    desk = get_object_or_404(CashDesk, slug=desk, is_active=True, kind="bank")
+    key = CORRECTIONS_KEY % desk.slug
+    pending = request.session.get(key, [])
+    if request.POST.get("dismiss"):
+        request.session.pop(key, None)
+        return redirect(desk)
+    if request.POST.get("dismiss_asia"):
+        request.session.pop(ASIA_CHECK_KEY % desk.slug, None)
+        return redirect(desk)
+    account = request.POST.get("account", "")
+    item = next((item for item in pending if item["account"] == account), None)
+    if item is None:
+        messages.error(request, _("Upload the bank's statement again: its figures are no longer here."))
+        return redirect(desk)
+    first = parse_date(item["first"])
+    done = bank_report.correct_opening(desk, account, first, Decimal(item["opening"]), user=request.user)
+    request.session[key] = [other for other in pending if other is not item]
+    label = dict(Account.choices).get(account, account)
+    if done.operation is None:
+        messages.info(request, _("%(account)s: the books agree with the bank already.") % {"account": label})
+        return redirect(desk)
+    text = _("%(account)s: corrected by %(amount)s %(currency)s on %(day)s («%(article)s»); the balance before "
+             "%(first)s is the bank's now.")  # fmt: skip
+    if done.moved:
+        text = _("%(account)s: corrected by %(amount)s %(currency)s on %(day)s («%(article)s») — the days before are "
+                 "closed, so the books agree with the bank from that day's end.")  # fmt: skip
+    sign = "" if done.operation.kind == Kind.INCOME else "−"
+    messages.success(request, text % {
+        "account": label, "currency": ACCOUNT_CURRENCY.get(account, ""),
+        "amount": sign + formats.number_format(done.operation.amount, 2, force_grouping=True),
+        "day": formats.date_format(done.operation.date, "d.m.Y"), "first": formats.date_format(first, "d.m.Y"),
+        "article": done.operation.category.article.name,
+    })  # fmt: skip
+    return redirect(desk)
+
+
 def _record_bank_report(request, desk, content: bytes):
     """Record «ABS/Клиент-Банк»'s statement of all accounts and say how each account compares."""
     try:
@@ -453,6 +543,12 @@ def _record_bank_report(request, desk, content: bytes):
         messages.error(request, _("Couldn't read the statement: it has no account sections («Cчет: …»)."))
         return redirect(desk)
     result = bank_report.record(sections, desk, user=request.user)
+    # The accounts whose opening differs from the bank's: offered a correction on the desk page (correct_opening).
+    request.session[CORRECTIONS_KEY % desk.slug] = [
+        {"account": check.account, "first": check.first.isoformat(), "opening": str(check.opening),
+         "books": str(check.books_opening)}
+        for check in result.checks if check.first and check.opening_difference
+    ]  # fmt: skip
     messages.success(request, _(
         "Statement recorded: %(created)s operations added (%(transfers)s transfers and conversions), %(found)s "
         "were in the books already, %(converted)s expenses turned into the transfers they were."

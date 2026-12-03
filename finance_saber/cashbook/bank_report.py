@@ -36,7 +36,18 @@ from django.db import transaction
 
 from . import bank
 from .ledger import balances
-from .models import Account, Article, ArticleKind, CashDesk, Category, Counterparty, Kind, Operation
+from .models import (
+    ACCOUNT_CURRENCY,
+    BOOKKEEPING_ARTICLES,
+    Account,
+    Article,
+    ArticleKind,
+    CashDesk,
+    Category,
+    Counterparty,
+    Kind,
+    Operation,
+)
 
 CENT = Decimal("0.01")
 # (balance account, currency code) of an account number -> the desk's account.
@@ -134,6 +145,7 @@ class Check:
     books_opening: Decimal
     closing: Decimal
     books_closing: Decimal
+    first: datetime.date | None = None  # the statement's first day: its opening is the balance before it
 
     @property
     def opening_difference(self) -> Decimal:
@@ -527,5 +539,58 @@ def record(sections: list[Section], desk: CashDesk, user=None) -> Result:
         first = section.date_from or min((line.date for line in section.lines), default=last)
         opening = balances(desk.operations.filter(date__lt=first))[section.account]
         closing = balances(desk.operations.filter(date__lte=last))[section.account]
-        result.checks.append(Check(section.account, section.opening, opening, section.closing, closing))
+        result.checks.append(Check(section.account, section.opening, opening, section.closing, closing, first))
     return result
+
+
+CORRECTION = {Kind.INCOME: ("Корректировка остатка (+)", "Сверка с выпиской банка"),
+              Kind.EXPENSE: ("Корректировка остатка (−)", "Сверка с выпиской банка")}  # fmt: skip
+
+
+@dataclass
+class Correction:
+    operation: Operation | None  # None: the books agree with the bank already
+    asked: datetime.date  # the day the bank's opening is at the end of
+    moved: bool = False  # that day is in the closed period: dated on the first open day instead
+
+
+def correct_opening(desk: CashDesk, account: str, first: datetime.date, bank_opening: Decimal,
+                    user=None) -> Correction:  # fmt: skip
+    """Make the books' balance of ``account`` before ``first`` the bank's statement's opening: one «Корректировка
+    остатка» entry (bookkeeping, not money in or out) for the difference, dated the day before — or, that day being
+    in the closed period, the first open day (the books then agree from that day's end)."""
+    from finance_saber.production import periods
+
+    asked = first - datetime.timedelta(days=1)
+    books = balances(desk.operations.filter(date__lt=first))[account]
+    difference = (bank_opening - books).quantize(Decimal("0.01"))
+    if not difference:
+        return Correction(None, asked)
+    until = periods.closed_until()
+    day = until + datetime.timedelta(days=1) if until is not None and asked <= until else asked
+    kind = Kind.INCOME if difference > 0 else Kind.EXPENSE
+    article_name, category_name = CORRECTION[kind]
+    article = Article.objects.filter(name=article_name).first() or Article.objects.create(
+        name=article_name, kind=kind, position=999, in_cash_flow=article_name not in BOOKKEEPING_ARTICLES
+    )
+    category = (Category.objects.filter(article=article, name=category_name).first()
+                or Category.objects.create(article=article, name=category_name))  # fmt: skip
+    currency = ACCOUNT_CURRENCY[account]
+    source = base = f"correction:{account}:{day.isoformat()}"
+    number = 1
+    while desk.operations.filter(source=source).exists():
+        number += 1
+        source = f"{base}:{number}"
+    note = (f"Корректировка остатка по выписке банка на {first:%d.%m.%Y}: в учёте {_money_text(books)}, "
+            f"у банка {_money_text(bank_opening)} {currency}")  # fmt: skip
+    if day != asked:
+        note += f" (на {asked:%d.%m.%Y} период закрыт)"
+    operation = Operation.objects.create(
+        desk=desk, kind=kind, date=day, category=category, account=account, amount=abs(difference),
+        note=note[:500], source=source, created_by=user,
+    )  # fmt: skip
+    return Correction(operation, asked, moved=day != asked)
+
+
+def _money_text(value: Decimal) -> str:
+    return f"{value:,.2f}".replace(",", " ").replace(".", ",").replace("-", "−")

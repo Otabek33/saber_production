@@ -34,6 +34,7 @@ urlpatterns = [
     # Desk pages last: their slug would otherwise match the fixed paths above.
     path("<slug:desk>/", views.OperationListView.as_view(), name="operations"),
     path("<slug:desk>/statement/", views.upload_statement, name="statement_upload"),
+    path("<slug:desk>/statement/correct/", views.correct_opening, name="correct_opening"),
     path("<slug:desk>/fin-turnover/", views.upload_fin_turnover, name="fin_turnover_upload"),
     path("<slug:desk>/fin-kassa/", views.upload_fin_kassa, name="fin_kassa_upload"),
     path("<slug:desk>/<int:pk>/edit/", views.OperationUpdateView.as_view(), name="operation_edit"),

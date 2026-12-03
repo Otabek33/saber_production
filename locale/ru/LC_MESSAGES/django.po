@@ -12573,3 +12573,57 @@ msgstr "Отчёт SmartUp о продажах не найден: в файле 
 
 msgid "Or the «БАЛАНС» workbook itself: its «Конструктор отчетов» sheet is read (the report pasted without its header). It has no project, so each document updates the one already loaded for its day, customer and direction."
 msgstr "Или сама книга «БАЛАНС»: читается её лист «Конструктор отчетов» (отчёт, вставленный без шапки). Проекта в нём нет, поэтому каждый документ обновляет уже загруженный за тот же день, клиента и направление."
+
+msgid "%(account)s: corrected by %(amount)s %(currency)s on %(day)s («%(article)s»); the balance before %(first)s is the bank's now."
+msgstr "%(account)s: исправлено на %(amount)s %(currency)s на %(day)s («%(article)s»); остаток до %(first)s теперь как у банка."
+
+msgid "%(account)s: corrected by %(amount)s %(currency)s on %(day)s («%(article)s») — the days before are closed, so the books agree with the bank from that day's end."
+msgstr "%(account)s: исправлено на %(amount)s %(currency)s на %(day)s («%(article)s») — дни до него закрыты, поэтому учёт совпадает с банком с конца этого дня."
+
+msgid "%(account)s: the books agree with the bank already."
+msgstr "%(account)s: учёт уже совпадает с банком."
+
+msgid "At the bank"
+msgstr "У банка"
+
+msgid "Correct to the statement"
+msgstr "Исправить по выписке"
+
+msgid "First look for what is missing or loaded twice (earlier statements, «Фин оборот»). What is left is booked as «Корректировка остатка (+/−)» the day before the statement: a bookkeeping entry, not money in or out. If that day is closed, it goes on the first open day."
+msgstr "Сначала найдите, чего не хватает или что загружено дважды (прошлые выписки, «Фин оборот»). Остаток разницы записывается как «Корректировка остатка (+/−)» днём до выписки: учётная запись, не приход и не расход денег. Если этот день закрыт — на первый открытый день."
+
+msgid "Hide"
+msgstr "Скрыть"
+
+msgid "The opening differs from the bank's statement"
+msgstr "Остаток на начало расходится с выпиской банка"
+
+msgid "Upload the bank's statement again: its figures are no longer here."
+msgstr "Загрузите выписку банка ещё раз: её цифр здесь уже нет."
+
+msgid "Statement from"
+msgstr "Выписка с"
+
+msgid "Load «Фин оборот»"
+msgstr "Загрузить «Фин оборот»"
+
+msgid "«Asia»'s months before the bank's first statement here are loaded too, with the workbook's opening balance."
+msgstr "Месяцы «Asia» до первой выписки банка здесь тоже загружаются, с начальным остатком из книги."
+
+msgid "«Asia» is the main account's statement for every month with no bank statement here (before the first one, with the workbook's opening balance); its codes give each line its article and company. In months with a statement it only files the bank's lines by their codes."
+msgstr "«Asia» служит выпиской основного счёта за каждый месяц, по которому здесь нет выписки банка (до первой — с начальным остатком из книги); её коды дают каждой строке статью и компанию. В месяцах с выпиской она только разносит строки банка по своим кодам."
+
+msgid "Each «Asia» row is looked for in the bank on its day with the same amount and direction; %(shifted)s were found up to %(days)s days apart and are not listed. Missing from the bank: load that month's statement, or enter the line. In the bank only: a duplicate or a line «Asia» doesn't have — check it and cancel what is wrong."
+msgstr "Каждая строка «Asia» ищется в банке в тот же день с той же суммой и направлением; %(shifted)s найдены с разницей до %(days)s дней и здесь не показаны. Нет в банке: загрузите выписку за этот месяц или внесите строку. Есть только в банке: дубль или строка, которой нет в «Asia», — проверьте и отмените лишнее."
+
+msgid "In the bank, not in «Asia»: %(count)s"
+msgstr "В банке, но нет в «Asia»: %(count)s"
+
+msgid "In «Asia», not in the bank: %(count)s"
+msgstr "В «Asia», но нет в банке: %(count)s"
+
+msgid "From / to"
+msgstr "От кого / кому"
+
+msgid "«Asia» and the bank differ"
+msgstr "«Asia» и банк расходятся"
