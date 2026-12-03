@@ -411,8 +411,7 @@ def test_asia_against_the_bank_month_by_month(client, finance, bank_desk):
     """After loading, what «Asia» has that the bank lacks and the other way round, a few days' shift aside."""
     fin_turnover.load(fin_turnover.read(workbook()), bank_desk)
     paid = bank_desk.operations.get(date=day(2026, 3, 5))
-    paid.is_cancelled = True
-    paid.save()
+    paid.delete()  # the bank never got it
     stray = Operation.objects.create(desk=bank_desk, category=paid.category, kind=Kind.EXPENSE, account=Account.BANK,
                                      date=day(2026, 3, 7), amount=D(777))  # fmt: skip
     shifted = bank_desk.operations.get(date=day(2026, 3, 10), account=Account.BANK)
@@ -427,9 +426,19 @@ def test_asia_against_the_bank_month_by_month(client, finance, bank_desk):
         day(2026, 3, 1), D(50000000), D(-777))  # fmt: skip
 
     client.force_login(finance)
+    page = reverse("cashbook:operations", kwargs={"desk": "bank"})
     upload = SimpleUploadedFile("fin.xlsx", workbook().getvalue())
     client.post(reverse("cashbook:fin_turnover_upload", kwargs={"desk": "bank"}), {"file": upload})
-    card = client.get(reverse("cashbook:operations", kwargs={"desk": "bank"})).context["asia_check"]
-    assert (card["missing_count"], card["extra"]) == (1, [stray, sale])
-    client.post(reverse("cashbook:correct_opening", kwargs={"desk": "bank"}), {"dismiss_asia": "1"})
-    assert client.get(reverse("cashbook:operations", kwargs={"desk": "bank"})).context["asia_check"] is None
+    card = client.get(page).context["asia_check"]
+    assert ([row.date for row in card["missing"]], card["extra"]) == ([day(2026, 3, 5)], [stray, sale])
+
+    # One click each: the missing row into the bank, filed by its code; the stray cancelled.
+    fix = reverse("cashbook:asia_fix", kwargs={"desk": "bank"})
+    client.post(fix, {"row": card["missing"][0].number})
+    added = bank_desk.operations.posted().get(date=day(2026, 3, 5))
+    assert added.kind == Kind.INCOME and added.counterparty.inn == "301234567"
+    client.post(reverse("cashbook:operation_cancel", kwargs={"desk": "bank", "pk": stray.pk}), {"next": page})
+    card = client.get(page).context["asia_check"]
+    assert (card["missing"], card["extra"]) == ([], [sale])
+    client.post(fix, {"hide": "1"})
+    assert client.get(page).context["asia_check"] is None

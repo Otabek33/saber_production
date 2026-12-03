@@ -24,10 +24,14 @@ Rows already loaded are recognised and skipped, so the same workbook can be load
 """
 
 import datetime
+import json
 import re
+import tempfile
+import time
 from collections import Counter
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from pathlib import Path
 
 from django.db import transaction
 from django.db.models import Q
@@ -618,26 +622,14 @@ class Loader:
         if not wanted:
             return
         legs = Counter(main_legs)
-        lines, seen = [], Counter()
+        kept = []
         for row in wanted:
             leg = (row.date, row.amount, row.kind)
             if legs[leg]:
                 legs[leg] -= 1
                 continue
-            if row.code == OPENING_CODE:
-                continue
-            line = bank.StatementLine(
-                row=row.number,
-                posted_at=datetime.datetime.combine(row.date, row.time or datetime.time()),
-                reference=row.reference or "—",
-                debit=row.money_out,
-                credit=row.money_in,
-                purpose=row.note,
-            )
-            seen[line.key] += 1
-            line.occurrence = seen[line.key]
-            lines.append(line)
-        report = bank.record_lines(self.desk, lines, self.user)
+            kept.append(row)
+        report = bank.record_lines(self.desk, statement_lines(kept), self.user)
         self.result.created[MAIN_SHEET] += report.created
         self.result.duplicates += report.duplicates
         self.result.main_months = sorted({row.date.replace(day=1) for row in wanted})
@@ -692,6 +684,26 @@ class Loader:
             opening.save(update_fields=["is_cancelled", "note", "updated_at"])
         self.result.opening_moved = True
         return True
+
+
+def statement_lines(rows: list[Row]) -> list:
+    """«Asia» rows as the bank's statement lines (bank.record_lines), the opening balance aside."""
+    lines, seen = [], Counter()
+    for row in rows:
+        if row.code == OPENING_CODE or not row.amount:
+            continue
+        line = bank.StatementLine(
+            row=row.number,
+            posted_at=datetime.datetime.combine(row.date, row.time or datetime.time()),
+            reference=row.reference or "—",
+            debit=row.money_out,
+            credit=row.money_in,
+            purpose=row.note,
+        )
+        seen[line.key] += 1
+        line.occurrence = seen[line.key]
+        lines.append(line)
+    return lines
 
 
 @transaction.atomic
@@ -943,3 +955,57 @@ def reconcile(workbook: Workbook, desk: CashDesk) -> Reconciliation:
     result.missing, result.extra = missing, extra
     result.months = [MonthCheck(month, *asia[month], *totals[month]) for month in months]
     return result
+
+
+@dataclass
+class Added:
+    created: int = 0
+    duplicates: int = 0
+    closed: int = 0  # rows of the closed period, left out
+
+
+@transaction.atomic
+def add_rows(desk: CashDesk, rows: list[Row], user=None) -> Added:
+    """«Asia» rows the bank lacks, recorded as its statement lines and filed by their codes (learn_codes)."""
+    from finance_saber.production import periods
+
+    until = periods.closed_until()
+    open_rows = [row for row in rows if until is None or row.date > until]
+    report = bank.record_lines(desk, statement_lines(open_rows), user)
+    learn_codes(Workbook(rows={MAIN_SHEET: open_rows}, opening=None), desk)
+    return Added(report.created, report.duplicates, len(rows) - len(open_rows))
+
+
+# «Asia» kept after a load, so the bank page compares it with the bank as the bank's lines change.
+KEPT_DIR = Path(tempfile.gettempdir()) / "finance_saber_asia"
+KEPT_DAYS = 7
+
+
+def keep_rows(desk: CashDesk, rows: list[Row]):
+    KEPT_DIR.mkdir(parents=True, exist_ok=True)
+    data = [{"number": row.number, "date": row.date.isoformat(), "time": row.time.isoformat() if row.time else None,
+             "code": str(row.code) if row.code is not None else None, "reference": row.reference, "note": row.note,
+             "money_in": str(row.money_in) if row.money_in else None,
+             "money_out": str(row.money_out) if row.money_out else None} for row in rows]  # fmt: skip
+    (KEPT_DIR / f"{desk.slug}.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+
+def kept_rows(desk: CashDesk) -> list[Row] | None:
+    """The last loaded «Asia» of the desk (a week at most); None: none kept."""
+    path = KEPT_DIR / f"{desk.slug}.json"
+    if not path.exists() or time.time() - path.stat().st_mtime > KEPT_DAYS * 86400:
+        return None
+    rows = []
+    for item in json.loads(path.read_text(encoding="utf-8")):
+        rows.append(Row(
+            sheet=MAIN_SHEET, number=item["number"], date=datetime.date.fromisoformat(item["date"]),
+            time=datetime.time.fromisoformat(item["time"]) if item["time"] else None,
+            code=Decimal(item["code"]) if item["code"] is not None else None, reference=item["reference"],
+            note=item["note"], money_in=Decimal(item["money_in"]) if item["money_in"] else None,
+            money_out=Decimal(item["money_out"]) if item["money_out"] else None,
+        ))  # fmt: skip
+    return rows
+
+
+def forget_rows(desk: CashDesk):
+    (KEPT_DIR / f"{desk.slug}.json").unlink(missing_ok=True)

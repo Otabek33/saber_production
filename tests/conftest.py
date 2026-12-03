@@ -45,3 +45,11 @@ def superuser(db) -> User:
 def no_role(db) -> User:
     """Someone who signed up and hasn't been given a role yet."""
     return make_user("newbie", "")
+
+
+@pytest.fixture(autouse=True)
+def _asia_kept_apart(tmp_path, monkeypatch):
+    """«Asia» kept after a «Фин оборот» load goes to the test's own folder, never the dev server's."""
+    from finance_saber.cashbook import fin_turnover
+
+    monkeypatch.setattr(fin_turnover, "KEPT_DIR", tmp_path / "asia")

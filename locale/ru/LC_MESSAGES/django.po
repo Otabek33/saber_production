@@ -12627,3 +12627,33 @@ msgstr "От кого / кому"
 
 msgid "«Asia» and the bank differ"
 msgstr "«Asia» и банк расходятся"
+
+msgid "Add all to the bank"
+msgstr "Добавить все в банк"
+
+msgid "Add this line to the bank, filed by its code"
+msgstr "Добавить строку в банк, разнести по её коду"
+
+msgid "Add to the bank"
+msgstr "Добавить в банк"
+
+msgid "Added to the bank from «Asia»: %(created)s lines, filed by their codes; %(duplicates)s were there already."
+msgstr "Добавлено в банк из «Asia»: строк — %(created)s, разнесены по их кодам; уже были — %(duplicates)s."
+
+msgid "Add all %(count)s lines of «Asia» to the bank?"
+msgstr "Добавить все %(count)s строк «Asia» в банк?"
+
+msgid "Cancel it: a duplicate or not the bank's"
+msgstr "Отменить: дубль или строка не из банка"
+
+msgid "Cancel this operation? It stays, struck through, and can be restored."
+msgstr "Отменить операцию? Она останется зачёркнутой, её можно восстановить."
+
+msgid "Load «Фин оборот» again: its «Asia» is no longer kept here."
+msgstr "Загрузите «Фин оборот» ещё раз: его «Asia» здесь уже не хранится."
+
+msgid "Nothing to add: the bank has those lines already."
+msgstr "Нечего добавлять: эти строки в банке уже есть."
+
+msgid "%(count)s lines are in the closed period and were left out: the administrator reopens it to add them."
+msgstr "Строк в закрытом периоде — %(count)s, они пропущены: чтобы их добавить, администратор открывает период."

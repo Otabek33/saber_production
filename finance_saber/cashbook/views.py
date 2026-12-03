@@ -237,7 +237,7 @@ class OperationListView(PermissionMixin, DeskMixin, TemplateView):
             kwargs.setdefault("upload_form", StatementUploadForm())
             kwargs["unclassified_count"] = bank.unclassified_counterparties().count()
             kwargs["corrections"] = _pending_corrections(self.request, self.desk)
-            kwargs["asia_check"] = _asia_check(self.request, self.desk)
+            kwargs["asia_check"] = _asia_check(self.desk)
 
         # Pages of PAGE_SIZE rows, opening on the last (newest) one. Each page starts
         # with the balance carried over from the rows before it.
@@ -409,16 +409,7 @@ def upload_fin_turnover(request, desk):
         messages.error(request, _("This isn't the «Фин оборот» workbook: it needs the sheets «Asia» and «Азия блок»."))
         return redirect(desk)
     result = fin_turnover.load(workbook, desk, user=request.user)
-    check = fin_turnover.reconcile(workbook, desk)
-    request.session[ASIA_CHECK_KEY % desk.slug] = {
-        "months": [[str(month.month), str(month.asia_in), str(month.asia_out), str(month.bank_in), str(month.bank_out)]
-                   for month in check.differing],
-        "missing": [[str(row.date), str(row.money_in or ""), str(row.money_out or ""),
-                     format(row.code.normalize(), "f") if row.code is not None else "", row.reference, row.note]
-                    for row in check.missing[:ASIA_CHECK_ROWS]],
-        "extra": [operation.pk for operation in check.extra[:ASIA_CHECK_ROWS]],
-        "counts": [len(check.missing), len(check.extra), len(check.shifted)],
-    }  # fmt: skip
+    fin_turnover.keep_rows(desk, workbook.rows.get(fin_turnover.MAIN_SHEET, []))  # for the live check below
     messages.success(request, _(
         "«Фин оборот» loaded: %(created)s operations added (%(transfers)s of them transfers between the bank's "
         "accounts), %(converted)s bank lines turned into the transfers they were, %(duplicates)s already there."
@@ -458,28 +449,6 @@ def upload_fin_turnover(request, desk):
 
 
 CORRECTIONS_KEY = "bank_corrections:%s"
-ASIA_CHECK_KEY = "asia_check:%s"  # the last «Фин оборот»'s «Asia» against the bank (fin_turnover.reconcile)
-ASIA_CHECK_ROWS = 200
-
-
-def _asia_check(request, desk) -> dict | None:
-    """The last «Фин оборот»'s «Asia» against the bank, for the card on the bank page; None: nothing differs."""
-    data = request.session.get(ASIA_CHECK_KEY % desk.slug)
-    if not data or not (data["months"] or data["missing"] or data["extra"]):
-        return None
-    months = []
-    for month, asia_in, asia_out, bank_in, bank_out in data["months"]:
-        asia_in, asia_out, bank_in, bank_out = map(Decimal, (asia_in, asia_out, bank_in, bank_out))
-        months.append({"month": parse_date(month), "asia_in": asia_in, "bank_in": bank_in, "in": asia_in - bank_in,
-                       "asia_out": asia_out, "bank_out": bank_out, "out": asia_out - bank_out})  # fmt: skip
-    missing = [{"date": parse_date(day), "money_in": Decimal(money_in) if money_in else None,
-                "money_out": Decimal(money_out) if money_out else None, "code": code, "reference": reference,
-                "note": note} for day, money_in, money_out, code, reference, note in data["missing"]]  # fmt: skip
-    extra = list(desk.operations.filter(pk__in=data["extra"]).select_related("counterparty", "category__article")
-                 .order_by("date", "pk"))  # fmt: skip
-    missing_count, extra_count, shifted = data["counts"]
-    return {"months": months, "missing": missing, "extra": extra, "missing_count": missing_count,
-            "extra_count": extra_count, "shifted": shifted}  # fmt: skip
 
 
 def _pending_corrections(request, desk) -> list:
@@ -494,6 +463,63 @@ def _pending_corrections(request, desk) -> list:
     return found
 
 
+ASIA_CHECK_ROWS = 300
+
+
+def _asia_check(desk) -> dict | None:
+    """The last «Фин оборот»'s «Asia» against the bank as it is now (fin_turnover.reconcile): None when they agree
+    or nothing is kept."""
+    from . import fin_turnover
+
+    rows = fin_turnover.kept_rows(desk)
+    if not rows:
+        return None
+    check = fin_turnover.reconcile(fin_turnover.Workbook(rows={fin_turnover.MAIN_SHEET: rows}, opening=None), desk)
+    if not (check.differing or check.missing or check.extra):
+        return None
+    months = [{"month": month.month, "asia_in": month.asia_in, "bank_in": month.bank_in,
+               "in": month.asia_in - month.bank_in, "asia_out": month.asia_out, "bank_out": month.bank_out,
+               "out": month.asia_out - month.bank_out} for month in check.differing]  # fmt: skip
+    for row in check.missing:
+        row.code_text = format(row.code.normalize(), "f") if row.code is not None else ""
+    return {"months": months, "missing": check.missing[:ASIA_CHECK_ROWS], "extra": check.extra[:ASIA_CHECK_ROWS],
+            "missing_count": len(check.missing), "extra_count": len(check.extra), "shifted": len(check.shifted),
+            "missing_total": sum((row.amount for row in check.missing), Decimal(0))}  # fmt: skip
+
+
+@require_POST
+@permission(view="cashbook.view_operation", change=("cashbook.add_operation", "cashbook.import_operations"))
+def asia_fix(request, desk):
+    """From the «Asia» and the bank card: add the «Asia» rows the bank lacks (one, or all), or hide the card."""
+    from . import fin_turnover
+
+    desk = get_object_or_404(CashDesk, slug=desk, is_active=True, kind="bank")
+    if request.POST.get("hide"):
+        fin_turnover.forget_rows(desk)
+        return redirect(desk)
+    rows = fin_turnover.kept_rows(desk)
+    if not rows:
+        messages.error(request, _("Load «Фин оборот» again: its «Asia» is no longer kept here."))
+        return redirect(desk)
+    check = fin_turnover.reconcile(fin_turnover.Workbook(rows={fin_turnover.MAIN_SHEET: rows}, opening=None), desk)
+    wanted = check.missing
+    if not request.POST.get("all"):
+        numbers = {int(number) for number in request.POST.getlist("row") if number.isdigit()}
+        wanted = [row for row in check.missing if row.number in numbers]
+    if not wanted:
+        messages.info(request, _("Nothing to add: the bank has those lines already."))
+        return redirect(desk)
+    added = fin_turnover.add_rows(desk, wanted, user=request.user)
+    messages.success(request, _(
+        "Added to the bank from «Asia»: %(created)s lines, filed by their codes; %(duplicates)s were there already."
+    ) % {"created": added.created, "duplicates": added.duplicates})  # fmt: skip
+    if added.closed:
+        messages.warning(request, _(
+            "%(count)s lines are in the closed period and were left out: the administrator reopens it to add them."
+        ) % {"count": added.closed})  # fmt: skip
+    return redirect(desk)
+
+
 @require_POST
 @permission(view="cashbook.view_operation", change=("cashbook.add_operation", "cashbook.import_operations"))
 def correct_opening(request, desk):
@@ -504,9 +530,6 @@ def correct_opening(request, desk):
     pending = request.session.get(key, [])
     if request.POST.get("dismiss"):
         request.session.pop(key, None)
-        return redirect(desk)
-    if request.POST.get("dismiss_asia"):
-        request.session.pop(ASIA_CHECK_KEY % desk.slug, None)
         return redirect(desk)
     account = request.POST.get("account", "")
     item = next((item for item in pending if item["account"] == account), None)

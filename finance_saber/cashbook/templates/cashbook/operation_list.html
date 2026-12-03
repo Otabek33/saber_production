@@ -138,8 +138,8 @@
         <div class="d-flex align-items-center gap-2 mb-2">
           <iconify-icon icon="solar:scale-line-duotone" class="fs-5 text-danger"></iconify-icon>
           <h6 class="mb-0">{% translate "«Asia» and the bank differ" %}</h6>
-          <form method="post" action="{% url 'cashbook:correct_opening' desk=desk.slug %}" class="ms-auto">
-            {% csrf_token %}<button type="submit" name="dismiss_asia" value="1" class="btn btn-sm bg-secondary-subtle text-secondary">{% translate "Hide" %}</button>
+          <form method="post" action="{% url 'cashbook:asia_fix' desk=desk.slug %}" class="ms-auto">
+            {% csrf_token %}<button type="submit" name="hide" value="1" class="btn btn-sm bg-secondary-subtle text-secondary">{% translate "Hide" %}</button>
           </form>
         </div>
         {% if asia_check.months %}
@@ -162,14 +162,23 @@
         {% endif %}
         <div class="row g-3">
           <div class="col-xl-6">
-            <h6 class="fs-3">{% blocktranslate with count=asia_check.missing_count %}In «Asia», not in the bank: {{ count }}{% endblocktranslate %}</h6>
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <h6 class="fs-3 mb-0">{% blocktranslate with count=asia_check.missing_count %}In «Asia», not in the bank: {{ count }}{% endblocktranslate %}</h6>
+              {% if asia_check.missing and perms.cashbook.add_operation %}
+                <form method="post" action="{% url 'cashbook:asia_fix' desk=desk.slug %}" class="ms-auto">
+                  {% csrf_token %}
+                  <button type="submit" name="all" value="1" class="btn btn-sm btn-primary" data-confirm="{% blocktranslate with count=asia_check.missing_count %}Add all {{ count }} lines of «Asia» to the bank?{% endblocktranslate %}">{% translate "Add all to the bank" %}</button>
+                </form>
+              {% endif %}
+            </div>
             <div class="table-responsive" style="max-height: 360px">
               <table class="table table-sm align-middle mb-0 ledger-table fs-2">
-                <thead><tr><th>{% translate "Date" %}</th><th class="num">{% translate "Money in" %}</th><th class="num">{% translate "Money out" %}</th><th>{% translate "Code" %}</th><th>{% translate "From / to" %}</th></tr></thead>
+                <thead><tr><th>{% translate "Date" %}</th><th class="num">{% translate "Money in" %}</th><th class="num">{% translate "Money out" %}</th><th>{% translate "Code" %}</th><th>{% translate "From / to" %}</th><th></th></tr></thead>
                 <tbody>
                   {% for row in asia_check.missing %}
-                    <tr title="{{ row.note }}"><td>{{ row.date|date:"d.m.Y" }}</td><td class="num">{{ row.money_in|default_if_none:""|floatformat:"2g" }}</td><td class="num">{{ row.money_out|default_if_none:""|floatformat:"2g" }}</td><td>{{ row.code }}</td><td>{{ row.reference|truncatechars:60 }}</td></tr>
-                  {% empty %}<tr><td colspan="5" class="text-muted">—</td></tr>{% endfor %}
+                    <tr title="{{ row.note }}"><td>{{ row.date|date:"d.m.Y" }}</td><td class="num">{{ row.money_in|default_if_none:""|floatformat:"2g" }}</td><td class="num">{{ row.money_out|default_if_none:""|floatformat:"2g" }}</td><td>{{ row.code_text }}</td><td>{{ row.reference|truncatechars:50 }}</td>
+                      <td class="text-end">{% if perms.cashbook.add_operation %}<form method="post" action="{% url 'cashbook:asia_fix' desk=desk.slug %}">{% csrf_token %}<input type="hidden" name="row" value="{{ row.number }}"><button type="submit" class="btn btn-sm bg-primary-subtle text-primary py-0" title="{% translate "Add this line to the bank, filed by its code" %}" aria-label="{% translate "Add to the bank" %}"><iconify-icon icon="solar:add-circle-line-duotone"></iconify-icon></button></form>{% endif %}</td></tr>
+                  {% empty %}<tr><td colspan="6" class="text-muted">—</td></tr>{% endfor %}
                 </tbody>
               </table>
             </div>
@@ -182,7 +191,8 @@
                 <tbody>
                   {% for operation in asia_check.extra %}
                     <tr title="{{ operation.note }}"><td>{{ operation.date|date:"d.m.Y" }}</td><td>{{ operation.get_kind_display }}</td><td class="num">{{ operation.amount|floatformat:"2g" }}</td><td>{{ operation.counterparty|default:"—"|truncatechars:40 }}</td>
-                      <td>{% if perms.cashbook.change_operation %}<a href="{% url 'cashbook:operation_edit' desk=desk.slug pk=operation.pk %}" class="text-primary"><iconify-icon icon="solar:pen-2-line-duotone"></iconify-icon></a>{% endif %}</td></tr>
+                      <td class="text-end text-nowrap">{% if perms.cashbook.change_operation %}<a href="{% url 'cashbook:operation_edit' desk=desk.slug pk=operation.pk %}" class="btn btn-sm bg-primary-subtle text-primary py-0" aria-label="{% translate "Edit" %}"><iconify-icon icon="solar:pen-2-line-duotone"></iconify-icon></a>{% endif %}
+                        {% if perms.cashbook.cancel_operation %}<form method="post" action="{% url 'cashbook:operation_cancel' desk=desk.slug pk=operation.pk %}" class="d-inline">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="btn btn-sm bg-danger-subtle text-danger py-0" title="{% translate "Cancel it: a duplicate or not the bank's" %}" aria-label="{% translate "Cancel" %}" data-confirm="{% translate "Cancel this operation? It stays, struck through, and can be restored." %}"><iconify-icon icon="solar:close-circle-line-duotone"></iconify-icon></button></form>{% endif %}</td></tr>
                   {% empty %}<tr><td colspan="5" class="text-muted">—</td></tr>{% endfor %}
                 </tbody>
               </table>
