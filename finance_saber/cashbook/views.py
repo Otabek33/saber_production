@@ -9,6 +9,7 @@ from django.db.models import Count, F, Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import formats, timezone
+from django.utils.dateparse import parse_date
 from django.utils.functional import cached_property
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
@@ -1132,6 +1133,28 @@ class RegionFormMixin(PermissionMixin, SuccessMessageMixin):
 class RegionCreateView(RegionFormMixin, CreateView):
     permission_required = "cashbook.add_region"
     extra_context = {"title": _("New region"), "section_url": reverse_lazy("cashbook:counterparties")}
+
+
+@permission(view="cashbook.view_region")
+def region_page(request, pk):
+    """A region through time: its counterparties on a day (today by default), who came into it and left and when,
+    and who was in charge of it (cashbook/regions.py)."""
+    from . import regions
+    from .models import RegionManager
+
+    region = get_object_or_404(Region, pk=pk)
+    day = parse_date(request.GET.get("date") or "") or timezone.localdate()
+    from finance_saber.planning import debts
+
+    managers = list(RegionManager.objects.filter(region=region).select_related("manager").order_by("-valid_from"))
+    owed, _nowhere = debts.by_region(min(day, timezone.localdate()))
+    firms = owed[region.pk].firms if region.pk in owed else []
+    return render(request, "cashbook/region.html", {
+        "region": region, "day": day, "members": regions.members(region, day), "changes": regions.changes(region),
+        "managers": managers, "manager_now": regions.manager_at(regions.manager_history([region.pk]), region, day),
+        "status": region.status_on(day), "firms": firms, "owed": sum((firm.debt for firm in firms), debts.ZERO),
+        "shipped_closing": debts.shipped_while_closing(region),
+    })  # fmt: skip
 
 
 class RegionUpdateView(RegionFormMixin, UpdateView):

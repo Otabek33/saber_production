@@ -358,6 +358,12 @@ def _attention(cockpit: Cockpit, user, latest):
     if user.has_perm("payroll.view_payrollmonth") and not PayrollMonth.objects.filter(month=previous).exists():
         found.append(("warning", _("The payroll of %(month)s is not loaded.") % {"month": previous.strftime("%m.%Y")},
                       reverse("payroll:upload")))  # fmt: skip
+    from finance_saber.planning import debts as region_debts
+
+    closing = region_debts.shipped_while_closing(since=cockpit.month)
+    if closing:
+        found.append(("danger", _("%(count)s shipments this month went to regions that are closing.")
+                      % {"count": len(closing)}, reverse("planning:collections")))  # fmt: skip
     unrated = excise.build(cockpit.month).unrated
     if unrated:
         found.append(("warning", _("%(count)s products sold this month have no excise rate.") % {"count": len(unrated)},

@@ -1,0 +1,8 @@
+{% load i18n %}
+{# A row's week: fact less plan and the execution (include with row=… good_when_up=True for money in, False for money out) #}
+{% if row.plan or row.fact %}
+  {% if row.difference %}
+    <span class="d-block fw-semibold {% if row.difference > 0 and good_when_up or row.difference < 0 and not good_when_up %}text-success{% else %}text-danger{% endif %}">{% if row.difference > 0 %}+{% endif %}{{ row.difference|floatformat:"0g" }}</span>
+  {% else %}<span class="d-block text-muted">0</span>{% endif %}
+  {% if row.percent is not None %}<span class="d-block fs-1 text-muted">{{ row.percent }}%</span>{% endif %}
+{% endif %}

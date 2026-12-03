@@ -1,5 +1,11 @@
 {% extends "layouts/app.html" %}
 {% load i18n %}
+{% comment %}
+  The payment calendar (views.cash_plan, services.py): the week's planned money in and out by article next to the
+  cash book; the company's money at each day's start and end — real for days gone, projected by the plan for the
+  days ahead — with the day it would run out; each article's week: plan, fact, difference, execution. A week's plan
+  can be copied from the last one or filled with the last four weeks' average; «Excel» downloads it.
+{% endcomment %}
 
 {% block title %}{% translate "Weekly cash plan" %}{% endblock %}
 
@@ -13,6 +19,33 @@
   {% if rate %}{% blocktranslate with rate=rate|floatformat:"0g" asvar rate_note %}USD cash at {{ rate }}{% endblocktranslate %}{% endif %}
   {% include "planning/_week_toolbar.html" with can_edit=perms.planning.change_cashplan extra=rate_note %}
 
+  {# The week in figures #}
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-xl"><div class="card h-100 mb-0 fo-tile fo-tile-primary"><div class="card-body p-2 px-3">
+      <div class="fo-tile-label">{% translate "Money at the week's start" %}</div>
+      <div class="fo-tile-value">{{ money.opening|floatformat:"0g" }}</div>
+      <div class="fo-tile-change text-muted">UZS · {% translate "cash desks and bank" %}</div></div></div></div>
+    <div class="col-6 col-xl"><div class="card h-100 mb-0 fo-tile fo-tile-success"><div class="card-body p-2 px-3">
+      <div class="fo-tile-label">{% translate "Money in: fact / plan" %}</div>
+      <div class="fo-tile-value">{{ totals.income.fact|floatformat:"0g" }}</div>
+      <div class="fo-tile-change text-muted">{% translate "plan" %} {{ totals.income.plan|floatformat:"0g" }}{% if execution_in is not None %} · <b>{{ execution_in }}%</b>{% endif %}</div></div></div></div>
+    <div class="col-6 col-xl"><div class="card h-100 mb-0 fo-tile fo-tile-danger"><div class="card-body p-2 px-3">
+      <div class="fo-tile-label">{% translate "Money out: fact / plan" %}</div>
+      <div class="fo-tile-value">{{ totals.expense.fact|floatformat:"0g" }}</div>
+      <div class="fo-tile-change text-muted">{% translate "plan" %} {{ totals.expense.plan|floatformat:"0g" }}{% if execution_out is not None %} · <b>{{ execution_out }}%</b>{% endif %}</div></div></div></div>
+    <div class="col-6 col-xl"><div class="card h-100 mb-0 fo-tile {% if money.closing < 0 %}fo-tile-danger{% else %}fo-tile-info{% endif %}"><div class="card-body p-2 px-3">
+      <div class="fo-tile-label">{% translate "Money at the week's end" %}</div>
+      <div class="fo-tile-value{% if money.closing < 0 %} text-danger{% endif %}">{{ money.closing|floatformat:"0g" }}</div>
+      <div class="fo-tile-change text-muted">{% translate "real for days gone, by the plan ahead" %}</div></div></div></div>
+  </div>
+
+  {% if money.gap %}
+    <div class="alert alert-danger d-flex align-items-center gap-2 py-2">
+      <iconify-icon icon="solar:danger-circle-line-duotone" class="fs-5"></iconify-icon>
+      <span>{% blocktranslate with day=money.gap.date|date:"l, d.m" short=money.gap.closing|floatformat:"0g" %}Cash gap: by the plan the money runs out on {{ day }} ({{ short }} UZS). Move a payment, or plan money in before it.{% endblocktranslate %}</span>
+    </div>
+  {% endif %}
+
   <div class="card">
     <form method="post" action="?date={{ days.0.isoformat }}">
       {% csrf_token %}
@@ -25,41 +58,67 @@
                 <th class="num{% if day == today %} bg-primary-subtle{% endif %}{% if day.weekday == 6 %} text-danger{% endif %}">{{ day|date:"D d.m" }}</th>
               {% endfor %}
               <th class="num">{% translate "Week" %}</th>
+              <th class="num">{% translate "Difference" %}</th>
             </tr>
           </thead>
           <tbody>
-            <tr class="ledger-opening"><td colspan="9" class="fw-semibold">{% translate "Money in" %}</td></tr>
+            {# The money: at each day's start, what comes in and goes out, at its end #}
+            <tr class="pl-money">
+              <td class="journal-product fw-semibold">{% translate "Money at the day's start" %}</td>
+              {% for day in money.days %}<td class="num{% if day.date == today %} bg-primary-subtle{% endif %}">{{ day.opening|floatformat:"0g" }}</td>{% endfor %}
+              <td></td><td></td>
+            </tr>
+
+            <tr class="ledger-opening"><td colspan="10" class="fw-semibold">{% translate "Money in" %}</td></tr>
             {% for row in income_rows %}
               <tr>
                 <td class="journal-product">{{ row.article.name }}</td>
                 {% for cell in row.cells %}{% include "planning/_cell.html" with key=row.article.pk label=row.article.name %}{% endfor %}
                 <td class="num fw-semibold"><span class="d-block">{{ row.plan|floatformat:"0g" }}</span>{% if row.fact %}<span class="d-block fs-1 text-muted">{{ row.fact|floatformat:"0g" }}</span>{% endif %}</td>
+                <td class="num">{% include "planning/_variance.html" with good_when_up=True %}</td>
               </tr>
             {% endfor %}
             <tr class="fw-semibold">
               <td class="journal-product">{% translate "Total money in" %}</td>
               {% for day in totals.income.days %}<td class="num"><span class="d-block">{{ day.plan|floatformat:"0g" }}</span><span class="d-block fs-1 text-muted">{{ day.fact|floatformat:"0g" }}</span></td>{% endfor %}
               <td class="num"><span class="d-block">{{ totals.income.plan|floatformat:"0g" }}</span><span class="d-block fs-1 text-muted">{{ totals.income.fact|floatformat:"0g" }}</span></td>
+              <td class="num">{% if execution_in is not None %}{{ execution_in }}%{% endif %}</td>
             </tr>
-            <tr class="ledger-opening"><td colspan="9" class="fw-semibold">{% translate "Money out" %}</td></tr>
+            <tr class="ledger-opening"><td colspan="10" class="fw-semibold">{% translate "Money out" %}</td></tr>
             {% for row in expense_rows %}
               <tr>
                 <td class="journal-product">{{ row.article.name }}</td>
                 {% for cell in row.cells %}{% include "planning/_cell.html" with key=row.article.pk label=row.article.name %}{% endfor %}
                 <td class="num fw-semibold"><span class="d-block">{{ row.plan|floatformat:"0g" }}</span>{% if row.fact %}<span class="d-block fs-1 text-muted">{{ row.fact|floatformat:"0g" }}</span>{% endif %}</td>
+                <td class="num">{% include "planning/_variance.html" with good_when_up=False %}</td>
               </tr>
             {% endfor %}
             <tr class="fw-semibold">
               <td class="journal-product">{% translate "Total money out" %}</td>
               {% for day in totals.expense.days %}<td class="num"><span class="d-block">{{ day.plan|floatformat:"0g" }}</span><span class="d-block fs-1 text-muted">{{ day.fact|floatformat:"0g" }}</span></td>{% endfor %}
               <td class="num"><span class="d-block">{{ totals.expense.plan|floatformat:"0g" }}</span><span class="d-block fs-1 text-muted">{{ totals.expense.fact|floatformat:"0g" }}</span></td>
+              <td class="num">{% if execution_out is not None %}{{ execution_out }}%{% endif %}</td>
             </tr>
           </tbody>
           <tfoot>
             <tr class="fw-semibold">
               <td class="journal-product">{% translate "Net cash flow" %}</td>
               {% for day in net %}<td class="num"><span class="d-block">{{ day.plan|floatformat:"0g" }}</span><span class="d-block fs-1 {% if day.fact < 0 %}text-danger{% else %}text-success{% endif %}">{{ day.fact|floatformat:"0g" }}</span></td>{% endfor %}
-              <td></td>
+              <td></td><td></td>
+            </tr>
+            <tr class="text-muted">
+              <td class="journal-product" title="{% translate "Transfers between desks, «Фин оборот» and other transfer articles, currency conversions: they move the money but are not money in or out" %}">{% translate "Other movements" %}</td>
+              {% for day in money.days %}<td class="num">{% if day.other %}{% if day.other > 0 %}+{% endif %}{{ day.other|floatformat:"0g" }}{% endif %}</td>{% endfor %}
+              <td></td><td></td>
+            </tr>
+            <tr class="pl-money fw-bold">
+              <td class="journal-product">{% translate "Money at the day's end" %}</td>
+              {% for day in money.days %}
+                <td class="num{% if day.closing < 0 %} text-danger table-danger{% endif %}{% if day.date == today %} bg-primary-subtle{% endif %}" title="{% if day.actual %}{% translate "real" %}{% else %}{% translate "projected by the plan" %}{% endif %}">
+                  {{ day.closing|floatformat:"0g" }}{% if not day.actual %}<span class="d-block fs-1 text-muted fw-normal">{% translate "plan" %}</span>{% endif %}
+                </td>
+              {% endfor %}
+              <td></td><td></td>
             </tr>
           </tfoot>
         </table>
@@ -69,7 +128,12 @@
           <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
           <a href="?date={{ days.0.isoformat }}" class="btn bg-danger-subtle text-danger">{% translate "Cancel" %}</a>
         {% endif %}
-        <span class="text-muted fs-2">{% translate "Each cell: the plan, and under it what actually came in or went out (cash desks and bank). Transfers between accounts and opening balances are not counted." %}</span>
+        {% if perms.planning.add_cashplan %}
+          <button type="submit" name="fill" value="copy" formnovalidate class="btn btn-sm bg-primary-subtle text-primary" title="{% translate "The last week's plan into this week's empty cells" %}"><iconify-icon icon="solar:copy-line-duotone"></iconify-icon> {% translate "Copy last week" %}</button>
+          <button type="submit" name="fill" value="average" formnovalidate class="btn btn-sm bg-primary-subtle text-primary" title="{% translate "Each empty cell: the average of the last four weeks' fact on that weekday" %}"><iconify-icon icon="solar:graph-new-line-duotone"></iconify-icon> {% translate "4-week average" %}</button>
+        {% endif %}
+        <a href="{{ export_url }}" class="btn btn-sm bg-success-subtle text-success"><iconify-icon icon="solar:file-download-line-duotone"></iconify-icon> Excel</a>
+        <span class="text-muted fs-2 ms-lg-2">{% translate "Each cell: the plan, and under it what came in or went out (the cash desks and the bank, as the balance sheet counts money). The money at each day's end is real for days gone and projected by the plan for the days ahead. Transfers between accounts are not money in or out." %}</span>
       </div>
     </form>
   </div>

@@ -301,3 +301,164 @@ def test_header_has_a_full_screen_toggle(client, user):
     client.force_login(user)
     content = client.get(reverse("core:home")).content.decode()
     assert "fullscreen-toggle" in content and 'aria-pressed="false"' in content
+
+
+# --- The payment calendar -------------------------------------------------------------------
+
+
+def test_the_calendar_reconciles_and_projects_a_cash_gap(bon):
+    """Days gone: the real money, other movements making up the rest; days ahead: by the plan — and the first day the
+    projected money runs out is flagged."""
+    sales, food = category("Продажа БОН", ArticleKind.INCOME), category("Питание")
+    operation(bon, Kind.INCOME, "1000", date=MONDAY - datetime.timedelta(days=1), category_=sales)  # before: opening
+    operation(bon, Kind.INCOME, "300", category_=sales)
+    operation(bon, Kind.EXPENSE, "100", category_=food)
+    transfer = category("Фин оборот", ArticleKind.TRANSFER)
+    operation(bon, Kind.TRANSFER, "50", category_=transfer, to_account=Account.CARD, to_amount=D("50"))
+    tuesday = MONDAY + datetime.timedelta(days=1)
+    CashPlan.objects.create(date=tuesday + datetime.timedelta(days=1), article=food.article, amount=D("1500"))
+    days = services.week_of(MONDAY)
+    _sections, totals = services.cash_plan_grid(days)
+    money = services.calendar(days, totals, None, today=tuesday)
+    monday, _tuesday, wednesday = money["days"][:3]
+    assert monday["opening"] == 1000 and monday["money_in"] == 300 and monday["money_out"] == 100
+    assert monday["closing"] == 1200 and monday["actual"]
+    for day in money["days"]:
+        assert day["opening"] + day["money_in"] - day["money_out"] + day["other"] == day["closing"]
+    assert not wednesday["actual"] and wednesday["closing"] == 1200 - 1500
+    assert money["gap"]["date"] == wednesday["date"]
+
+
+def test_a_week_is_copied_or_filled_with_the_four_weeks_average(bon):
+    food = category("Питание")
+    days = services.week_of(MONDAY)
+    CashPlan.objects.create(date=MONDAY - datetime.timedelta(days=7), article=food.article, amount=D("700"))
+    CashPlan.objects.create(date=MONDAY, article=food.article, amount=D("1"))  # taken: kept
+    CashPlan.objects.create(date=MONDAY - datetime.timedelta(days=6), article=food.article, amount=D("80"))
+    assert services.copy_week(CashPlan, "article", days) == 1
+    assert CashPlan.objects.get(date=MONDAY).amount == 1
+    assert CashPlan.objects.get(date=MONDAY + datetime.timedelta(days=1)).amount == 80
+    for weeks_back in (1, 2):  # Wednesdays: 400 and 800 spent — an average of 300 over four weeks
+        operation(bon, Kind.EXPENSE, str(400 * weeks_back), date=days[2] - datetime.timedelta(days=7 * weeks_back),
+                  category_=food)  # fmt: skip
+    assert services.average_week(CashPlan, "article", days, services.cash_fact) == 1
+    assert CashPlan.objects.get(date=days[2]).amount == 300
+
+
+def test_the_plan_pages_fill_and_download(client, finance, bon):
+    import io
+
+    import openpyxl
+
+    food = category("Питание")
+    CashPlan.objects.create(date=MONDAY - datetime.timedelta(days=7), article=food.article, amount=D("700"))
+    client.force_login(finance)
+    url = reverse("planning:cash") + f"?date={MONDAY.isoformat()}"
+    assert client.post(url, {"fill": "copy"}).status_code == 302
+    assert CashPlan.objects.filter(date=MONDAY).exists()
+    page = client.get(reverse("planning:cash"), {"date": MONDAY.isoformat()})
+    assert "money" in page.context and page.context["money"]["days"][0]["date"] == MONDAY
+    sheet = client.get(reverse("planning:cash"), {"date": MONDAY.isoformat(), "export": "xlsx"})
+    assert openpyxl.load_workbook(io.BytesIO(sheet.content)).sheetnames == ["Поступления", "Расходы"]
+    sheet = client.get(reverse("planning:collections"), {"date": MONDAY.isoformat(), "export": "xlsx"})
+    assert sheet.status_code == 200 and "attachment" in sheet["Content-Disposition"]
+
+
+# --- Regions through time --------------------------------------------------------------------
+
+
+def test_moving_a_counterparty_keeps_what_it_paid_before_with_its_old_region(bank):
+    """Its first region is «from the beginning»; moved from a day, receipts before stay with the old region."""
+    from finance_saber.cashbook.models import HISTORY_START, CounterpartyRegion
+
+    samarkand, bukhara = (Region.objects.get_or_create(name=name)[0] for name in ("Samarqand", "Bukhara"))
+    payer = Counterparty.objects.create(reference="1/2/SAM", name="SAM", region=samarkand)
+    assert CounterpartyRegion.objects.get(counterparty=payer).valid_from == HISTORY_START
+    operation(bank, Kind.INCOME, "600", account=Account.BANK, counterparty=payer)  # Monday
+    operation(bank, Kind.INCOME, "400", date=MONDAY + datetime.timedelta(days=3), account=Account.BANK,
+              counterparty=payer)  # fmt: skip
+    payer.region, payer.history_from = bukhara, MONDAY + datetime.timedelta(days=2)
+    payer.save()
+    facts = services.collections_fact(MONDAY, MONDAY + datetime.timedelta(days=6))
+    assert facts[(samarkand.pk, MONDAY)] == 600
+    assert facts[(bukhara.pk, MONDAY + datetime.timedelta(days=3))] == 400
+
+
+def test_a_new_manager_takes_the_weeks_after_his_day(db):
+    region = Region.objects.get_or_create(name="Samarqand")[0]
+    region.manager = "TDM2"
+    region.history_from = None
+    region.save()
+    region.manager, region.history_from = "TDM3", MONDAY + datetime.timedelta(days=7)
+    region.save()
+    rows, _totals = services.collection_grid(services.week_of(MONDAY))
+    assert next(row for row in rows if row["region"] == region)["manager"] == "TDM2"
+    rows, _totals = services.collection_grid(services.week_of(MONDAY + datetime.timedelta(days=7)))
+    assert next(row for row in rows if row["region"] == region)["manager"] == "TDM3"
+
+
+def test_the_region_page_and_forms(client, finance):
+    samarkand, bukhara = (Region.objects.get_or_create(name=name)[0] for name in ("Samarqand", "Bukhara"))
+    payer = Counterparty.objects.create(reference="1/2/SAM", name="SAM", region=samarkand)
+    client.force_login(finance)
+    edit = reverse("cashbook:counterparty_edit", args=[payer.pk])
+    data = {"reference": payer.reference, "name": "SAM", "region": bukhara.pk, "region_from": "2099-01-01"}
+    assert client.post(edit, data).status_code == 200  # a day ahead: refused
+    data["region_from"] = MONDAY.isoformat()
+    assert client.post(edit, data).status_code == 302
+    page = client.get(reverse("cashbook:region", args=[samarkand.pk]), {"date": "2026-10-01"})
+    assert [counterparty for counterparty, _since in page.context["members"]] == [payer]  # still Samarkand's then
+    page = client.get(reverse("cashbook:region", args=[bukhara.pk]))
+    [change] = page.context["changes"]
+    assert change.joined and change.date == MONDAY and change.other == samarkand
+    region_edit = reverse("cashbook:region_edit", args=[samarkand.pk])
+    response = client.post(region_edit, {"name": "Samarqand", "manager": "", "new_manager": "TDM6",
+                                         "manager_from": MONDAY.isoformat(), "is_active": "on"})  # fmt: skip
+    assert response.status_code == 302
+    from finance_saber.cashbook.models import SalesManager
+
+    assert SalesManager.objects.filter(name="TDM6").exists()
+    assert Region.objects.get(pk=samarkand.pk).manager == "TDM6"
+
+
+# --- Regions winding down: collecting what their firms owe ------------------------------------------
+
+
+def shipment_to(company, day, amount="1000"):
+    shipment = ProductShipment.objects.create(date=day, customer=company)
+    product = Product.objects.get_or_create(name="Tea", defaults={"volume": D("0.45")})[0]
+    ProductShipmentLine.objects.create(shipment=shipment, product=product, quantity=1, amount=D(amount))
+    return shipment
+
+
+def test_a_closing_region_collects_debts_and_flags_what_is_still_shipped(client, finance):
+    """Closing: still in the collections with what its firms owe; a shipment after the day is flagged. Closed and paid
+    off: out of the plan. A debtor in no region is listed so its debt belongs to someone."""
+    from finance_saber.planning import debts
+
+    region = Region.objects.get_or_create(name="Samarqand")[0]
+    region.closing_from = MONDAY
+    region.save()
+    firm = Company.objects.create(name="Shop SAM", inn="111111111", region=region)
+    stray = Company.objects.create(name="Stray", inn="222222222")
+    shipment_to(firm, MONDAY - datetime.timedelta(days=10), "5000")
+    late = shipment_to(firm, MONDAY + datetime.timedelta(days=1), "700")
+    shipment_to(stray, MONDAY, "300")
+    assert region.status_on(MONDAY - datetime.timedelta(days=1)) == "open" and region.status_on(MONDAY) == "closing"
+    owed, nowhere = debts.by_region(MONDAY + datetime.timedelta(days=6))
+    assert owed[region.pk].debt == 5700 and [item.company for item in nowhere] == [stray]
+    assert [shipment for shipment, _region in debts.shipped_while_closing(region)] == [late]
+
+    client.force_login(finance)
+    page = client.get(reverse("planning:collections"), {"date": MONDAY.isoformat()})
+    row = next(row for row in page.context["rows"] if row["region"] == region)
+    assert row["status"] == "closing" and row["debt"] == 5700
+    assert [item.region for item in page.context["winding"]] == [region]
+    assert page.context["nowhere_total"] == 300 and page.context["shipped_closing"]
+    region_page = client.get(reverse("cashbook:region", args=[region.pk]))
+    assert region_page.context["owed"] == 5700 and region_page.context["status"] == "closing"
+
+    region.closed_on = MONDAY + datetime.timedelta(days=7)
+    region.save()
+    rows, _totals = services.collection_grid(services.week_of(MONDAY + datetime.timedelta(days=14)))
+    assert region not in [row["region"] for row in rows]  # closed, nothing planned or received: out of the plan

@@ -12300,3 +12300,270 @@ msgstr "Отгружено («Зона сборки»)"
 
 msgid "Produced («Зона сборки»)"
 msgstr "Выпущено («Зона сборки»)"
+
+msgid "4-week average"
+msgstr "Среднее за 4 недели"
+
+msgid "%(progress)s%% of the week gone"
+msgstr "прошло %(progress)s%% недели"
+
+msgid "Cash gap: by the plan the money runs out on %(day)s (%(short)s UZS). Move a payment, or plan money in before it."
+msgstr "Кассовый разрыв: по плану деньги заканчиваются в %(day)s (%(short)s сум). Перенесите платёж или запланируйте поступление раньше."
+
+msgid "By manager"
+msgstr "По менеджерам"
+
+msgid "Collections"
+msgstr "Поступления"
+
+msgid "Copy last week"
+msgstr "Скопировать прошлую неделю"
+
+msgid "Each cell: the plan, and under it what came in or went out (the cash desks and the bank, as the balance sheet counts money). The money at each day's end is real for days gone and projected by the plan for the days ahead. Transfers between accounts are not money in or out."
+msgstr "В каждой ячейке план, под ним — что поступило или ушло (кассы и банк, как деньги считает баланс). Деньги на конец дня — фактические за прошедшие дни и по плану на будущие. Переводы между счетами не являются поступлением или расходом."
+
+msgid "Each empty cell: the average of the last four weeks' fact on that weekday"
+msgstr "Каждая пустая ячейка — среднее факта того же дня недели за последние четыре недели"
+
+msgid "Left to collect"
+msgstr "Осталось собрать"
+
+msgid "Money at the day's end"
+msgstr "Деньги на конец дня"
+
+msgid "Money at the day's start"
+msgstr "Деньги на начало дня"
+
+msgid "Money at the week's end"
+msgstr "Деньги на конец недели"
+
+msgid "Money at the week's start"
+msgstr "Деньги на начало недели"
+
+msgid "Money in: fact / plan"
+msgstr "Поступления: факт / план"
+
+msgid "Money out: fact / plan"
+msgstr "Расходы: факт / план"
+
+msgid "Nothing to fill: the cells are taken or there is nothing to take."
+msgstr "Нечего заполнять: ячейки заняты или брать нечего."
+
+msgid "Other movements"
+msgstr "Прочие движения"
+
+msgid "Plan filled: %(count)s cells (only empty ones)."
+msgstr "План заполнен: %(count)s ячеек (только пустые)."
+
+msgid "Plan of the week"
+msgstr "План недели"
+
+msgid "The last week's plan into this week's empty cells"
+msgstr "План прошлой недели — в пустые ячейки этой"
+
+msgid "Transfers between desks, «Фин оборот» and other transfer articles, currency conversions: they move the money but are not money in or out"
+msgstr "Переводы между кассами, «Фин оборот» и другие статьи-переводы, конвертации: меняют деньги, но не являются поступлением или расходом"
+
+msgid "Week: fact"
+msgstr "Неделя: факт"
+
+msgid "Week: plan"
+msgstr "Неделя: план"
+
+msgid "managers"
+msgstr "менеджеров"
+
+msgid "of the plan"
+msgstr "от плана"
+
+msgid "plan less received"
+msgstr "план минус поступило"
+
+msgid "projected by the plan"
+msgstr "прогноз по плану"
+
+msgid "real"
+msgstr "факт"
+
+msgid "real for days gone, by the plan ahead"
+msgstr "факт за прошедшие дни, далее по плану"
+
+msgid "the line: how much of the week is gone."
+msgstr "черта — сколько недели прошло."
+
+msgid "fact"
+msgstr "факт"
+
+msgid "A change takes effect today at the latest."
+msgstr "Изменение вступает в силу не позже сегодняшнего дня."
+
+msgid "Its counterparties on %(day)s"
+msgstr "Его контрагенты на %(day)s"
+
+msgid "came from %(region)s"
+msgstr "пришёл из %(region)s"
+
+msgid "from %(day)s"
+msgstr "с %(day)s"
+
+msgid "on %(day)s"
+msgstr "на %(day)s"
+
+msgid "went to %(region)s"
+msgstr "ушёл в %(region)s"
+
+msgid "Came and left"
+msgstr "Пришли и ушли"
+
+msgid "Collections by region credit each payment to the region its payer was in on that day, and each week to the manager in charge then. Moving a counterparty or changing the manager asks from which day: the weeks before keep what they had."
+msgstr "Поступления по регионам относят каждый платёж к региону, в котором был плательщик в тот день, а неделю — к менеджеру, отвечавшему тогда. При переводе контрагента или смене менеджера спрашивается дата: прошлые недели сохраняют то, что было."
+
+msgid "Counterparties now"
+msgstr "Контрагенты сейчас"
+
+msgid "In charge from"
+msgstr "Отвечает с"
+
+msgid "In it since"
+msgstr "В регионе с"
+
+msgid "In this region from"
+msgstr "В этом регионе с"
+
+msgid "Its counterparties on this day, and who came and left"
+msgstr "Его контрагенты на этот день и кто пришёл и ушёл"
+
+msgid "Its history: who came and left, its managers"
+msgstr "История: кто пришёл и ушёл, менеджеры"
+
+msgid "Managers in charge"
+msgstr "Ответственные менеджеры"
+
+msgid "No counterparties in it on this day."
+msgstr "На этот день контрагентов в регионе нет."
+
+msgid "No manager recorded."
+msgstr "Менеджер не указан."
+
+msgid "No moves recorded: its counterparties have been in it from the beginning."
+msgstr "Перемещений нет: контрагенты в регионе с самого начала."
+
+msgid "Or a new manager"
+msgstr "Или новый менеджер"
+
+msgid "When the manager changes: from which day. The weeks before keep the manager they had. Empty: today."
+msgstr "При смене менеджера — с какого дня. Прошлые недели сохраняют своего менеджера. Пусто — сегодня."
+
+msgid "When the region changes: from which day. What it paid before stays with its old region. Empty: today."
+msgstr "При смене региона — с какого дня. Оплаченное раньше остаётся за старым регионом. Пусто — сегодня."
+
+msgid "came in"
+msgstr "пришёл"
+
+msgid "counterparties' regions"
+msgstr "регионы контрагентов"
+
+msgid "counterparty's region"
+msgstr "регион контрагента"
+
+msgid "e.g. TDM6: added to the managers."
+msgstr "например, TDM6: добавится в менеджеры."
+
+msgid "from"
+msgstr "с"
+
+msgid "from the beginning"
+msgstr "с самого начала"
+
+msgid "left (no region)"
+msgstr "ушёл (без региона)"
+
+msgid "region's manager"
+msgstr "менеджер региона"
+
+msgid "regions' managers"
+msgstr "менеджеры регионов"
+
+msgid "sales managers"
+msgstr "менеджеры по продажам"
+
+msgid "%(count)s shipments this month went to regions that are closing."
+msgstr "Отгрузок в закрывающиеся регионы в этом месяце: %(count)s."
+
+msgid "closed %(day)s"
+msgstr "закрыт %(day)s"
+
+msgid "closing from %(day)s"
+msgstr "закрывается с %(day)s"
+
+msgid "closing from %(day)s: debts only"
+msgstr "закрывается с %(day)s: только сбор долга"
+
+msgid "Collecting debts: regions closing"
+msgstr "Сбор долга: закрывающиеся регионы"
+
+msgid "Firms that owe"
+msgstr "Должники"
+
+msgid "From this day it is out of the collections plan."
+msgstr "С этого дня регион не входит в план поступлений."
+
+msgid "From this day nothing is shipped there; what its firms owe is still collected."
+msgstr "С этого дня туда не отгружают; долги его фирм продолжают собирать."
+
+msgid "Give each its region (the company's card): its debt then counts in that region's collections."
+msgstr "Укажите каждой регион (в карточке компании): тогда её долг войдёт в поступления этого региона."
+
+msgid "It closes after it starts closing."
+msgstr "Закрытие не может быть раньше начала закрытия."
+
+msgid "Nobody owes"
+msgstr "Никто не должен"
+
+msgid "Nothing is shipped there; only what is owed is collected"
+msgstr "Туда не отгружают; собирают только долги"
+
+msgid "Owed"
+msgstr "Долг"
+
+msgid "Paid last"
+msgstr "Последняя оплата"
+
+msgid "Shipped after it started closing:"
+msgstr "Отгружено после начала закрытия:"
+
+msgid "Shipped last"
+msgstr "Последняя отгрузка"
+
+msgid "Shipped to a region that is closing: nothing should go there."
+msgstr "Отгрузка в закрывающийся регион: туда ничего не должно уходить."
+
+msgid "What its firms owe"
+msgstr "Долги его фирм"
+
+msgid "What the region's firms owe us now (Settlements)"
+msgstr "Сколько фирмы региона должны нам сейчас (Взаиморасчёты)"
+
+msgid "closed from"
+msgstr "закрыт с"
+
+msgid "closing from"
+msgstr "закрывается с"
+
+msgid "debts only"
+msgstr "только долги"
+
+msgid "no region"
+msgstr "без региона"
+
+msgid "paid last"
+msgstr "последняя оплата"
+
+msgid "%(counter)s firm owing %(total)s is in no region: its debt is in no one's plan."
+msgid_plural "%(counter)s firms owing %(total)s are in no region: their debt is in no one's plan."
+msgstr[0] "%(counter)s фирма с долгом %(total)s без региона: её долг ни в чьём плане."
+msgstr[1] "%(counter)s фирмы с долгом %(total)s без региона: их долг ни в чьём плане."
+msgstr[2] "%(counter)s фирм с долгом %(total)s без региона: их долг ни в чьём плане."
+
+msgid "A figure of the month itself: the previous month's end is carried by line 120"
+msgstr "Показатель самого месяца: конец прошлого месяца переносится строкой 120"

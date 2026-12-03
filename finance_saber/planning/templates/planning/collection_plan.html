@@ -1,5 +1,11 @@
 {% extends "layouts/app.html" %}
 {% load i18n %}
+{% comment %}
+  Collections by region (views.collection_plan, services.py): the week's planned collections next to bank receipts
+  from each region's counterparties; what is left to collect; each manager's and region's execution with a bar and the
+  line of the week gone. A week's plan can be copied from the last one or filled with the last four weeks' average;
+  «Excel» downloads it.
+{% endcomment %}
 
 {% block title %}{% translate "Collections by region" %}{% endblock %}
 
@@ -10,8 +16,83 @@
 {% endblock %}
 
 {% block content %}
-  {% blocktranslate with plan=plan_total|floatformat:"0g" fact=fact_total|floatformat:"0g" asvar summary %}Plan {{ plan }} · received {{ fact }}{% endblocktranslate %}
-  {% include "planning/_week_toolbar.html" with can_edit=perms.planning.change_collectionplan extra=summary %}
+  {% include "planning/_week_toolbar.html" with can_edit=perms.planning.change_collectionplan %}
+
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-xl-3"><div class="card h-100 mb-0 fo-tile fo-tile-primary"><div class="card-body p-2 px-3">
+      <div class="fo-tile-label">{% translate "Plan of the week" %}</div><div class="fo-tile-value">{{ plan_total|floatformat:"0g" }}</div>
+      <div class="fo-tile-change text-muted">UZS</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card h-100 mb-0 fo-tile fo-tile-success"><div class="card-body p-2 px-3">
+      <div class="fo-tile-label">{% translate "Received" %}</div><div class="fo-tile-value">{{ fact_total|floatformat:"0g" }}</div>
+      <div class="fo-tile-change text-muted">{% if percent_total is not None %}<b>{{ percent_total }}%</b> {% translate "of the plan" %} · {% endif %}{% blocktranslate %}{{ progress }}% of the week gone{% endblocktranslate %}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card h-100 mb-0 fo-tile fo-tile-warning"><div class="card-body p-2 px-3">
+      <div class="fo-tile-label">{% translate "Left to collect" %}</div><div class="fo-tile-value">{{ left|floatformat:"0g" }}</div>
+      <div class="fo-tile-change text-muted">{% translate "plan less received" %}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card h-100 mb-0 fo-tile fo-tile-danger"><div class="card-body p-2 px-3">
+      <div class="fo-tile-label">{% translate "Owed to us" %}</div><div class="fo-tile-value">{{ owed_total|floatformat:"0g" }}</div>
+      <div class="fo-tile-change text-muted">{% translate "regions" %} {{ debt_total|floatformat:"0g" }}{% if nowhere_total %} · <span class="text-danger">{% translate "no region" %} {{ nowhere_total|floatformat:"0g" }}</span>{% endif %}</div></div></div></div>
+  </div>
+
+  {% if shipped_closing %}
+    <div class="alert alert-danger py-2">
+      <div class="d-flex align-items-center gap-2 fw-semibold"><iconify-icon icon="solar:danger-circle-line-duotone" class="fs-5"></iconify-icon> {% translate "Shipped to a region that is closing: nothing should go there." %}</div>
+      <ul class="mb-0 mt-1 fs-3">
+        {% for shipment, region in shipped_closing|slice:":8" %}<li>{{ shipment.date|date:"d.m.Y" }} · <a href="{% url 'production:shipment_detail' shipment.pk %}">{{ shipment.customer.name }}</a> · {{ region.name }} ({% blocktranslate with day=region.closing_from|date:"d.m.Y" %}closing from {{ day }}{% endblocktranslate %})</li>{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  {% if nowhere %}
+    <details class="alert alert-warning py-2">
+      <summary class="fw-semibold" role="button">{% blocktranslate count counter=nowhere|length with total=nowhere_total|floatformat:"0g" %}{{ counter }} firm owing {{ total }} is in no region: its debt is in no one's plan.{% plural %}{{ counter }} firms owing {{ total }} are in no region: their debt is in no one's plan.{% endblocktranslate %}</summary>
+      <ul class="mb-0 mt-2 fs-3">
+        {% for firm in nowhere %}<li>{% if perms.cashbook.change_company %}<a href="{% url 'cashbook:company_edit' firm.company.pk %}?next={{ request.get_full_path|urlencode }}">{{ firm.company.name }}</a>{% else %}{{ firm.company.name }}{% endif %} — <b>{{ firm.debt|floatformat:"0g" }}</b>{% if firm.last_payment %} · {% translate "paid last" %} {{ firm.last_payment|date:"d.m.Y" }}{% endif %}</li>{% endfor %}
+      </ul>
+      <div class="fs-2 mt-1">{% translate "Give each its region (the company's card): its debt then counts in that region's collections." %}</div>
+    </details>
+  {% endif %}
+
+  {% if winding %}
+    {# Regions wound down: nothing shipped there now, what their firms owe is still collected #}
+    <div class="card mb-3 border-warning-subtle">
+      <div class="card-body py-2 px-3 border-bottom d-flex align-items-center gap-2"><iconify-icon icon="solar:shop-minimalistic-line-duotone" class="text-warning fs-5"></iconify-icon><h6 class="mb-0">{% translate "Collecting debts: regions closing" %}</h6></div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 ledger-table">
+          <thead><tr><th>{% translate "Region" %}</th><th>{% translate "Status" %}</th><th class="num">{% translate "Owed" %}</th><th>{% translate "Paid last" %}</th><th>{% translate "Firms that owe" %}</th></tr></thead>
+          <tbody>
+            {% for item in winding %}
+              <tr>
+                <td class="fw-semibold"><a href="{% url 'cashbook:region' item.region.pk %}" class="text-reset">{{ item.region.name }}</a></td>
+                <td>{% if item.region.closed_on and item.region.closed_on <= today %}<span class="badge bg-secondary-subtle text-secondary">{% blocktranslate with day=item.region.closed_on|date:"d.m.Y" %}closed {{ day }}{% endblocktranslate %}</span>{% else %}<span class="badge bg-warning-subtle text-warning">{% blocktranslate with day=item.region.closing_from|date:"d.m.Y" %}closing from {{ day }}{% endblocktranslate %}</span>{% endif %}</td>
+                <td class="num fw-semibold {% if item.debt %}text-danger{% else %}text-success{% endif %}">{% if item.debt %}{{ item.debt|floatformat:"0g" }}{% else %}{% translate "paid off" %}{% endif %}</td>
+                <td class="text-muted">{{ item.last_payment|date:"d.m.Y"|default:"—" }}</td>
+                <td class="fs-2">{% for firm in item.firms %}{{ firm.company.name }} — {{ firm.debt|floatformat:"0g" }}{% if not forloop.last %}; {% endif %}{% empty %}—{% endfor %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if by_manager and plan_total %}
+    {# Each manager: the week's plan, received, a bar against the week gone #}
+    <div class="card mb-3">
+      <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0">{% translate "By manager" %}</h6></div>
+      <div class="card-body py-2 px-3">
+        {% for group in by_manager %}
+          <div class="d-flex align-items-center gap-3 py-1">
+            <span class="fw-semibold" style="min-width: 7rem">{{ group.name|default:"—" }}</span>
+            <div class="hm-meter flex-grow-1" style="--hm-gone: {{ progress }}%">
+              <div class="hm-meter-fill {% if group.percent is None or group.percent >= progress %}hm-ahead{% else %}hm-behind{% endif %}" style="width: {% if group.percent is None %}0{% elif group.percent > 100 %}100{% else %}{{ group.percent }}{% endif %}%"></div>
+            </div>
+            <span class="fs-2 text-nowrap text-end" style="min-width: 15rem">{{ group.fact|floatformat:"0g" }} / {{ group.plan|floatformat:"0g" }}{% if group.percent is not None %} · <b>{{ group.percent }}%</b>{% endif %}</span>
+          </div>
+        {% endfor %}
+        <div class="text-muted fs-1 mt-1"><span class="hm-tick-legend"></span> {% translate "the line: how much of the week is gone." %}</div>
+      </div>
+    </div>
+  {% endif %}
 
   <div class="card">
     <form method="post" action="?date={{ days.0.isoformat }}">
@@ -26,20 +107,22 @@
                 <th class="num{% if day == today %} bg-primary-subtle{% endif %}{% if day.weekday == 6 %} text-danger{% endif %}">{{ day|date:"D d.m" }}</th>
               {% endfor %}
               <th class="num">{% translate "Week" %}</th>
-              <th class="num">%</th>
+              <th class="num">{% translate "Difference" %}</th>
+              <th class="num" title="{% translate "What the region's firms owe us now (Settlements)" %}">{% translate "Owed" %}</th>
             </tr>
           </thead>
           <tbody>
             {% for row in rows %}
               <tr>
-                <td class="journal-product">{{ row.region.name }}</td>
-                <td class="text-muted">{{ row.region.manager }}</td>
+                <td class="journal-product"><a href="{% url 'cashbook:region' row.region.pk %}?date={{ days.0.isoformat }}" class="text-reset" title="{% translate "Its counterparties on this day, and who came and left" %}">{{ row.region.name }}</a>{% if row.status == "closing" %} <span class="badge bg-warning-subtle text-warning fs-1" title="{% translate "Nothing is shipped there; only what is owed is collected" %}">{% translate "debts only" %}</span>{% elif row.status == "closed" %} <span class="badge bg-secondary-subtle text-secondary fs-1">{% translate "closed" %}</span>{% endif %}</td>
+                <td class="text-muted">{{ row.manager }}</td>
                 {% for cell in row.cells %}{% include "planning/_cell.html" with key=row.region.pk label=row.region.name %}{% endfor %}
                 <td class="num fw-semibold"><span class="d-block">{{ row.plan|floatformat:"0g" }}</span>{% if row.fact %}<span class="d-block fs-1 text-muted">{{ row.fact|floatformat:"0g" }}</span>{% endif %}</td>
-                <td class="num">{% if row.percent is not None %}<span class="badge {% if row.percent >= 100 %}bg-success-subtle text-success{% elif row.percent >= 80 %}bg-warning-subtle text-warning{% else %}bg-danger-subtle text-danger{% endif %}">{{ row.percent }}%</span>{% endif %}</td>
+                <td class="num">{% include "planning/_variance.html" with good_when_up=True %}</td>
+                <td class="num{% if row.debt %} text-danger{% else %} text-muted{% endif %}">{% if row.debt %}{{ row.debt|floatformat:"0g" }}{% else %}—{% endif %}</td>
               </tr>
             {% empty %}
-              <tr><td colspan="11" class="text-center text-muted py-6">{% translate "No regions yet. Add them on the Counterparties page." %}</td></tr>
+              <tr><td colspan="12" class="text-center text-muted py-6">{% translate "No regions yet. Add them on the Counterparties page." %}</td></tr>
             {% endfor %}
           </tbody>
           {% if rows %}
@@ -50,6 +133,7 @@
                 {% for day in totals %}<td class="num"><span class="d-block">{{ day.plan|floatformat:"0g" }}</span><span class="d-block fs-1 text-muted">{{ day.fact|floatformat:"0g" }}</span></td>{% endfor %}
                 <td class="num"><span class="d-block">{{ plan_total|floatformat:"0g" }}</span><span class="d-block fs-1 text-muted">{{ fact_total|floatformat:"0g" }}</span></td>
                 <td class="num">{% if percent_total is not None %}{{ percent_total }}%{% endif %}</td>
+                <td class="num text-danger">{{ debt_total|floatformat:"0g" }}</td>
               </tr>
             </tfoot>
           {% endif %}
@@ -60,7 +144,12 @@
           <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
           <a href="?date={{ days.0.isoformat }}" class="btn bg-danger-subtle text-danger">{% translate "Cancel" %}</a>
         {% endif %}
-        <span class="text-muted fs-2">{% translate "Received: bank receipts from counterparties of the region (set a counterparty's region on the Counterparties page)." %}</span>
+        {% if perms.planning.add_collectionplan %}
+          <button type="submit" name="fill" value="copy" formnovalidate class="btn btn-sm bg-primary-subtle text-primary" title="{% translate "The last week's plan into this week's empty cells" %}"><iconify-icon icon="solar:copy-line-duotone"></iconify-icon> {% translate "Copy last week" %}</button>
+          <button type="submit" name="fill" value="average" formnovalidate class="btn btn-sm bg-primary-subtle text-primary" title="{% translate "Each empty cell: the average of the last four weeks' fact on that weekday" %}"><iconify-icon icon="solar:graph-new-line-duotone"></iconify-icon> {% translate "4-week average" %}</button>
+        {% endif %}
+        <a href="{{ export_url }}" class="btn btn-sm bg-success-subtle text-success"><iconify-icon icon="solar:file-download-line-duotone"></iconify-icon> Excel</a>
+        <span class="text-muted fs-2 ms-lg-2">{% translate "Received: bank receipts from counterparties of the region (set a counterparty's region on the Counterparties page)." %}</span>
       </div>
     </form>
   </div>

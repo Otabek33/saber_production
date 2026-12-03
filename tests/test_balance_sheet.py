@@ -380,3 +380,14 @@ def test_the_first_register_month_opening_is_corrected_in_the_system(client, fin
     assert source == register.CARRIED and nov_lines[0].opening == D("3842.40")
     register.keep(datetime.date(2026, 11, 1))
     assert not client.get(url, {"month": "2026-11"}).context["opening_editable"]  # November opens at October's end
+
+
+def test_fixed_asset_lines_have_no_opening_of_their_own():
+    """Lines 100–110 are the month's own figures: no «На начало», no change; line 120 carries the previous end."""
+    from finance_saber.reporting.balance_sheet import Item
+
+    for code in ("100", "105", "106", "110"):
+        item = Item(code, "", "flow", end=Decimal("10"))
+        assert item.of_the_month and item.change is None
+    item = Item("120", "", "fixed_end", end=Decimal("10"), start=Decimal("12"))
+    assert not item.of_the_month and item.change == Decimal("-2")

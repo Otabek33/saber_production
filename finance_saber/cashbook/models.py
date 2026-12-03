@@ -14,6 +14,7 @@ kind of operation may use it. Operations are never deleted; cancelling one keeps
 it for the audit trail and removes it from the balances.
 """
 
+import datetime
 from decimal import Decimal
 
 from django.conf import settings
@@ -21,6 +22,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
 
@@ -240,12 +242,44 @@ class Category(models.Model):
         return f"{self.article.name} › {self.name}"
 
 
+# History «from the beginning»: what was there before any change was recorded.
+HISTORY_START = datetime.date(2000, 1, 1)
+
+
+class SalesManager(models.Model):
+    """A sales manager (TDM2, TDM3…) a region is in the charge of — the handbook regions pick from."""
+
+    name = models.CharField(_("name"), max_length=100, unique=True)
+    is_active = models.BooleanField(_("active"), default=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = _("sales manager")
+        verbose_name_plural = _("sales managers")
+
+    def __str__(self):
+        return self.name
+
+
 class Region(models.Model):
-    """Sales region of a counterparty, e.g. "Tash reg", "KEY ACCOUNT", "Samarqand"."""
+    """Sales region of a counterparty, e.g. "Tash reg", "KEY ACCOUNT", "Samarqand".
+
+    ``manager`` is who is in charge of it now; who was when is RegionManager's dated history, written by ``save``
+    (from ``history_from``, set by the form, else today) — so a week gone keeps its manager.
+    """
 
     name = models.CharField(_("name"), max_length=100, unique=True)
     manager = models.CharField(_("sales manager"), max_length=100, blank=True, help_text=_("e.g. TDM2"))
     is_active = models.BooleanField(_("active"), default=True)
+    # A region wound down: from ``closing_from`` nothing more is shipped there, only what its firms owe is collected
+    # (it stays in the collections until they have paid); from ``closed_on`` it is out of the plan altogether.
+    closing_from = models.DateField(
+        _("closing from"), null=True, blank=True,
+        help_text=_("From this day nothing is shipped there; what its firms owe is still collected."),
+    )  # fmt: skip
+    closed_on = models.DateField(
+        _("closed from"), null=True, blank=True, help_text=_("From this day it is out of the collections plan."),
+    )  # fmt: skip
 
     class Meta:
         ordering = ["name"]
@@ -254,6 +288,47 @@ class Region(models.Model):
 
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        before = type(self).objects.filter(pk=self.pk).values_list("manager", flat=True).first() if self.pk else None
+        super().save(*args, **kwargs)
+        if (self.manager or "") != (before or ""):
+            first = not self.manager_history.exists()
+            when = getattr(self, "history_from", None) or (HISTORY_START if first else timezone.localdate())
+            manager = SalesManager.objects.get_or_create(name=self.manager.strip())[0] if self.manager.strip() else None
+            RegionManager.objects.update_or_create(region=self, valid_from=when, defaults={"manager": manager})
+
+    def status_on(self, day: datetime.date | None = None) -> str:
+        """ "open", "closing" (collecting what is owed, nothing shipped) or "closed", on ``day`` (today)."""
+        day = day or timezone.localdate()
+        if self.closed_on and self.closed_on <= day:
+            return "closed"
+        if self.closing_from and self.closing_from <= day:
+            return "closing"
+        return "open"
+
+    @property
+    def status(self) -> str:
+        return self.status_on()
+
+
+class RegionManager(models.Model):
+    """Who was in charge of a region from a day on (the next row ends it); no manager: nobody."""
+
+    region = models.ForeignKey(Region, models.CASCADE, related_name="manager_history", verbose_name=_("region"))
+    manager = models.ForeignKey(SalesManager, models.PROTECT, null=True, blank=True, related_name="regions",
+                                verbose_name=_("sales manager"))  # fmt: skip
+    valid_from = models.DateField(_("from"))
+    created_at = models.DateTimeField(_("created"), auto_now_add=True)
+
+    class Meta:
+        ordering = ["region", "valid_from"]
+        verbose_name = _("region's manager")
+        verbose_name_plural = _("regions' managers")
+        constraints = [models.UniqueConstraint(fields=["region", "valid_from"], name="one_manager_per_region_day")]
+
+    def __str__(self):
+        return f"{self.region}: {self.manager or '—'} ({self.valid_from:%d.%m.%Y})"
 
 
 class CompanyQuerySet(models.QuerySet):
@@ -506,6 +581,19 @@ class Counterparty(models.Model):
     def __str__(self):
         return self.name
 
+    def save(self, *args, **kwargs):
+        """The region it is in now; which it was in when is CounterpartyRegion's dated history, written here from
+        ``history_from`` (set by the form), else today — or «from the beginning» for its first region."""
+        before = type(self).objects.filter(pk=self.pk).values_list("region_id", flat=True).first() if self.pk else None
+        super().save(*args, **kwargs)
+        if self.region_id != before:
+            first = not self.region_history.exists()
+            if first and self.region_id is None:
+                return
+            when = getattr(self, "history_from", None) or (HISTORY_START if first else timezone.localdate())
+            CounterpartyRegion.objects.update_or_create(counterparty=self, valid_from=when,
+                                                        defaults={"region_id": self.region_id})  # fmt: skip
+
     @classmethod
     def parse_reference(cls, reference: str) -> dict:
         """Split "20208000900713230001/304577774/GOODWILL ..." into account number, INN and name."""
@@ -513,6 +601,32 @@ class Counterparty(models.Model):
         if len(parts) == 3 and parts[0].strip().isdigit():
             return {"account_number": parts[0].strip(), "inn": parts[1].strip(), "name": parts[2].strip() or reference}
         return {"account_number": "", "inn": "", "name": reference}
+
+
+class CounterpartyRegion(models.Model):
+    """The region a counterparty is in from a day on (the next row ends it); no region: in none.
+
+    Collections by region (planning) credit each receipt to the region its payer was in on its day, so moving a
+    counterparty doesn't move what it paid before.
+    """
+
+    counterparty = models.ForeignKey(Counterparty, models.CASCADE, related_name="region_history",
+                                     verbose_name=_("counterparty"))  # fmt: skip
+    region = models.ForeignKey(Region, models.PROTECT, null=True, blank=True, related_name="member_history",
+                               verbose_name=_("region"))  # fmt: skip
+    valid_from = models.DateField(_("from"))
+    created_at = models.DateTimeField(_("created"), auto_now_add=True)
+
+    class Meta:
+        ordering = ["counterparty", "valid_from"]
+        verbose_name = _("counterparty's region")
+        verbose_name_plural = _("counterparties' regions")
+        constraints = [
+            models.UniqueConstraint(fields=["counterparty", "valid_from"], name="one_region_per_counterparty_day")
+        ]
+
+    def __str__(self):
+        return f"{self.counterparty}: {self.region or '—'} ({self.valid_from:%d.%m.%Y})"
 
 
 class OperationQuerySet(models.QuerySet):

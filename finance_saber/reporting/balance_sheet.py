@@ -136,8 +136,14 @@ class Item:
         return not self.register and (self.source in ("input", "flow") or self.code == FIXED_START)
 
     @property
-    def change(self) -> Decimal:
-        return self.end - self.start
+    def of_the_month(self) -> bool:
+        """Lines 100–110: the month's own figures (the residual value at its start, what came, went and wore out),
+        with no opening of their own — line 120 carries the previous month's end."""
+        return self.code in FIXED
+
+    @property
+    def change(self) -> Decimal | None:
+        return None if self.of_the_month else self.end - self.start
 
     @property
     def difference(self) -> Decimal | None:

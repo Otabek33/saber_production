@@ -29,6 +29,7 @@ urlpatterns = [
     path("companies/<int:pk>/", views.CompanyDetailView.as_view(), name="company"),
     path("companies/<int:pk>/edit/", views.CompanyUpdateView.as_view(), name="company_edit"),
     path("regions/add/", views.RegionCreateView.as_view(), name="region_add"),
+    path("regions/<int:pk>/", views.region_page, name="region"),
     path("regions/<int:pk>/edit/", views.RegionUpdateView.as_view(), name="region_edit"),
     # Desk pages last: their slug would otherwise match the fixed paths above.
     path("<slug:desk>/", views.OperationListView.as_view(), name="operations"),

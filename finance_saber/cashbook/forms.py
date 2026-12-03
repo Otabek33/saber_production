@@ -21,7 +21,19 @@ from .models import (
     Kind,
     Operation,
     Region,
+    SalesManager,
 )
+
+DATE_INPUT = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
+
+
+def _not_ahead(day):
+    from django.utils import timezone
+
+    if day and day > timezone.localdate():
+        raise forms.ValidationError(_("A change takes effect today at the latest."))
+    return day
+
 
 # The whole finance workbook may be uploaded (Situation.xlsx is ~1.2 MB); a daily bank
 # statement is a few hundred KB. nginx allows 25 MB (deploy/nginx/finance_saber.conf).
@@ -133,6 +145,18 @@ class CounterpartyForm(BootstrapFormMixin, forms.ModelForm):
         required=False,
         initial=True,
     )
+    region_from = forms.DateField(
+        label=_("In this region from"), required=False, widget=DATE_INPUT,
+        help_text=_("When the region changes: from which day. What it paid before stays with its old region. "
+                    "Empty: today."),
+    )  # fmt: skip
+
+    def clean_region_from(self):
+        return _not_ahead(self.cleaned_data.get("region_from"))
+
+    def save(self, commit=True):
+        self.instance.history_from = self.cleaned_data.get("region_from")  # read by Counterparty.save
+        return super().save(commit=commit)
 
     class Meta:
         model = Counterparty
@@ -207,9 +231,47 @@ CompanyBankAccountFormSet = forms.inlineformset_factory(
 
 
 class RegionForm(BootstrapFormMixin, forms.ModelForm):
+    """A region and who is in charge of it, picked from the managers (or a new one), from a day on: the weeks before
+    keep their manager (RegionManager's history)."""
+
+    manager = forms.ChoiceField(label=_("Sales manager"), required=False)
+    new_manager = forms.CharField(label=_("Or a new manager"), required=False, max_length=100,
+                                  help_text=_("e.g. TDM6: added to the managers."))  # fmt: skip
+    manager_from = forms.DateField(
+        label=_("In charge from"), required=False, widget=DATE_INPUT,
+        help_text=_("When the manager changes: from which day. The weeks before keep the manager they had. "
+                    "Empty: today."),
+    )  # fmt: skip
+
     class Meta:
         model = Region
-        fields = ["name", "manager", "is_active"]
+        fields = ["name", "manager", "is_active", "closing_from", "closed_on"]
+        widgets = {"closing_from": DATE_INPUT, "closed_on": DATE_INPUT}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        names = list(SalesManager.objects.filter(is_active=True).values_list("name", flat=True))
+        if self.instance.manager and self.instance.manager not in names:
+            names.append(self.instance.manager)
+        self.fields["manager"].choices = [("", "—"), *((name, name) for name in sorted(names))]
+        self.order_fields(["name", "manager", "new_manager", "manager_from", "closing_from", "closed_on", "is_active"])
+
+    def clean_manager_from(self):
+        return _not_ahead(self.cleaned_data.get("manager_from"))
+
+    def clean(self):
+        cleaned = super().clean()
+        closing, closed = cleaned.get("closing_from"), cleaned.get("closed_on")
+        if closing and closed and closed < closing:
+            self.add_error("closed_on", _("It closes after it starts closing."))
+        if (cleaned.get("new_manager") or "").strip():
+            cleaned["manager"] = cleaned["new_manager"].strip()
+        return cleaned
+
+    def save(self, commit=True):
+        self.instance.manager = self.cleaned_data.get("manager") or ""
+        self.instance.history_from = self.cleaned_data.get("manager_from")  # read by Region.save
+        return super().save(commit=commit)
 
 
 class StatementUploadForm(BootstrapFormMixin, forms.Form):

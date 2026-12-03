@@ -182,9 +182,10 @@
         <ul class="list-group list-group-flush">
           {% for region in regions %}
             <li class="list-group-item px-4 py-2 d-flex justify-content-between align-items-center{% if not region.is_active %} opacity-50{% endif %}">
-              <a href="?region={{ region.pk }}" class="text-reset">{{ region.name }}</a>
+              <a href="?region={{ region.pk }}" class="text-reset">{{ region.name }}{% if region.manager %} <span class="text-muted fs-1">{{ region.manager }}</span>{% endif %}</a>
               <span class="d-flex align-items-center gap-2">
                 <span class="badge bg-body-tertiary text-body-emphasis">{{ region.counterparty_count }}</span>
+                <a href="{% url 'cashbook:region' region.pk %}" class="text-muted" title="{% translate "Its history: who came and left, its managers" %}" aria-label="{% translate "History" %}"><iconify-icon icon="solar:history-line-duotone"></iconify-icon></a>
                 {% if perms.cashbook.change_region %}<a href="{% url 'cashbook:region_edit' region.pk %}" class="text-muted" title="{% translate "Edit region" %}" aria-label="{% translate "Edit region" %}">
                   <iconify-icon icon="solar:pen-2-line-duotone"></iconify-icon>
                 </a>{% endif %}

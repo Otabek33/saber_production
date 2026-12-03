@@ -1,0 +1,125 @@
+{% extends "layouts/app.html" %}
+{% load i18n %}
+{% comment %}
+  A region through time (views.region_page, regions.py): its counterparties on a chosen day with since when, who came
+  into it and who left and when, and who was in charge of it. Collections credit each receipt to the region its payer
+  was in on that day, so these dates decide whose a payment is.
+{% endcomment %}
+
+{% block title %}{{ region.name }}{% endblock %}
+
+{% block page_header %}
+  {% translate "Counterparties" as section %}
+  {% include "partials/_page_header.html" with title=region.name section=section %}
+{% endblock %}
+
+{% block content %}
+  <div class="card mb-3">
+    <div class="card-body py-3 px-4 d-flex flex-wrap align-items-center gap-2">
+      <div class="me-2">
+        <div class="fs-6 fw-bold">{{ region.name }}{% if not region.is_active %} <span class="badge bg-secondary-subtle text-secondary">{% translate "inactive" %}</span>{% endif %}
+          {% if status == "closing" %}<span class="badge bg-warning-subtle text-warning">{% blocktranslate with day=region.closing_from|date:"d.m.Y" %}closing from {{ day }}: debts only{% endblocktranslate %}</span>{% elif status == "closed" %}<span class="badge bg-secondary-subtle text-secondary">{% blocktranslate with day=region.closed_on|date:"d.m.Y" %}closed {{ day }}{% endblocktranslate %}</span>{% endif %}</div>
+        <div class="text-muted fs-2">{% translate "Sales manager" %}: <b>{{ manager_now|default:"—" }}</b> · {% blocktranslate with day=day|date:"d.m.Y" %}on {{ day }}{% endblocktranslate %}</div>
+      </div>
+      <form method="get" class="d-flex align-items-center gap-1 form-compact">
+        <input type="date" name="date" value="{{ day|date:'Y-m-d' }}" class="form-control form-control-sm w-auto" aria-label="{% translate "Day" %}" data-autosubmit>
+      </form>
+      <div class="ms-auto d-flex flex-wrap gap-2">
+        <a href="{% url 'cashbook:counterparties' %}?region={{ region.pk }}" class="btn btn-sm bg-secondary-subtle text-secondary">{% translate "Counterparties now" %}</a>
+        {% if perms.cashbook.change_region %}<a href="{% url 'cashbook:region_edit' region.pk %}" class="btn btn-sm bg-primary-subtle text-primary"><iconify-icon icon="solar:pen-2-line-duotone"></iconify-icon> {% translate "Edit region" %}</a>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  {% if shipped_closing %}
+    <div class="alert alert-danger py-2 fs-3">
+      <b>{% translate "Shipped after it started closing:" %}</b>
+      {% for shipment, item in shipped_closing|slice:":10" %}<a href="{% url 'production:shipment_detail' shipment.pk %}">{{ shipment.date|date:"d.m.Y" }} {{ shipment.customer.name }}</a>{% if not forloop.last %}; {% endif %}{% endfor %}
+    </div>
+  {% endif %}
+
+  {# What its firms owe, to collect #}
+  <div class="card mb-3">
+    <div class="card-body py-2 px-3 border-bottom d-flex align-items-center gap-2">
+      <h6 class="mb-0">{% translate "What its firms owe" %}</h6>
+      <span class="ms-auto fw-bold {% if owed %}text-danger{% else %}text-success{% endif %}">{% if owed %}{{ owed|floatformat:"0g" }} UZS{% else %}{% translate "Nobody owes" %}{% endif %}</span>
+    </div>
+    {% if firms %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 ledger-table">
+          <thead><tr><th>{% translate "Firm" %}</th><th class="num">{% translate "Owed" %}</th><th>{% translate "Paid last" %}</th><th>{% translate "Shipped last" %}</th></tr></thead>
+          <tbody>
+            {% for firm in firms %}
+              <tr>
+                <td><a href="{% url 'settlements:statement' firm.company.pk %}">{{ firm.company.name }}</a></td>
+                <td class="num fw-semibold text-danger">{{ firm.debt|floatformat:"0g" }}</td>
+                <td class="text-muted">{{ firm.last_payment|date:"d.m.Y"|default:"—" }}</td>
+                <td class="text-muted{% if status != 'open' and firm.last_shipment and region.closing_from and firm.last_shipment >= region.closing_from %} text-danger fw-semibold{% endif %}">{{ firm.last_shipment|date:"d.m.Y"|default:"—" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="row g-3">
+    <div class="col-xl-7">
+      <div class="card mb-0">
+        <div class="card-body py-2 px-3 border-bottom d-flex align-items-center gap-2">
+          <h6 class="mb-0">{% blocktranslate with day=day|date:"d.m.Y" %}Its counterparties on {{ day }}{% endblocktranslate %}</h6>
+          <span class="badge rounded-pill bg-body-tertiary text-muted">{{ members|length }}</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0 ledger-table">
+            <thead><tr><th>{% translate "Counterparty" %}</th><th>{% translate "INN" %}</th><th>{% translate "In it since" %}</th></tr></thead>
+            <tbody>
+              {% for counterparty, since in members %}
+                <tr>
+                  <td>{% if perms.cashbook.change_counterparty %}<a href="{% url 'cashbook:counterparty_edit' counterparty.pk %}?next={{ request.get_full_path|urlencode }}">{{ counterparty.name }}</a>{% else %}{{ counterparty.name }}{% endif %}</td>
+                  <td class="text-muted">{{ counterparty.inn }}</td>
+                  <td class="text-muted">{% if since and since.year > 2000 %}{{ since|date:"d.m.Y" }}{% else %}{% translate "from the beginning" %}{% endif %}</td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="3" class="text-center text-muted py-4">{% translate "No counterparties in it on this day." %}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-5 d-flex flex-column gap-3">
+      <div class="card mb-0">
+        <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0">{% translate "Came and left" %}</h6></div>
+        <ul class="list-group list-group-flush">
+          {% for change in changes %}
+            <li class="list-group-item px-3 py-2 fs-3 d-flex align-items-start gap-2">
+              <iconify-icon icon="{% if change.joined %}solar:login-2-line-duotone{% else %}solar:logout-2-line-duotone{% endif %}" class="fs-5 {% if change.joined %}text-success{% else %}text-danger{% endif %}"></iconify-icon>
+              <span><b>{{ change.date|date:"d.m.Y" }}</b> · {{ change.counterparty.name }}<br>
+                <span class="text-muted fs-2">{% if change.joined %}{% if change.other %}{% blocktranslate with region=change.other.name %}came from {{ region }}{% endblocktranslate %}{% else %}{% translate "came in" %}{% endif %}{% else %}{% if change.other %}{% blocktranslate with region=change.other.name %}went to {{ region }}{% endblocktranslate %}{% else %}{% translate "left (no region)" %}{% endif %}{% endif %}</span></span>
+            </li>
+          {% empty %}
+            <li class="list-group-item px-3 py-3 text-muted fs-3">{% translate "No moves recorded: its counterparties have been in it from the beginning." %}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div class="card mb-0">
+        <div class="card-body py-2 px-3 border-bottom"><h6 class="mb-0">{% translate "Managers in charge" %}</h6></div>
+        <ul class="list-group list-group-flush">
+          {% for row in managers %}
+            <li class="list-group-item px-3 py-2 fs-3 d-flex justify-content-between">
+              <span class="fw-semibold">{{ row.manager.name|default:"—" }}</span>
+              <span class="text-muted">{% if row.valid_from.year > 2000 %}{% blocktranslate with day=row.valid_from|date:"d.m.Y" %}from {{ day }}{% endblocktranslate %}{% else %}{% translate "from the beginning" %}{% endif %}</span>
+            </li>
+          {% empty %}
+            <li class="list-group-item px-3 py-3 text-muted fs-3">{% translate "No manager recorded." %}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div class="card bg-info-subtle shadow-none mb-0">
+        <div class="card-body p-3 fs-3">{% translate "Collections by region credit each payment to the region its payer was in on that day, and each week to the manager in charge then. Moving a counterparty or changing the manager asks from which day: the weeks before keep what they had." %}</div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
