@@ -41,6 +41,13 @@ COLUMNS = {  # field -> header prefixes (as matching keys)
     "price": ("цена",),  # the price list's price: USD for an export one
 }
 OPTIONAL = ("channel", "price_list", "price")
+# «БАЛАНС»'s «Конструктор отчетов» sheet: the same report pasted from its first line without the header — column A is
+# the workbook's own grouping, then B the date, C the project, D the payment type, E the customer, F the product,
+# G the price type, H the price, I the quantity, J the amount (its title lines in B1:B4). C is the organisation, not
+# the project: with no project, a document takes the one loaded already for its day, customer and direction.
+WORKBOOK_SHEET = key("Конструктор отчетов")
+WORKBOOK_COLUMNS = {"date": 1, "channel": None, "customer": 4, "product": 5, "price_list": 6, "price": 7,
+                    "quantity": 8, "amount": 9}  # fmt: skip
 EXPORT = ("экспорт", "export")
 TOTAL = key("ИТОГО")
 
@@ -104,11 +111,17 @@ def read_report(file) -> Report:
             report = _parse(list(sheet.iter_rows(values_only=True)))
             if report is not None:
                 return report
+        for sheet in workbook.worksheets:  # «БАЛАНС»: the report pasted without its header
+            if key(sheet.title) == WORKBOOK_SHEET:
+                report = _parse(list(sheet.iter_rows(values_only=True)), WORKBOOK_COLUMNS)
+                if report is not None and report.rows:
+                    return report
     finally:
         workbook.close()
     raise ReportError(
-        _("No SmartUp sales report found: the file needs the columns Дата доставки, ТМЦ, Клиент, Количество, Сумма.")
-    )
+        _("No SmartUp sales report found: the file needs the columns Дата доставки, ТМЦ, Клиент, Количество, Сумма, "
+          "or a «Конструктор отчетов» sheet as in «БАЛАНС».")
+    )  # fmt: skip
 
 
 def _columns(header) -> dict[str, int] | None:
@@ -124,18 +137,26 @@ def _columns(header) -> dict[str, int] | None:
     return found if all(name in found for name in COLUMNS) else None
 
 
-def _parse(rows) -> Report | None:
-    for index, header in enumerate(rows[:30]):  # noqa: B007 (used after the loop breaks)
-        if columns := _columns(header):
-            break
+def _parse(rows, columns: dict | None = None) -> Report | None:
+    """The report under its header row; with ``columns`` (no header: «БАЛАНС»), its rows at those columns."""
+    if columns is not None:
+        index = -1
+        title = [clean(row[1]) for row in rows[:10] if row and len(row) > 1 and clean(row[1])]
     else:
-        return None
-    report = Report(title=[clean(row[0]) for row in rows[:index] if row and clean(row[0])])
+        for index, header in enumerate(rows[:30]):  # noqa: B007 (used after the loop breaks)
+            if columns := _columns(header):
+                break
+        else:
+            return None
+        title = [clean(row[0]) for row in rows[:index] if row and clean(row[0])]
+    report = Report(title=title)
     for number, values in enumerate(rows[index + 1 :], start=index + 2):
         cell = {name: values[column] if column is not None and column < len(values) else None
                 for name, column in columns.items()}  # fmt: skip
         if not any(clean(value) for value in cell.values()) or key(cell["date"]) == TOTAL:
             continue
+        if index < 0 and _date(cell["date"]) is None:
+            continue  # «БАЛАНС»: its own notes and formulas around the pasted report
         date, quantity, amount = _date(cell["date"]), _number(cell["quantity"]), _number(cell["amount"])
         if not quantity and not amount:
             continue  # a product listed with nothing shipped
@@ -334,6 +355,30 @@ def document_key(row: ReportRow) -> str:
     return f"smartup:{row.date.isoformat()}:{key(row.customer)}:{key(row.channel)}{direction}"
 
 
+def _with_loaded_projects(grouped: dict) -> dict:
+    """Documents with no project (the report pasted into «БАЛАНС» has none) under the key of the one loaded already
+    for their day, customer and direction, whatever its project or the customer's spelling — so loading it updates
+    that one, not a second. Cancelled ones aside; two such loaded: left as they are."""
+    bare = [document for document in grouped.values() if not document.channel]
+    if not bare:
+        return grouped
+    loaded = defaultdict(list)
+    for external_key, channel, day, customer_id, is_return in ProductShipment.objects.filter(
+            source=ProductShipment.Source.SMARTUP, is_cancelled=False, date__in={document.date for document in bare},
+            external_key__startswith="smartup:",
+    ).values_list("external_key", "channel", "date", "customer_id", "is_return"):  # fmt: skip
+        loaded[(day, customer_id, is_return)].append((external_key, channel))
+    found = {}
+    for document_id, document in grouped.items():
+        if not document.channel:
+            same = loaded.get((document.date, document.customer.pk, document.is_return), [])
+            if len(same) == 1 and same[0][0] not in grouped:
+                document_id, document.channel = same[0]
+                document.key = document_id
+        found[document_id] = document
+    return found
+
+
 def plan(rows: list[ReportRow], matching: Matching, title: list[str] | None = None) -> Plan:
     """The documents the report makes and how each compares with what is already loaded."""
     grouped: dict[str, Document] = {}
@@ -356,6 +401,7 @@ def plan(rows: list[ReportRow], matching: Matching, title: list[str] | None = No
         line[1] += abs(row.amount)
         usd = row.usd_amount
         line[2] = None if usd is None or line[2] is None else line[2] + usd
+    grouped = _with_loaded_projects(grouped)
     existing = ProductShipment.objects.filter(external_key__in=grouped).prefetch_related("lines")
     for shipment in existing:
         document = grouped[shipment.external_key]

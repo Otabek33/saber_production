@@ -12567,3 +12567,9 @@ msgstr[2] "%(counter)s фирм с долгом %(total)s без региона:
 
 msgid "A figure of the month itself: the previous month's end is carried by line 120"
 msgstr "Показатель самого месяца: конец прошлого месяца переносится строкой 120"
+
+msgid "No SmartUp sales report found: the file needs the columns Дата доставки, ТМЦ, Клиент, Количество, Сумма, or a «Конструктор отчетов» sheet as in «БАЛАНС»."
+msgstr "Отчёт SmartUp о продажах не найден: в файле нужны колонки Дата доставки, ТМЦ, Клиент, Количество, Сумма или лист «Конструктор отчетов», как в «БАЛАНС»."
+
+msgid "Or the «БАЛАНС» workbook itself: its «Конструктор отчетов» sheet is read (the report pasted without its header). It has no project, so each document updates the one already loaded for its day, customer and direction."
+msgstr "Или сама книга «БАЛАНС»: читается её лист «Конструктор отчетов» (отчёт, вставленный без шапки). Проекта в нём нет, поэтому каждый документ обновляет уже загруженный за тот же день, клиента и направление."

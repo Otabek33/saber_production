@@ -299,3 +299,40 @@ def test_a_history_record_of_a_counted_day_moves_stock_once_reloaded(client, tec
     client.post(REVIEW, {"load": "1"})
     old.refresh_from_db()
     assert old.affects_stock and old.moves().exists()
+
+
+def balance_workbook(rows):
+    """«БАЛАНС» with SmartUp's report pasted into «Конструктор отчетов» without its header: A the workbook's own
+    grouping, B date, C organisation, D payment type, E customer, F product, G price type, H price, I qty, J amount."""
+    book = openpyxl.Workbook()
+    book.active.title = "Баланс"
+    sheet = book.create_sheet("Конструктор отчетов")
+    sheet.append([None, "Организация:  OPT,BON NATURAL DRINK,Key Account"])
+    sheet.append([None, "Статус:  Архив", None, None, None, None, None, None, "кол-в прод", "сум прод"])
+    for day, customer, product, quantity, amount in rows:
+        sheet.append(["Самарканд", day, "BON NATURAL DRINK", "Перечисление", customer, product, None,
+                      abs(amount / quantity), quantity, amount])  # fmt: skip
+    sheet.append(["#N/A", None, None, None, None, None, None, None, None, None, 0])
+    buffer = BytesIO()
+    book.save(buffer)
+    return buffer.getvalue()
+
+
+def test_the_balance_workbooks_sheet_updates_the_loaded_documents(client, technologist, goods, shops):
+    """No project in «БАЛАНС»: a document takes the one loaded for its day, customer and direction."""
+    _tea, juice = goods
+    baraka, havas = shops
+    client.force_login(technologist)
+    upload(client, ROWS)
+    client.post(REVIEW, {"load": "1"})
+    rows = [
+        ("30.10.2026", havas.name, "Be Fresh Гранат 450 ML 1/12", -10, -72416.7),  # loaded under «Другие»
+        ("27.10.2026", baraka.name, "Be Fresh Гранат 450 ML 1/12", 20, 144833.4),  # new
+    ]
+    file = SimpleUploadedFile("БАЛАНС 10 2026.xlsx", balance_workbook(rows))
+    assert client.post(UPLOAD, {"file": file})["Location"] == REVIEW
+    assert client.get(REVIEW).context["counts"] == {"new": 1, "changed": 0, "same": 1, "cancelled": 0, "gone": 0}
+    client.post(REVIEW, {"load": "1"})
+    assert ProductShipment.objects.filter(customer=havas).count() == 1
+    added = ProductShipment.objects.get(customer=baraka, date=datetime.date(2026, 10, 27))
+    assert [(line.product, line.quantity) for line in added.lines.all()] == [(juice, 20)]
