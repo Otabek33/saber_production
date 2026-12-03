@@ -263,3 +263,14 @@ def test_movements_say_why_and_keep_a_balance_and_download(client, user, drink, 
     moves, used = book.worksheets
     assert moves.max_row == 1 + 3  # the header, the opening, the consumption, the write-off
     assert [row for row in used.iter_rows(min_row=2, values_only=True)][0][3:] == (drink.name, 21.3)
+
+
+def test_the_materials_page_names_those_below_zero(client, user, sugar, cans):
+    """Even one hidden from the list — inactive, or not matching the search — is named, with its movements."""
+    MaterialMove.objects.create(material=sugar, date=DAY, kind=MaterialMove.Kind.CONSUMPTION, quantity=D("-130"))
+    Material.objects.filter(pk=sugar.pk).update(is_active=False)
+    client.force_login(user)
+    response = client.get(reverse("production:materials"), {"q": "Банка"})
+    assert [(material, amount) for material, amount in response.context["short"]] == [(sugar, D("-30"))]
+    assert response.context["short_count"] == 1
+    assert f"item={sugar.pk}" in response.content.decode()

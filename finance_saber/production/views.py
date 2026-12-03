@@ -396,7 +396,13 @@ class MaterialStockView(StockListView):
         context["rows"] = rows
         context["today"] = timezone.localdate()
         context["stock_value"] = value
-        context["short_count"] = sum(1 for pk, amount in stock.items() if amount < 0)
+        # Every material below zero, by name — an inactive one or one the search hides included; a service is no stock.
+        below = [pk for pk, amount in stock.items() if amount < 0]
+        context["short"] = [
+            (material, stock[material.pk])
+            for material in Material.objects.filter(pk__in=below).exclude(kind=Material.Kind.SERVICE).order_by("name")
+        ]
+        context["short_count"] = len(context["short"])
         return context
 
 
